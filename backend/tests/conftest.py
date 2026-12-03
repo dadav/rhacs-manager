@@ -16,7 +16,7 @@ from app.auth.middleware import CurrentUser
 from app.deps import get_app_db, get_current_user, get_stackrox_db
 from app.models.user import UserRole
 from app.services.cve_export_service import ExportRenderer
-from app.stackrox import effective_scores
+from app.stackrox import effective_scores, threat_signals
 
 
 def _build_app() -> FastAPI:
@@ -121,6 +121,14 @@ def _empty_effective_scores():
     effective_scores.set_effective_scores([])
     yield
     effective_scores.reset_effective_scores()
+
+
+@pytest.fixture(autouse=True)
+def _empty_threat_signals():
+    """Start every test with a fresh, empty threat-signal snapshot (every flag unknown)."""
+    threat_signals.set_threat_signals([])
+    yield
+    threat_signals.reset_threat_signals()
 
 
 @pytest.fixture

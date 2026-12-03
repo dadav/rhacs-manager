@@ -83,9 +83,10 @@ just lint
 
 ## RHACS Compatibility
 
-| RHACS Version | Status |
-| ------------- | ------ |
-| 4.11.6+       | Tested |
+| RHACS Version | Status        |
+| ------------- | ------------- |
+| 4.11.x        | Not supported |
+| 5.0.0+        | Tested        |
 
 RHACS Manager reads directly from the StackRox Central database. Schema changes in future RHACS versions may require query updates. If you encounter issues with a newer version, please open an issue.
 

@@ -18,12 +18,25 @@ Symptoms include startup failures when the backend initializes the StackRox asyn
 
 ## Backend Not Ready: `stackrox_schema`
 
-Symptoms: backend pods never become ready, `GET /ready` returns `503` with a `stackrox_schema` check such as `missing: image_cves_v2.origin (ACS >= 4.11.6)`, and the startup log contains `StackRox Central DB schema is too old for RHACS Manager`.
+Symptoms: backend pods never become ready, `GET /ready` returns `503` with a `stackrox_schema` check such as `missing: image_cves_v2.cvebaseinfo_cisakev (ACS >= 5.0.0), image_cves_v2.cvebaseinfo_knownransomwarecampaign (ACS >= 5.0.0)`, and the startup log contains `StackRox Central DB schema is too old for RHACS Manager`.
 
 ### Checks
 
-- The connected Central runs an RHACS release older than the minimum (**4.11.6**). Upgrade Central, or point `STACKROX_DB_*` at the right database.
+- The connected Central runs an RHACS release older than the minimum (**5.0.0**). Upgrade Central, or point `STACKROX_DB_*` at the right database.
 - The initial escalation check is skipped while the schema is incompatible, so no escalations are created against the old database.
+
+## `503 threat_signals_unavailable`
+
+Symptoms: the CVE list, image views, component roll-up, CVE detail, dashboard, or exports answer `503` with "CISA KEV and ransomware data is currently unavailable", while other pages work.
+
+These views use the per-process CISA KEV / ransomware cache (`app/stackrox/threat_signals.py`). They fail instead of showing results that silently ignore the KEV threshold bypass or the `kev_only` / `ransomware_only` filters.
+
+### Checks
+
+- The cache loads at startup and refreshes every 5 minutes; after a failure it retries after 60 seconds. Look for `CVE threat signals could not be loaded` or `CVE threat signal refresh failed` in the backend log.
+- A snapshot is served for at most 15 minutes after its last successful refresh. Persistent refresh failures (StackRox DB unreachable, query over the 30 second bound) therefore turn into `503` after that window.
+- Unknown flags for single CVEs are normal and never cause `503`.
+- Notifications, digests, escalations, alerts, subscriptions, and badges do not use this cache and keep working. The daily `cve_snapshot` job skips its run (keeping any rows already stored for that day) and logs `CVE snapshot skipped: threat signals unavailable`.
 
 ## SMTP Delivery Issues
 

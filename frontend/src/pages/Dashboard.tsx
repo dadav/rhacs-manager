@@ -214,6 +214,32 @@ export function Dashboard() {
               />
             </Link>
           </GridItem>
+          <GridItem span={4} md={6} sm={12}>
+            <Link
+              to={scopedLink("/vulnerabilities?kev_only=1")}
+              style={statLinkStyle}
+            >
+              <StatCard
+                label={t("dashboard.kevCves")}
+                value={data.stat_kev_cves}
+                color={data.stat_kev_cves > 0 ? "#c9190b" : undefined}
+                accentClass="stat-card--danger"
+              />
+            </Link>
+          </GridItem>
+          <GridItem span={4} md={6} sm={12}>
+            <Link
+              to={scopedLink("/vulnerabilities?ransomware_only=1")}
+              style={statLinkStyle}
+            >
+              <StatCard
+                label={t("dashboard.ransomwareCves")}
+                value={data.stat_ransomware_cves}
+                color={data.stat_ransomware_cves > 0 ? "#c9190b" : undefined}
+                accentClass="stat-card--danger"
+              />
+            </Link>
+          </GridItem>
 
           {/* Fix these first (actionable ranked list for ops teams) */}
           {data.fix_first_cves.length > 0 && (

@@ -71,23 +71,32 @@ async def get_cves_grouped_by_image(
     component: str | None = None,
     image_name: str | None = None,
     origin: str | None = None,
+    allowed_cve_ids: list[str] | None = None,
 ) -> list[dict]:
     """Group CVEs by container image. Returns one row per image with CVE counts and severity breakdown.
 
     Each row includes: image_name, image_id, total_cves, critical/high/medium/low counts,
     max_cvss, max_epss, fixable_cves, affected_deployments, and the list of namespaces.
+
+    ``allowed_cve_ids`` (the canonical ``fetch_filtered_cves`` set of the same scope)
+    restricts membership; an empty list returns nothing, never everything.
     """
     if namespaces is not None and len(namespaces) == 0:
+        return []
+    if allowed_cve_ids is not None and not allowed_cve_ids:
         return []
 
     always_show = list(always_show_cve_ids or [])
 
     ns_params: dict = {}
+    where_conditions: list[str] = []
     if namespaces:
         ns_fragment, ns_params = _namespace_filter(namespaces)
-        where_clause = f"WHERE {ns_fragment}"
-    else:
-        where_clause = ""
+        where_conditions.append(ns_fragment)
+    if allowed_cve_ids is not None:
+        where_conditions.append("ic.cvebaseinfo_cve = ANY(:allowed_cve_ids)")
+        ns_params["allowed_cve_ids"] = list(allowed_cve_ids)
+    where_clause = f"WHERE {' AND '.join(where_conditions)}" if where_conditions else ""
 
     # Build additional CTE-level filters for user-facing filters
     cte_extra_joins = ""
@@ -198,9 +207,16 @@ async def get_cves_for_image(
     filter_epss_min: float | None = None,
     component: str | None = None,
     origin: str | None = None,
+    allowed_cve_ids: list[str] | None = None,
 ) -> list[dict]:
-    """Get all visible CVEs for a specific image."""
+    """Get all visible CVEs for a specific image.
+
+    ``allowed_cve_ids`` (the canonical ``fetch_filtered_cves`` set restricted to the
+    image's namespaces) restricts membership; an empty list returns nothing.
+    """
     if namespaces is not None and len(namespaces) == 0:
+        return []
+    if allowed_cve_ids is not None and not allowed_cve_ids:
         return []
 
     always_show = list(always_show_cve_ids or [])
@@ -211,6 +227,11 @@ async def get_cves_for_image(
         where_clause = f"AND {ns_fragment}"
     else:
         where_clause = ""
+    visible_conditions: list[str] = [ns_fragment] if namespaces else []
+    if allowed_cve_ids is not None:
+        visible_conditions.append("ic.cvebaseinfo_cve = ANY(:allowed_cve_ids)")
+        ns_params["allowed_cve_ids"] = list(allowed_cve_ids)
+    visible_where = f"WHERE {' AND '.join(visible_conditions)}" if visible_conditions else ""
 
     # Build HAVING filters for user-applied filters
     having_filters = []
@@ -264,7 +285,7 @@ async def get_cves_for_image(
             SELECT ic.cvebaseinfo_cve AS cve_id
             FROM deployments d
             JOIN cve_rows ic ON ic.deployments_id = d.id
-            {("WHERE " + ns_fragment) if namespaces else ""}
+            {visible_where}
             GROUP BY ic.cvebaseinfo_cve
             HAVING (
                 (

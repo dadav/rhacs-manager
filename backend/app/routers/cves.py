@@ -42,7 +42,13 @@ from ..services.audit_service import log_action
 from ..services.comment_content import enrich_segments
 from ..services.cve_access import has_visible_remediation, user_can_access_cve
 from ..services.cve_alias_service import enrich_aliases, load_aliases, matching_alias_cve_ids, replace_aliases
-from ..services.cve_filter_service import fetch_filtered_cves, is_location_suppressed, resolve_view_thresholds
+from ..services.cve_filter_service import (
+    fetch_filtered_cves,
+    is_location_suppressed,
+    require_threat_signals,
+    resolve_view_thresholds,
+    threshold_bypass_ids,
+)
 from ..services.escalation_rules import escalation_locations, level_deadlines, pick_matching_rule
 from ..services.fix_rollup_service import build_fix_rollup
 from ..services.risk_acceptance_service import deployment_covered_by_scope, user_can_access_ra
@@ -144,6 +150,8 @@ async def list_cves(
     deployment_id: str | None = Query(None),
     ignore_thresholds: bool = Query(False),
     subscribed_only: bool = Query(False),
+    kev_only: bool = Query(False),
+    ransomware_only: bool = Query(False),
     current_user: CurrentUser = Depends(get_current_user),
     app_db: AsyncSession = Depends(get_app_db),
     sx_db: AsyncSession = Depends(get_stackrox_db),
@@ -175,6 +183,9 @@ async def list_cves(
         ignore_thresholds=ignore_thresholds,
         origin=origin,
         subscribed_only=subscribed_only,
+        include_kev=True,
+        kev_only=kev_only,
+        ransomware_only=ransomware_only,
     )
 
     total = len(items)
@@ -216,6 +227,8 @@ async def list_component_fixes(
     deployment_id: str | None = Query(None),
     ignore_thresholds: bool = Query(False),
     subscribed_only: bool = Query(False),
+    kev_only: bool = Query(False),
+    ransomware_only: bool = Query(False),
     current_user: CurrentUser = Depends(get_current_user),
     app_db: AsyncSession = Depends(get_app_db),
     sx_db: AsyncSession = Depends(get_stackrox_db),
@@ -256,6 +269,9 @@ async def list_component_fixes(
             "ignore_thresholds": ignore_thresholds,
             "origin": origin,
             "subscribed_only": subscribed_only,
+            "include_kev": True,
+            "kev_only": kev_only,
+            "ransomware_only": ransomware_only,
         },
     )
 
@@ -273,11 +289,19 @@ async def list_cves_by_image(
     origin: VulnOrigin | None = Query(None),
     image_name: str | None = Query(None),
     ignore_thresholds: bool = Query(False),
+    kev_only: bool = Query(False),
+    ransomware_only: bool = Query(False),
     current_user: CurrentUser = Depends(get_current_user),
     app_db: AsyncSession = Depends(get_app_db),
     sx_db: AsyncSession = Depends(get_stackrox_db),
 ) -> list[ImageCveGroup]:
-    """CVEs grouped by container image — shows which images have the most CVEs."""
+    """Group CVEs by container image to show which images have the most CVEs.
+
+    Membership comes from the canonical /cves set of the same scope (thresholds with
+    the KEV bypass, suppression, remediated hiding, ``kev_only`` / ``ransomware_only``);
+    the per-image filters and aggregations below stay in SQL.
+    """
+    signals = await require_threat_signals()
     settings = await _get_settings(app_db)
     min_cvss, min_epss = resolve_view_thresholds(current_user, settings, ignore_thresholds)
 
@@ -306,7 +330,22 @@ async def list_cves_by_image(
             RiskAcceptance.status.in_([RiskStatus.requested, RiskStatus.approved]),
         )
     )
-    always_show |= {row[0] for row in ra_result}
+    always_show = threshold_bypass_ids(always_show, {row[0] for row in ra_result}, signals)
+
+    candidates = await fetch_filtered_cves(
+        current_user,
+        app_db,
+        sx_db,
+        cluster=cluster,
+        namespace=namespace,
+        ignore_thresholds=ignore_thresholds,
+        include_kev=True,
+        kev_only=kev_only,
+        ransomware_only=ransomware_only,
+        threat_signals=signals,
+    )
+    if not candidates:
+        return []
 
     rows = await sx.get_cves_grouped_by_image(
         sx_db,
@@ -323,6 +362,7 @@ async def list_cves_by_image(
         component=component,
         image_name=image_name,
         origin=origin.value if origin else None,
+        allowed_cve_ids=[c.cve_id for c in candidates],
     )
     return [
         ImageCveGroup(
@@ -357,11 +397,18 @@ async def list_cves_for_image(
     component: str | None = Query(None),
     origin: VulnOrigin | None = Query(None),
     ignore_thresholds: bool = Query(False),
+    kev_only: bool = Query(False),
+    ransomware_only: bool = Query(False),
     current_user: CurrentUser = Depends(get_current_user),
     app_db: AsyncSession = Depends(get_app_db),
     sx_db: AsyncSession = Depends(get_stackrox_db),
 ) -> list[ImageCveDetail]:
-    """Get all visible CVEs for a specific image."""
+    """Get all visible CVEs for a specific image.
+
+    Membership comes from the canonical /cves set restricted to the namespaces
+    running this image; per-image filters and counts stay in SQL.
+    """
+    signals = await require_threat_signals()
     settings = await _get_settings(app_db)
     min_cvss, min_epss = resolve_view_thresholds(current_user, settings, ignore_thresholds)
 
@@ -390,7 +437,26 @@ async def list_cves_for_image(
             RiskAcceptance.status.in_([RiskStatus.requested, RiskStatus.approved]),
         )
     )
-    always_show |= {row[0] for row in ra_result}
+    always_show = threshold_bypass_ids(always_show, {row[0] for row in ra_result}, signals)
+
+    image_namespaces = await sx.get_image_namespaces(sx_db, image_id)
+    if not image_namespaces:
+        return []
+    candidates = await fetch_filtered_cves(
+        current_user,
+        app_db,
+        sx_db,
+        cluster=cluster,
+        namespace=namespace,
+        restrict_namespaces=image_namespaces,
+        ignore_thresholds=ignore_thresholds,
+        include_kev=True,
+        kev_only=kev_only,
+        ransomware_only=ransomware_only,
+        threat_signals=signals,
+    )
+    if not candidates:
+        return []
 
     rows = await sx.get_cves_for_image(
         sx_db,
@@ -407,6 +473,7 @@ async def list_cves_for_image(
         filter_epss_min=epss_min,
         component=component,
         origin=origin.value if origin else None,
+        allowed_cve_ids=[c.cve_id for c in candidates],
     )
     items = [
         ImageCveDetail(
@@ -421,6 +488,8 @@ async def list_cves_for_image(
             first_seen=r.get("first_seen"),
             published_on=r.get("published_on"),
             fix_available_since=r.get("fix_available_since"),
+            is_kev=signals.get(r["cve_id"]).is_kev,
+            known_ransomware_campaign=signals.get(r["cve_id"]).known_ransomware_campaign,
         )
         for r in rows
     ]
@@ -453,6 +522,8 @@ async def get_cve(
             raise ApiError(404, "cve_not_found")
         no_longer_affected = True
         cve_data = await sx.get_cve_facts(sx_db, cve_id) or {"cve_id": cve_id}
+    # Access is settled above; only now read the (scope-independent) threat signals.
+    signal = (await require_threat_signals()).get(cve_id)
     # Workflow records (risk acceptances, escalations) are limited to what the user may see.
     restrict_workflow = not current_user.can_see_all_namespaces
 
@@ -679,6 +750,8 @@ async def get_cve(
         contact_emails=contact_emails,
         contact_email_locations=contact_email_locations,
         no_longer_affected=no_longer_affected,
+        is_kev=signal.is_kev,
+        known_ransomware_campaign=signal.known_ransomware_campaign,
         affected_deployments_list=[
             AffectedDeployment(
                 deployment_id=str(d["deployment_id"]),

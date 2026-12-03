@@ -109,6 +109,10 @@ class CveListItem(BaseModel):
     no_longer_affected: bool = False
     # The requesting user follows this CVE (services/cve_subscription_service.py).
     is_subscribed: bool = False
+    # RHACS 5.0 threat signals (app/stackrox/threat_signals.py). None = unknown,
+    # which is not the same as "not flagged". Only opted-in views fill these.
+    is_kev: bool | None = None
+    known_ransomware_campaign: bool | None = None
 
 
 class CveReference(BaseModel):
@@ -196,6 +200,9 @@ class ImageCveDetail(BaseModel):
     first_seen: datetime | None
     published_on: datetime | None = None
     fix_available_since: datetime | None = None
+    # None = unknown (see CveListItem).
+    is_kev: bool | None = None
+    known_ransomware_campaign: bool | None = None
 
 
 class ImageLayer(BaseModel):

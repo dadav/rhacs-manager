@@ -1,4 +1,5 @@
 import { CveAliasBadges } from '../common/CveAliasBadges'
+import { ThreatSignalLabels } from '../common/ThreatSignalLabels'
 import { Alert } from "@patternfly/react-core";
 import { Link } from "react-router";
 import { useScopedLink } from "../../hooks/useScope";
@@ -54,6 +55,7 @@ export function PriorityCveAlert({ variant, cves }: PriorityCveAlertProps) {
             }}
           >
             <span style={{ fontWeight: 700 }}>{cve.cve_id}<CveAliasBadges aliases={cve.aliases} /></span>
+            <ThreatSignalLabels isKev={cve.is_kev} knownRansomwareCampaign={cve.known_ransomware_campaign} />
             {isPriority && <span className="prio-badge">PRIO</span>}
             <SeverityBadge severity={cve.severity} />
             <EpssBadge value={cve.epss_probability} />

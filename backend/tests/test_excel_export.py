@@ -77,11 +77,34 @@ class TestGenerateCveExcel:
 
     def test_editable_columns_and_epss_format_unchanged(self):
         _, ws, headers = _sheet([_row()])
-        assert headers.index("RA Justification (fill in)") + 1 == 14  # column N
-        assert headers.index("RA Expiry Date (optional, YYYY-MM-DD)") + 1 == 15  # column O
-        assert ws["N1"].fill.start_color.rgb.endswith("EC7A08")
-        assert ws["O2"].fill.start_color.rgb.endswith("FFF3CD")
+        # The two threat-signal columns sit before the editable RA columns.
+        assert headers.index("RA Justification (fill in)") + 1 == 16  # column P
+        assert headers.index("RA Expiry Date (optional, YYYY-MM-DD)") + 1 == 17  # column Q
+        assert ws["P1"].fill.start_color.rgb.endswith("EC7A08")
+        assert ws["Q2"].fill.start_color.rgb.endswith("FFF3CD")
         assert _cell(ws, headers, "EPSS").number_format == "0.00%"
+
+    @pytest.mark.parametrize("lang", ["de", "en"])
+    def test_instructions_name_the_editable_column_letters(self, lang):
+        instructions = TRANSLATIONS[lang]["instructions"]
+        letter = {"de": "Spalte", "en": "column"}[lang]
+        assert f"({letter} P)" in instructions
+        assert f"({letter} Q)" in instructions
+        assert f"({letter} N)" not in instructions
+
+    @pytest.mark.parametrize(
+        ("lang", "flags", "expected"),
+        [
+            ("en", {"is_kev": True, "known_ransomware_campaign": False}, ("Yes", "Not flagged")),
+            ("en", {"is_kev": None, "known_ransomware_campaign": None}, ("Unknown", "Unknown")),
+            ("de", {"is_kev": False, "known_ransomware_campaign": True}, ("Nicht markiert", "Ja")),
+            ("de", {}, ("Unbekannt", "Unbekannt")),
+        ],
+    )
+    def test_threat_signal_columns_are_readable(self, lang, flags, expected):
+        _, ws, headers = _sheet([_row(**flags)], lang=lang)
+        ransomware_header = {"en": "Known Ransomware Campaign", "de": "Bekannte Ransomware-Kampagne"}[lang]
+        assert (_cell(ws, headers, "CISA KEV").value, _cell(ws, headers, ransomware_header).value) == expected
 
     def test_overflow_keeps_true_count(self):
         images = [f"quay.io/team/image-{i}:1.0" for i in range(400)]
@@ -116,8 +139,8 @@ class TestImportRoundTrip:
     @pytest.mark.parametrize("lang", ["de", "en"])
     def test_generated_file_imports(self, lang):
         wb, ws, headers = _sheet([_row()], lang=lang)
-        just_col = headers.index(TRANSLATIONS[lang]["columns"][13][0]) + 1
-        expiry_col = headers.index(TRANSLATIONS[lang]["columns"][14][0]) + 1
+        just_col = headers.index(TRANSLATIONS[lang]["columns"][-2][0]) + 1
+        expiry_col = headers.index(TRANSLATIONS[lang]["columns"][-1][0]) + 1
         ws.cell(row=2, column=just_col, value="Not reachable in our setup")
         ws.cell(row=2, column=expiry_col, value="2027-01-31")
         buf = BytesIO()

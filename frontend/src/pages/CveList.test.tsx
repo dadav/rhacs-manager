@@ -374,6 +374,75 @@ describe('CveList', () => {
   })
 })
 
+describe('CISA KEV / ransomware filters', () => {
+  const EMPTY_PAGE = { data: { items: [], total: 0, page: 1, page_size: 50 }, isLoading: false, error: null }
+
+  it('sends both URL filters to the CVE, component, and image queries and to exports', async () => {
+    mockUseCves.mockReturnValue(EMPTY_PAGE)
+    vi.mocked(exportPdf).mockResolvedValue(undefined)
+    render(<CveList />, { wrapper: createWrapper('/vulnerabilities?kev_only=1&ransomware_only=1') })
+
+    const expected = { kev_only: true, ransomware_only: true }
+    expect(mockUseCves.mock.calls.at(-1)?.[0]).toMatchObject(expected)
+    expect(mockUseCveFixes.mock.calls.at(-1)?.[0]).toMatchObject(expected)
+    expect(mockUseCvesByImage.mock.calls.at(-1)?.[1]).toMatchObject(expected)
+
+    fireEvent.click(screen.getByRole('button', { name: /exports.export/ }))
+    fireEvent.click(await screen.findByText('exports.exportPdf'))
+    expect(vi.mocked(exportPdf).mock.calls.at(-1)?.[0]).toMatchObject(expected)
+  })
+
+  it('omits the filters without URL flags', () => {
+    mockUseCves.mockReturnValue(EMPTY_PAGE)
+    render(<CveList />, { wrapper: createWrapper('/vulnerabilities') })
+
+    const params = mockUseCves.mock.calls.at(-1)?.[0]
+    expect(params.kev_only).toBeUndefined()
+    expect(params.ransomware_only).toBeUndefined()
+  })
+
+  it('stores the checkboxes in the URL and resets pagination', () => {
+    mockUseCves.mockReturnValue(EMPTY_PAGE)
+    render(<><CveList /><LocationProbe /></>, { wrapper: createWrapper('/vulnerabilities?page=3') })
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'cves.filterKev' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'cves.filterRansomware' }))
+
+    const search = screen.getByTestId('location').textContent ?? ''
+    expect(search).toContain('kev_only=1')
+    expect(search).toContain('ransomware_only=1')
+    expect(search).not.toContain('page=3')
+    expect(mockUseCves.mock.lastCall?.[0]).toMatchObject({ page: 1, kev_only: true, ransomware_only: true })
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'cves.filterKev' }))
+    expect(screen.getByTestId('location').textContent).not.toContain('kev_only')
+    expect(mockUseCves.mock.lastCall?.[0].kev_only).toBeUndefined()
+  })
+
+  it('shows positive signal labels in list rows only', () => {
+    mockUseCves.mockReturnValue({
+      data: {
+        items: [
+          makeCve({ cve_id: 'CVE-KEV', is_kev: true, known_ransomware_campaign: true }),
+          makeCve({ cve_id: 'CVE-NOT', is_kev: false, known_ransomware_campaign: null }),
+        ],
+        total: 2,
+        page: 1,
+        page_size: 50,
+      },
+      isLoading: false,
+      error: null,
+    })
+    render(<CveList />, { wrapper: createWrapper() })
+
+    const kevRow = screen.getByRole('link', { name: 'CVE-KEV' }).closest('tr')!
+    expect(within(kevRow).getByText('threatSignals.kev.short')).toBeInTheDocument()
+    expect(within(kevRow).getByText('threatSignals.ransomware.short')).toBeInTheDocument()
+    const plainRow = screen.getByRole('link', { name: 'CVE-NOT' }).closest('tr')!
+    expect(within(plainRow).queryByRole('group', { name: 'threatSignals.label' })).toBeNull()
+  })
+})
+
 describe('fixed CVEs', () => {
   it('renders a grey FIX row with empty location and first-seen cells', () => {
     mockUseCves.mockReturnValue({

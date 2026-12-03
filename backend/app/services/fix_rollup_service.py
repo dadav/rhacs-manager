@@ -82,6 +82,8 @@ def aggregate_component_rows(rows: list[dict], visible: dict[str, CveListItem]) 
             fixed_by=best,
             fix_candidates=candidates,
             has_priority=cve.has_priority,
+            is_kev=cve.is_kev,
+            known_ransomware_campaign=cve.known_ransomware_campaign,
         )
         # Pairs are sorted by (id, name), so the name kept per ID is deterministic.
         for image_id, image_name in row["image_pairs"] or []:
@@ -146,7 +148,9 @@ async def build_fix_rollup(
 ) -> FixRollupResponse:
     """Build one page of the component roll-up.
 
-    ``filters`` are passed unchanged to ``fetch_filtered_cves`` (the /cves filters).
+    ``filters`` are passed unchanged to ``fetch_filtered_cves`` (the /cves filters,
+    including the ``include_kev`` opt-in and ``kev_only`` / ``ransomware_only``), so
+    nested CVEs carry the same threat-signal flags as the list.
     ``fixable_only`` drops components without any fixable CVE.
     """
     # For one image or deployment, compute visibility only in the namespaces

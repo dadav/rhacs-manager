@@ -324,6 +324,25 @@ async def test_image_views_use_effective_scores(sx_session):
     assert grouped["sha256:stale"]["total_cves"] == len(stale_ids)
 
 
+async def test_image_views_respect_allowed_cve_ids(sx_session):
+    """Canonical /cves membership constrains image views; per-image aggregation stays in SQL."""
+    grouped = {
+        g["image_id"]: g
+        for g in await sx.get_cves_grouped_by_image(sx_session, TEAM_A, 7.0, 0.1, set(), allowed_cve_ids=["CVE-FEEDS"])
+    }
+    assert set(grouped) == {"sha256:stale"}
+    assert grouped["sha256:stale"]["total_cves"] == 1
+
+    image_cves = await sx.get_cves_for_image(
+        sx_session, "sha256:stale", TEAM_A, 7.0, 0.1, set(), allowed_cve_ids=["CVE-FEEDS", "CVE-B-ONLY"]
+    )
+    assert [c["cve_id"] for c in image_cves] == ["CVE-FEEDS"]
+
+    # An empty canonical set means nothing, never "unrestricted".
+    assert await sx.get_cves_grouped_by_image(sx_session, TEAM_A, 0.0, 0.0, set(), allowed_cve_ids=[]) == []
+    assert await sx.get_cves_for_image(sx_session, "sha256:stale", None, 0.0, 0.0, set(), allowed_cve_ids=[]) == []
+
+
 async def test_threshold_preview_matches_list(sx_session):
     preview = await sx.get_threshold_preview(sx_session, 7.0, 0.1)
     all_cves = await sx.get_all_cves(sx_session, 7.0, 0.1, set())

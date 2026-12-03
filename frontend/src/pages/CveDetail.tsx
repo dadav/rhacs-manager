@@ -1,5 +1,6 @@
 import { CveAliasEditor } from '../components/CveAliasEditor'
 import { CveAliasBadges } from '../components/common/CveAliasBadges'
+import { ThreatSignalLabels } from '../components/common/ThreatSignalLabels'
 import {
   Alert,
   Breadcrumb,
@@ -305,6 +306,7 @@ export function CveDetail() {
           </Title>
           {isSecTeam && <CveAliasEditor cveId={cve.cve_id} aliases={cve.aliases} />}
           <SeverityBadge severity={cve.severity} />
+          <ThreatSignalLabels isKev={cve.is_kev} knownRansomwareCampaign={cve.known_ransomware_campaign} showStatus />
           {cve.has_priority && (
             <Label color="orange" isCompact>
               {t('cveDetail.prioritizedLabel')}

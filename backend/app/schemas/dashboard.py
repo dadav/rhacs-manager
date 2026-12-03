@@ -34,6 +34,8 @@ class EpssMatrixPoint(BaseModel):
     epss: float
     severity: SeverityLevel
     fixable: bool = False
+    is_kev: bool | None = None
+    known_ransomware_campaign: bool | None = None
 
 
 class ClusterHeatmapRow(BaseModel):
@@ -92,6 +94,10 @@ class DashboardData(BaseModel):
     stat_open_risk_acceptances: int
     stat_fix_overdue_cves: int
     stat_in_remediation: int
+    # Current visible CVEs flagged CISA KEV / known ransomware campaign; same set
+    # as the /cves list with kev_only / ransomware_only in the same scope.
+    stat_kev_cves: int
+    stat_ransomware_cves: int
     fix_overdue_threshold_days: int
     severity_distribution: list[SeverityCount]
     cves_per_namespace: list[NamespaceCveCount]

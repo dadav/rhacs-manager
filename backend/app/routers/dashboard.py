@@ -30,12 +30,15 @@ from ..services.cve_alias_service import enrich_aliases
 from ..services.cve_filter_service import (
     compute_remediation_status,
     compute_suppression_sets,
+    require_threat_signals,
     resolve_view_thresholds,
+    threshold_bypass_ids,
 )
 from ..services.escalation_preview import compute_upcoming_escalations
 from ..services.escalation_workspace import count_active_workspace
 from ..services.risk_acceptance_service import user_can_access_ra
 from ..stackrox import queries as sx
+from ..stackrox.threat_signals import ThreatSignals
 from ._scope import narrow_namespaces
 
 # Limit concurrent StackRox DB sessions per request to avoid exhausting
@@ -80,12 +83,13 @@ def _enrich_cves(
     cves: list[dict],
     priorities: dict,
     acceptances: dict,
-    component_map: dict[str, list[str]] | None = None,
+    signals: ThreatSignals,
 ) -> list[CveListItem]:
     items = []
     for c in cves:
         p = priorities.get(c["cve_id"])
         a = acceptances.get(c["cve_id"])
+        signal = signals.get(c["cve_id"])
         items.append(
             CveListItem(
                 cve_id=c["cve_id"],
@@ -106,9 +110,40 @@ def _enrich_cves(
                 has_risk_acceptance=a is not None,
                 risk_acceptance_status=a.status.value if a else None,
                 risk_acceptance_id=str(a.id) if a else None,
+                is_kev=signal.is_kev,
+                known_ransomware_campaign=signal.known_ransomware_campaign,
             )
         )
     return items
+
+
+def fix_first_key(item: CveListItem) -> tuple:
+    """Fix-first rank: manual priority, fixable, ransomware, KEV, EPSS, severity, CVE id.
+
+    Only an explicit ``True`` flag ranks higher; ``False`` and unknown (``None``)
+    rank the same and are never compared directly.
+    """
+    return (
+        not item.has_priority,
+        not item.fixable,
+        item.known_ransomware_campaign is not True,
+        item.is_kev is not True,
+        -item.epss_probability,
+        -item.severity.value,
+        item.cve_id,
+    )
+
+
+def count_flagged(cve_ids: list[str], signals: ThreatSignals, remediation_status: dict[str, str]) -> tuple[int, int]:
+    """(KEV, ransomware) counts over the current visible CVEs.
+
+    Fully remediated CVEs are left out, exactly like the default /cves list that
+    the stat cards drill down to (``kev_only`` / ``ransomware_only``).
+    """
+    current = [cve_id for cve_id in cve_ids if remediation_status.get(cve_id) != "remediated"]
+    kev = sum(1 for cve_id in current if signals.get(cve_id).is_kev is True)
+    ransomware = sum(1 for cve_id in current if signals.get(cve_id).known_ransomware_campaign is True)
+    return kev, ransomware
 
 
 # -- Helpers that open their own StackRox session for parallel execution --
@@ -405,6 +440,8 @@ async def dashboard(
                 stat_open_risk_acceptances=0,
                 stat_fix_overdue_cves=0,
                 stat_in_remediation=0,
+                stat_kev_cves=0,
+                stat_ransomware_cves=0,
                 fix_overdue_threshold_days=settings.fix_overdue_threshold_days if settings else 30,
                 severity_distribution=[],
                 cves_per_namespace=[],
@@ -431,7 +468,10 @@ async def dashboard(
     ra_result = await app_db.execute(ra_query)
     acceptances = {ra.cve_id: ra for ra in ra_result.scalars().all()}
 
-    always_show = set(priorities.keys()) | set(acceptances.keys())
+    # One snapshot for the whole request: the KEV threshold bypass below feeds the
+    # stat cards and every chart query, and the same snapshot labels the CVE lists.
+    signals = await require_threat_signals()
+    always_show = threshold_bypass_ids(priorities.keys(), acceptances.keys(), signals)
 
     # Open a dedicated StackRox session for the initial CVE query and release
     # it before the parallel phase so we don't hold an idle connection during
@@ -462,7 +502,8 @@ async def dashboard(
         # so a team member sees work move forward without changing the totals.
         rem_status = await compute_remediation_status(app_db, sx_db, [c["cve_id"] for c in cves], ns_list_for_queries)
 
-    enriched = _enrich_cves(cves, priorities, acceptances)
+    enriched = _enrich_cves(cves, priorities, acceptances, signals)
+    stat_kev_cves, stat_ransomware_cves = count_flagged([c["cve_id"] for c in cves], signals, rem_status)
 
     # Stat cards
     total = len(cves)
@@ -529,6 +570,8 @@ async def dashboard(
             epss=float(r["epss"]),
             severity=SeverityLevel(r["severity"]),
             fixable=bool(r.get("fixable", False)),
+            is_kev=signals.get(r["cve_id"]).is_kev,
+            known_ransomware_campaign=signals.get(r["cve_id"]).known_ransomware_campaign,
         )
         for r in matrix_rows
     ]
@@ -554,17 +597,10 @@ async def dashboard(
         ),
     )[:8]
 
-    # "Fix first" ranking for ops teams: actionable CVEs ordered by
-    # sec-team priority, then fixability, then exploitation probability, then
-    # severity. Fixable CVEs rank above unfixable ones; risk-accepted CVEs are excluded.
+    # "Fix first" ranking for ops teams (see fix_first_key). Risk-accepted CVEs are excluded.
     fix_first = sorted(
         (item for item in unique_items if not item.has_risk_acceptance),
-        key=lambda x: (
-            not x.has_priority,
-            not x.fixable,
-            -x.epss_probability,
-            -x.severity.value,
-        ),
+        key=fix_first_key,
     )[:10]
 
     return DashboardData(
@@ -575,6 +611,8 @@ async def dashboard(
         stat_open_risk_acceptances=open_ra,
         stat_fix_overdue_cves=fix_overdue,
         stat_in_remediation=stat_in_remediation,
+        stat_kev_cves=stat_kev_cves,
+        stat_ransomware_cves=stat_ransomware_cves,
         fix_overdue_threshold_days=fix_overdue_threshold_days,
         severity_distribution=[
             SeverityCount(severity=SeverityLevel(r["severity"]), count=r["count"]) for r in sev_dist

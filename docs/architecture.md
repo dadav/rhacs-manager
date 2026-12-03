@@ -140,8 +140,41 @@ everything comes from the v2 model.
 `VulnOrigin`: Red Hat, OSV, Debian, Ubuntu, Alpine, Oracle, Amazon, Photon, SUSE, or
 other). Rows scanned before 4.11.6 have `NULL`. A CVE often comes from several feeds that
 disagree on severity and CVSS; CVE-level values are the `MAX` across feeds, and the CVE
-detail page lists each feed's rating. `CVE_ROWS_CTE` carries the column, which is why
-ACS 4.11.6 is the minimum supported release.
+detail page lists each feed's rating. `CVE_ROWS_CTE` carries the column (ACS 4.11.6+).
+
+### CISA KEV and ransomware signals (RHACS 5.0+)
+
+RHACS 5.0 added two nullable booleans to `image_cves_v2`: `cvebaseinfo_cisakev` (CISA
+Known Exploited Vulnerabilities catalog) and `cvebaseinfo_knownransomwarecampaign`. Like
+scores, they are stored per image row. `app/stackrox/threat_signals.py` keeps one value
+per CVE and flag in process memory, which is why RHACS 5.0.0 is the minimum supported
+release:
+
+1. Only v2-model rows (`images_v2` joined by `imageidv2`) of every feed count. Legacy-only
+   CVEs stay unknown.
+2. Per CVE and independently per flag, NULL values are ignored and the rows of the most
+   recently scanned image win (`scan_scantime DESC NULLS LAST`, so dated rows precede
+   undated ones). Rows tied at that time are OR-ed.
+3. No eligible row means unknown (`null`), which the UI never shows as safe.
+
+The cache has its own refresh task and lock (every 5 minutes, 30 second bound, 60 second
+retry). A snapshot is served for at most 15 minutes after its last successful refresh.
+Unlike the score cache it never falls back: without a fresh snapshot, opted-in views
+answer `503 threat_signals_unavailable`.
+
+Only interactive views opt in, explicitly (`fetch_filtered_cves(include_kev=True)` and
+the image, detail, and dashboard routes). They capture one snapshot per request: CISA KEV
+CVEs join the `always_show` threshold bypass, `kev_only` / `ransomware_only` filter on it,
+and the responses carry `is_kev` / `known_ransomware_campaign`. The cache never decides
+membership: the scoped SQL still does. The only scheduled job that opts in is the daily
+`cve_snapshot`; notifications, digests, alerts, subscriptions, escalations, and badges
+never read the cache and keep the previous threshold policy.
+
+Image views (`/api/cves/by-image`, `/api/cves/by-image/{image_id}/cves`,
+`/api/images/{image_id}`) take their CVE membership from `fetch_filtered_cves` in the same
+scope (for one image restricted to the namespaces running it) and pass it to SQL as an
+explicit `allowed_cve_ids` array, so suppression, remediated hiding, and the KEV bypass
+match the CVE list. An empty set returns nothing.
 
 ### Scope-independent CVE scores
 

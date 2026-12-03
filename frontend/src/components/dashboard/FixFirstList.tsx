@@ -1,4 +1,5 @@
 import { CveAliasBadges } from '../common/CveAliasBadges'
+import { ThreatSignalLabels } from '../common/ThreatSignalLabels'
 import { Card, CardBody, Label } from "@patternfly/react-core";
 import { Table, Thead, Tbody, Tr, Th, Td } from "@patternfly/react-table";
 import { Link } from "react-router";
@@ -48,6 +49,7 @@ export function FixFirstList({ data }: FixFirstListProps) {
                     >
                       {cve.cve_id}<CveAliasBadges aliases={cve.aliases} />
                     </Link>
+                    <ThreatSignalLabels isKev={cve.is_kev} knownRansomwareCampaign={cve.known_ransomware_campaign} />
                     {cve.has_priority && (
                       <span className="prio-badge" style={{ marginLeft: 8 }}>
                         PRIO

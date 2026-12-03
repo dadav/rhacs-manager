@@ -205,12 +205,14 @@
       "aging": "Zeigt, wie lange CVEs bereits in Ihrer Umgebung erkannt sind (seit dem ersten Auftreten in Ihren Images). Alte, unbehandelte CVEs stellen ein erhöhtes Risiko dar und sollten priorisiert werden.",
       "trend": "Zeigt die Anzahl neu entdeckter CVEs pro Woche in den letzten 90 Tagen, aufgeschlüsselt nach Schweregrad. Es werden nur CVEs berücksichtigt, die erstmals innerhalb dieses Zeitraums aufgetreten sind. Bereits länger bekannte CVEs erscheinen hier nicht, sind aber in der CVE-Liste weiterhin sichtbar.",
       "cveHistory": "Zeigt die tatsächliche Anzahl sichtbarer CVEs pro Tag, aufgeschlüsselt nach Schweregrad. Sinkende Linien bedeuten echten Fortschritt. Hinweis: Bei Teams mit mehreren Namespaces kann dieselbe CVE mehrfach gezählt werden (einmal pro Namespace).",
-      "fixFirst": "Die wichtigsten CVEs für Ihr Team, sortiert nach Security-Team-Priorität, Verfügbarkeit eines Fixes, Ausnutzungswahrscheinlichkeit (EPSS) und Schweregrad. Komponenten und Fix-Versionen finden Sie auf der CVE-Detailseite.",
+      "fixFirst": "Die wichtigsten CVEs für Ihr Team, sortiert nach Security-Team-Priorität, Verfügbarkeit eines Fixes, bekannter Ransomware-Kampagne, CISA KEV, Ausnutzungswahrscheinlichkeit (EPSS), Schweregrad und CVE-ID. CVEs mit aktiven Risikoakzeptanzen sind ausgeschlossen. Komponenten und Fix-Versionen finden Sie auf der CVE-Detailseite.",
       "cvesPerNamespace": "Zeigt die Top 10 Namespaces mit den meisten CVEs, aufgeschlüsselt nach Schweregrad. Hilft zu erkennen, welche Namespaces die meiste Aufmerksamkeit benötigen."
     },
     "trendWeekOf": "Woche ab {{date}}",
     "trendEmpty": "Keine neu entdeckten CVEs in diesem Zeitraum.",
-    "trendTotal": "Gesamt"
+    "trendTotal": "Gesamt",
+    "kevCves": "CISA KEV",
+    "ransomwareCves": "Bekannte Ransomware-Kampagne"
   },
   "cves": {
     "viewMode": "Ansicht",
@@ -225,7 +227,7 @@
     "helpBody2ByImageDesc": " - Gruppiert CVEs nach Container-Image, damit Sie sehen, welche Image-Updates die meisten Schwachstellen auf einmal beheben.",
     "helpBody2Actions": "Aktionen",
     "helpBody2ActionsDesc": " - Von jeder CVE aus können Sie eine Risikoakzeptanz beantragen, eine Behebung starten oder sie als False Positive melden.",
-    "helpBody3": "Nicht-Security-Nutzer sehen nur CVEs über den konfigurierten CVSS- und EPSS-Schwellenwerten. Priorisierte CVEs und CVEs mit aktiven Risikoakzeptanzen sind unabhängig von Schwellenwerten immer sichtbar.",
+    "helpBody3": "Nicht-Security-Nutzer sehen normalerweise CVEs über den konfigurierten CVSS- und EPSS-Schwellenwerten. Manuell priorisierte CVEs, CVEs mit aktiven Risikoakzeptanzen und CISA-KEV-CVEs umgehen diese Standardschwellenwerte. Explizite CVSS- und EPSS-Filter gelten weiterhin.",
     "cveId": "CVE-ID",
     "severity": "Schweregrad",
     "cvss": "CVSS",
@@ -278,7 +280,7 @@
     "filterRiskStatus": "Risikostatus",
     "filterAdvanced": "Erweiterte Filter",
     "filterClear": "Filter zurücksetzen",
-    "thresholdHint": "Es werden nur CVEs mit CVSS ≥ {{cvss}} und EPSS ≥ {{epss}}% angezeigt. Priorisierte CVEs und aktive Risikoakzeptanzen sind immer sichtbar.",
+    "thresholdHint": "Standardschwellenwerte: CVSS ≥ {{cvss}} und EPSS ≥ {{epss}}%. Manuell priorisierte CVEs, CVEs mit aktiven Risikoakzeptanzen und CISA-KEV-CVEs umgehen diese Standards. Explizite Score-Filter gelten weiterhin.",
     "viewByCve": "Nach CVE",
     "viewByImage": "Nach Image",
     "imageGroupImage": "Image",
@@ -337,7 +339,11 @@
       "unknown": "Unbekannt"
     },
     "badgeFixedTooltip": "Behoben - StackRox meldet diese CVE in Ihren sichtbaren Namespaces nicht mehr.",
-    "filterShowRemediatedHint": "Zeigt auch CVEs, die als behoben markiert sind oder nach der Behebung nicht mehr gemeldet werden."
+    "filterShowRemediatedHint": "Zeigt auch CVEs, die als behoben markiert sind oder nach der Behebung nicht mehr gemeldet werden.",
+    "filterKev": "Nur CISA KEV",
+    "filterKevHint": "Nur CVEs aus dem CISA-Katalog bekannter ausgenutzter Schwachstellen. CVEs ohne KEV-Information werden nicht angezeigt.",
+    "filterRansomware": "Nur Ransomware",
+    "filterRansomwareHint": "Nur CVEs, die laut CISA in bekannten Ransomware-Kampagnen ausgenutzt werden. CVEs ohne diese Information werden nicht angezeigt."
   },
   "cveDetail": {
     "published": "Veröffentlicht",
@@ -766,7 +772,7 @@
     "thresholds": "CVE-Schwellenwerte",
     "minCvss": "Mindest-CVSS-Score",
     "minEpss": "Mindest-EPSS-Score",
-    "thresholdHint": "CVEs unter beiden Schwellenwerten werden für Nutzer ausgeblendet (nicht für das Security-Team). Priorisierte CVEs sind immer sichtbar.",
+    "thresholdHint": "Diese Standardschwellenwerte filtern CVEs für Nutzer außerhalb des Security-Teams. Interaktive Ansichten zeigen zusätzlich manuell priorisierte CVEs, CVEs mit aktiven Risikoakzeptanzen und CISA-KEV-CVEs. Automatische Nachrichten und Eskalationen behalten ihre bisherigen Regeln.",
     "thresholdHelpBody": "CVEs, die beide Schwellenwerte (CVSS und EPSS) unterschreiten, werden für Nicht-Security-Nutzer ausgeblendet. Manuell priorisierte CVEs und CVEs mit aktiven Risikoakzeptanzen bleiben immer sichtbar.",
     "escalationRules": "Eskalationsregeln",
     "escalationRulesHelpBody": "Jede Regel definiert, ab welchem Schweregrad und EPSS-Wert eine CVE eskaliert wird. Bleibt eine CVE unbehandelt (keine Behebung oder Risikoakzeptanz), durchläuft sie die Stufen L1 → L2 → L3 nach den konfigurierten Tagen. Die Namespace-Verantwortlichen werden per E-Mail benachrichtigt; auf L3 zusätzlich die Management-E-Mail.",
@@ -1285,6 +1291,35 @@
       "scan": "{{cves}} CVEs ({{fixable}} behebbar), {{components}} Komponenten",
       "scanTime": "ACS-Scanzeit {{time}}",
       "unknown": "?"
+    }
+  },
+  "threatSignals": {
+    "label": "Bedrohungshinweise",
+    "kev": {
+      "short": "KEV",
+      "status": {
+        "flagged": "CISA KEV: ja",
+        "notFlagged": "CISA KEV: nicht markiert",
+        "unknown": "CISA KEV: unbekannt"
+      },
+      "tooltip": {
+        "flagged": "Steht im CISA-Katalog bekannter ausgenutzter Schwachstellen (KEV). Umgeht die konfigurierten CVSS- und EPSS-Standardschwellenwerte. Explizite Score-Filter gelten weiterhin.",
+        "notFlagged": "Die aktuellsten RHACS-Scans markieren diese CVE nicht als CISA KEV.",
+        "unknown": "Keine KEV-Information aus RHACS-Scans. Unbekannt bedeutet nicht unbedenklich."
+      }
+    },
+    "ransomware": {
+      "short": "Ransomware",
+      "status": {
+        "flagged": "Ransomware-Kampagne: ja",
+        "notFlagged": "Ransomware-Kampagne: nicht markiert",
+        "unknown": "Ransomware-Kampagne: unbekannt"
+      },
+      "tooltip": {
+        "flagged": "Laut CISA in bekannten Ransomware-Kampagnen ausgenutzt.",
+        "notFlagged": "Die aktuellsten RHACS-Scans markieren keine bekannte Ransomware-Kampagne.",
+        "unknown": "Keine Ransomware-Information aus RHACS-Scans. Unbekannt bedeutet nicht unbedenklich."
+      }
     }
   }
 }

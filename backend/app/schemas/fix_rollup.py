@@ -16,6 +16,9 @@ class FixRollupCve(BaseModel):
     # that cannot be ordered as versions come last.
     fix_candidates: list[str]
     has_priority: bool
+    # None = unknown (see CveListItem).
+    is_kev: bool | None = None
+    known_ransomware_campaign: bool | None = None
 
 
 class FixRollupImage(BaseModel):

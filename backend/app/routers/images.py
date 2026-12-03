@@ -16,7 +16,12 @@ from ..schemas.cve import (
     SeverityLevel,
 )
 from ..services.cve_alias_service import enrich_aliases
-from ..services.cve_filter_service import resolve_view_thresholds
+from ..services.cve_filter_service import (
+    fetch_filtered_cves,
+    require_threat_signals,
+    resolve_view_thresholds,
+    threshold_bypass_ids,
+)
 from ..stackrox import queries as sx
 
 router = APIRouter(prefix="/images", tags=["images"])
@@ -37,13 +42,19 @@ async def get_image_detail(
     app_db: AsyncSession = Depends(get_app_db),
     sx_db: AsyncSession = Depends(get_stackrox_db),
 ) -> ImageDetailResponse:
-    """Get detailed information about a single container image."""
+    """Get detailed information about a single container image.
+
+    The CVE list (and the counts derived from it) uses the canonical /cves set
+    restricted to the namespaces running this image, so suppression, remediated
+    hiding and the KEV threshold bypass match the CVE list.
+    """
     meta = await sx.get_image_metadata(sx_db, image_id)
     layers = await sx.get_image_layers(sx_db, image_id)
     timeline = await sx.get_image_cve_timeline(sx_db, image_id)
 
     if meta is None:
         raise ApiError(404, "image_not_found")
+    signals = await require_threat_signals()
 
     # Resolve thresholds and namespace visibility
     settings = await _get_settings(app_db)
@@ -76,17 +87,33 @@ async def get_image_detail(
             RiskAcceptance.status.in_([RiskStatus.requested, RiskStatus.approved]),
         )
     )
-    always_show |= {row[0] for row in ra_result}
+    always_show = threshold_bypass_ids(always_show, {row[0] for row in ra_result}, signals)
 
-    # Fetch CVEs for this image
-    cve_rows = await sx.get_cves_for_image(
-        sx_db,
-        image_id,
-        namespaces_list,
-        min_cvss,
-        min_epss,
-        always_show,
-    )
+    # Canonical CVE set in the namespaces running this image; empty means none, never all.
+    cve_rows: list[dict] = []
+    image_namespaces = await sx.get_image_namespaces(sx_db, image_id)
+    if image_namespaces:
+        candidates = await fetch_filtered_cves(
+            current_user,
+            app_db,
+            sx_db,
+            cluster=cluster,
+            namespace=namespace,
+            restrict_namespaces=image_namespaces,
+            ignore_thresholds=ignore_thresholds,
+            include_kev=True,
+            threat_signals=signals,
+        )
+        if candidates:
+            cve_rows = await sx.get_cves_for_image(
+                sx_db,
+                image_id,
+                namespaces_list,
+                min_cvss,
+                min_epss,
+                always_show,
+                allowed_cve_ids=[c.cve_id for c in candidates],
+            )
 
     cves = [
         ImageCveDetail(
@@ -101,6 +128,8 @@ async def get_image_detail(
             first_seen=r.get("first_seen"),
             published_on=r.get("published_on"),
             fix_available_since=r.get("fix_available_since"),
+            is_kev=signals.get(r["cve_id"]).is_kev,
+            known_ransomware_campaign=signals.get(r["cve_id"]).known_ransomware_campaign,
         )
         for r in cve_rows
     ]

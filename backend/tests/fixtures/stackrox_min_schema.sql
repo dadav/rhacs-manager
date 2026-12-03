@@ -1,5 +1,7 @@
--- Minimal StackRox Central schema for tests/test_effective_scores_pg.py.
--- Column definitions copied from an ACS 4.11.6 central_active (pg_dump --schema-only);
+-- Minimal StackRox Central schema for tests/test_effective_scores_pg.py and
+-- tests/test_threat_signals_pg.py.
+-- Column definitions copied from an ACS 4.11.6 central_active (pg_dump --schema-only),
+-- plus the two RHACS 5.0.0 threat-signal columns of image_cves_v2;
 -- constraints and indexes omitted. Tables are created in a throwaway schema.
 
 CREATE TABLE deployments (
@@ -82,7 +84,10 @@ CREATE TABLE image_cves_v2 (
     serialized bytea,
     imageidv2 character varying,
     fixavailabletimestamp timestamp without time zone,
-    origin integer
+    origin integer,
+    -- Added in RHACS 5.0.0 (nullable).
+    cvebaseinfo_cisakev boolean,
+    cvebaseinfo_knownransomwarecampaign boolean
 );
 
 CREATE TABLE images_v2 (

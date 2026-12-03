@@ -1,4 +1,4 @@
-"""StackRox schema compatibility probe (minimum ACS 4.11.6) and its /ready and startup wiring."""
+"""StackRox schema compatibility probe (minimum RHACS 5.0.0) and its /ready and startup wiring."""
 
 import asyncio
 import json
@@ -71,6 +71,38 @@ def test_complete_schema_reports_nothing():
 def test_pre_4_11_6_schema_reports_origin():
     present = _all_present() - {("image_cves_v2", "origin")}
     assert describe_missing(present) == ORIGIN_MISSING
+
+
+THREAT_SIGNAL_COLUMNS = {
+    ("image_cves_v2", "cvebaseinfo_cisakev"),
+    ("image_cves_v2", "cvebaseinfo_knownransomwarecampaign"),
+}
+ACS_4_11_6_MISSING = [
+    "image_cves_v2.cvebaseinfo_cisakev (ACS >= 5.0.0)",
+    "image_cves_v2.cvebaseinfo_knownransomwarecampaign (ACS >= 5.0.0)",
+]
+
+
+def test_acs_4_11_6_schema_reports_threat_signal_columns():
+    assert describe_missing(_all_present() - THREAT_SIGNAL_COLUMNS) == ACS_4_11_6_MISSING
+
+
+@pytest.mark.asyncio
+async def test_ready_is_503_on_acs_4_11_6_and_ok_on_rhacs_5():
+    import app.main as main
+
+    old = _FakeEngine(
+        [MagicMock(table_name=t, column_name=c) for t, c in _all_present() if (t, c) not in THREAT_SIGNAL_COLUMNS]
+    )
+    with patch.object(main, "app_engine", old), patch.object(main, "stackrox_engine", old):
+        old_resp = await main.readiness()
+    new = _FakeEngine([MagicMock(table_name=t, column_name=c) for t, c in _all_present()])
+    with patch.object(main, "app_engine", new), patch.object(main, "stackrox_engine", new):
+        new_resp = await main.readiness()
+
+    assert old_resp.status_code == 503
+    assert json.loads(old_resp.body)["checks"]["stackrox_schema"] == "missing: " + ", ".join(ACS_4_11_6_MISSING)
+    assert new_resp.status_code == 200
 
 
 @pytest.mark.asyncio

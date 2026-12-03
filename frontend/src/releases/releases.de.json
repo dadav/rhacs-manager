@@ -1,6 +1,42 @@
 {
   "releases": [
     {
+      "version": "0.52.0",
+      "date": "2026-12-03",
+      "items": [
+        {
+          "id": "rhacs-5-required",
+          "kind": "improvement",
+          "text": "RHACS Manager benötigt jetzt RHACS 5.0 oder neuer. Sind keine aktuellen Informationen zu CISA KEV und Ransomware verfügbar, zeigen die betroffenen Ansichten eine Fehlermeldung statt unvollständiger Ergebnisse. Bereits gespeicherte tägliche Verlaufszahlen bleiben erhalten, bis die Daten wieder verfügbar sind."
+        },
+        {
+          "id": "cisa-kev-ransomware",
+          "kind": "feature",
+          "text": "CVEs aus dem CISA-Katalog bekannter ausgenutzter Schwachstellen (KEV) und CVEs, die in bekannten Ransomware-Kampagnen ausgenutzt werden, sind jetzt in CVE-, Image-, Komponenten- und Dashboard-Ansichten gekennzeichnet. Filtern Sie die Schwachstellenliste nach einem oder beiden Merkmalen, auch in der Image- und Komponentenansicht. PDF- und Excel-Exporte enthalten die Merkmale und berücksichtigen diese Filter. CVE-Details und Exporte unterscheiden zwischen nicht markiert und unbekannt; fehlende Informationen bedeuten nicht, dass eine CVE sicher ist."
+        },
+        {
+          "id": "threat-aware-dashboard",
+          "kind": "improvement",
+          "text": "Zwei neue Dashboard-Kacheln zählen sichtbare CISA-KEV-CVEs und CVEs mit bekannten Ransomware-Kampagnen. Öffnen Sie eine Kachel, um die passende Liste mit Ihrem gewählten Bereich und Ihrer Schwellenwerteinstellung zu sehen. \"Was zuerst beheben?\" sortiert nach manueller Priorität, Fix-Verfügbarkeit, Ransomware, KEV, EPSS und Schweregrad; bei Gleichstand entscheidet die CVE-ID. CVEs mit aktiven Risikoakzeptanzen bleiben ausgeschlossen."
+        },
+        {
+          "id": "kev-threshold-bypass",
+          "kind": "improvement",
+          "text": "CISA-KEV-CVEs umgehen in interaktiven Ansichten und Exporten die konfigurierten CVSS- und EPSS-Standardschwellenwerte. Explizite Score-Filter, Namespace-Zugriffsrechte und Unterdrückungsregeln gelten weiterhin. Der Dashboard-Verlauf verwendet diese Regel ab dem ersten erfolgreichen täglichen Stand nach dem Update. Dadurch kann die angezeigte Zahl auch ohne neu entdeckte CVEs steigen. Ältere Tage bleiben unverändert. Automatische Benachrichtigungen, Zusammenfassungen, Eskalationen und öffentliche Badges behalten ihre bisherigen Regeln."
+        },
+        {
+          "id": "image-cve-visibility",
+          "kind": "fix",
+          "text": "Image-Ansichten und Image-Details verwenden jetzt im gewählten Bereich dieselben Sichtbarkeitsregeln für Unterdrückungen und Behebungen wie die CVE-Liste. Vollständig unterdrückte oder behobene CVEs bleiben nicht mehr in den CVE-Listen und Zusammenfassungszahlen der Images enthalten, wenn die CVE-Liste sie ausblendet."
+        },
+        {
+          "id": "mcp-threat-signals",
+          "kind": "feature",
+          "text": "MCP-Clients können CVE-Suchen, Image-Gruppen und Behebungsempfehlungen nach CISA KEV und bekannten Ransomware-Kampagnen filtern. CVE-Antworten enthalten beide Merkmale, und die Sicherheitsübersicht liefert die neuen Zähler. Die Hinweise für angebundene KI-Assistenten folgen der aktualisierten Reihenfolge von \"Was zuerst beheben?\" im Dashboard."
+        }
+      ]
+    },
+    {
       "version": "0.51.0",
       "date": "2026-11-26",
       "items": [

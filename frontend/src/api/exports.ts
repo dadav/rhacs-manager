@@ -30,6 +30,8 @@ interface ExportFilters {
   deployment?: string
   deployment_id?: string
   fix_overdue?: boolean
+  kev_only?: boolean
+  ransomware_only?: boolean
 }
 
 function buildExportQuery(filters: ExportFilters, scope: ScopeParams): string {

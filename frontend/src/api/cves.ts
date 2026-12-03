@@ -44,6 +44,8 @@ interface CveListParams {
   remediation_status?: string
   show_suppressed?: boolean
   show_remediated?: boolean
+  kev_only?: boolean
+  ransomware_only?: boolean
 }
 
 function buildQuery(params: CveListParams): string {
@@ -105,6 +107,8 @@ interface ImageFilterParams {
   component?: string
   origin?: string
   image_name?: string
+  kev_only?: boolean
+  ransomware_only?: boolean
 }
 
 export function useCvesByImage(scope: ScopeParams = {}, filters: ImageFilterParams = {}, enabled = true) {

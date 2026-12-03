@@ -1,4 +1,5 @@
 import { CveAliasBadges } from './common/CveAliasBadges'
+import { ThreatSignalLabels } from './common/ThreatSignalLabels'
 import { Td, Tr, Table, Thead, Tbody, Th } from '@patternfly/react-table'
 import { Tooltip } from '@patternfly/react-core'
 import { useState } from 'react'
@@ -119,6 +120,7 @@ export function ComponentFixRow({ item, showImageLinks = true }: { item: FixRoll
                           <Link to={scopedLink(`/vulnerabilities/${cve.cve_id}`)} style={{ fontFamily: 'monospace', color: BRAND_BLUE }}>
                             {cve.cve_id}<CveAliasBadges aliases={cve.aliases} />
                           </Link>
+                          <ThreatSignalLabels isKev={cve.is_kev} knownRansomwareCampaign={cve.known_ransomware_campaign} />
                         </Td>
                         <Td><SeverityBadge severity={cve.severity} /></Td>
                         <Td><EpssBadge value={cve.epss_probability} /></Td>

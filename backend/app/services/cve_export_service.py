@@ -93,6 +93,8 @@ async def load_export_rows(
                 "priority_level": item.priority_level,
                 "priority_deadline": item.priority_deadline,
                 "risk_acceptance_status": item.risk_acceptance_status,
+                "is_kev": item.is_kev,
+                "known_ransomware_campaign": item.known_ransomware_campaign,
                 "components": components.get(item.cve_id, []),
                 "deployments": deployments.get(item.cve_id, []),
             }

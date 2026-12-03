@@ -15,6 +15,8 @@ DASHBOARD_EXPECTED_KEYS = {
     "stat_fixable_critical_cves",
     "stat_open_risk_acceptances",
     "stat_in_remediation",
+    "stat_kev_cves",
+    "stat_ransomware_cves",
     "severity_distribution",
     "cves_per_namespace",
     "priority_cves",
@@ -134,6 +136,13 @@ async def test_dashboard_severity_distribution_shape(sec_team_client: httpx.Asyn
 
 
 async def test_dashboard_epss_matrix_includes_fixable(sec_team_client: httpx.AsyncClient, sx_mock):
+    from app.stackrox.threat_signals import set_threat_signals
+
+    set_threat_signals(
+        [
+            {"cve_id": "CVE-2024-0001", "is_kev": True, "known_ransomware_campaign": False},
+        ]
+    )
     matrix_rows = [
         {"cve_id": "CVE-2024-0001", "cvss": 9.8, "epss": 0.95, "severity": 4, "fixable": True},
         {"cve_id": "CVE-2024-0002", "cvss": 5.0, "epss": 0.02, "severity": 2, "fixable": False},
@@ -143,6 +152,8 @@ async def test_dashboard_epss_matrix_includes_fixable(sec_team_client: httpx.Asy
     assert resp.status_code == 200
     fixable_by_cve = {p["cve_id"]: p["fixable"] for p in resp.json()["epss_matrix"]}
     assert fixable_by_cve == {"CVE-2024-0001": True, "CVE-2024-0002": False}
+    flags = {p["cve_id"]: (p["is_kev"], p["known_ransomware_campaign"]) for p in resp.json()["epss_matrix"]}
+    assert flags == {"CVE-2024-0001": (True, False), "CVE-2024-0002": (None, None)}
 
 
 async def test_dashboard_team_member_no_namespaces_returns_zeros(app, sx_mock):
@@ -277,3 +288,71 @@ async def test_dashboard_trend_returns_weekly_zero_filled_buckets(team_member_cl
     trend = resp.json()["cve_trend"]
     assert len(trend) in (13, 14)
     assert all(date.fromisoformat(b["date"]).weekday() == 0 for b in trend)
+
+
+# --- threat signals (CISA KEV / ransomware) ---
+
+
+@pytest.fixture
+def kev_signals():
+    from app.stackrox import threat_signals
+
+    return threat_signals.set_threat_signals(
+        [
+            {"cve_id": "CVE-2024-0001", "is_kev": True, "known_ransomware_campaign": True},
+            {"cve_id": "CVE-KEV-ONLY", "is_kev": True, "known_ransomware_campaign": None},
+        ]
+    )
+
+
+async def test_dashboard_kev_bypass_feeds_list_and_every_chart(team_member_client, sx_mock, kev_signals):
+    with (
+        patch("app.routers.dashboard._sx_severity_distribution", return_value=[]) as severity,
+        patch("app.routers.dashboard._sx_cves_per_namespace", return_value=[]) as per_namespace,
+        patch("app.routers.dashboard._sx_cve_trend", return_value=[]) as trend,
+        patch("app.routers.dashboard._sx_epss_risk_matrix", return_value=[]) as matrix,
+        patch("app.routers.dashboard._sx_cluster_heatmap", return_value=[]) as heatmap,
+        patch("app.routers.dashboard._sx_cve_aging", return_value=[]) as aging,
+        patch("app.routers.dashboard._sx_fixability_breakdown", return_value={"fixable": 0, "unfixable": 0}) as fix,
+    ):
+        resp = await team_member_client.get("/api/dashboard")
+
+    assert resp.status_code == 200
+    list_bypass = sx_mock.get_cves_for_namespaces.await_args.args[4]
+    assert kev_signals.kev_cve_ids <= set(list_bypass)
+    for chart in (severity, per_namespace, trend, matrix, heatmap, aging, fix):
+        assert chart.call_args.args[3] == list_bypass
+
+
+async def test_dashboard_stat_cards_and_labels(team_member_client, sx_mock, kev_signals):
+    resp = await team_member_client.get("/api/dashboard")
+
+    data = resp.json()
+    assert (data["stat_kev_cves"], data["stat_ransomware_cves"]) == (1, 1)
+    row = data["fix_first_cves"][0]
+    assert (row["is_kev"], row["known_ransomware_campaign"]) == (True, True)
+
+
+async def test_dashboard_stat_cards_skip_remediated_cves(team_member_client, sx_mock, kev_signals):
+    with patch(
+        "app.routers.dashboard.compute_remediation_status",
+        AsyncMock(return_value={"CVE-2024-0001": "remediated"}),
+    ):
+        data = (await team_member_client.get("/api/dashboard")).json()
+
+    assert (data["stat_kev_cves"], data["stat_ransomware_cves"]) == (0, 0)
+    assert data["stat_total_cves"] == 1
+
+
+async def test_dashboard_answers_503_without_threat_signals(team_member_client, sx_mock):
+    import time
+
+    from app.stackrox import threat_signals
+
+    threat_signals.reset_threat_signals()
+    threat_signals._last_failed_at = time.monotonic()
+
+    resp = await team_member_client.get("/api/dashboard", headers={"Accept-Language": "en"})
+
+    assert resp.status_code == 503
+    assert "KEV" in resp.json()["detail"]

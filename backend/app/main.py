@@ -38,6 +38,7 @@ from .services.cve_export_service import ExportRenderer
 from .stackrox.effective_scores import run_refresh_loop
 from .stackrox.namespace_access import run_refresh_loop as run_namespace_access_refresh_loop
 from .stackrox.schema_check import SCHEMA_PROBE_TIMEOUT_SECONDS, probe_stackrox_schema
+from .stackrox.threat_signals import run_refresh_loop as run_threat_signal_refresh_loop
 from .tasks.scheduler import run_escalation_check, setup_scheduler
 
 configure_logging(app_settings.log_level, app_settings.log_format)
@@ -85,7 +86,7 @@ async def _probe_stackrox_schema() -> list[str]:
         return []
     if missing:
         logger.error(
-            "StackRox Central DB schema is too old for RHACS Manager (requires ACS 4.11.6+)",
+            "StackRox Central DB schema is too old for RHACS Manager (requires RHACS 5.0.0+)",
             extra={"missing_columns": missing},
         )
     return missing
@@ -120,6 +121,9 @@ async def lifespan(app: FastAPI):
     # process (backend replicas and worker); it sends nothing, so unlike the
     # scheduler it is safe to run more than once.
     score_refresh_task = asyncio.create_task(run_refresh_loop(), name="effective-score-refresh")
+    # Per-process, read-only cache of CISA KEV / ransomware flags (RHACS 5.0+). Its own
+    # task and lock: a failure here never affects scores or background automation.
+    threat_signal_task = asyncio.create_task(run_threat_signal_refresh_loop(), name="threat-signal-refresh")
     # Per-process, read-only index of namespace annotations on peer clusters
     # (CROSS_CLUSTER_ACCESS_SETS). Only needed when cross-cluster access is configured.
     namespace_access_task = None
@@ -131,6 +135,9 @@ async def lifespan(app: FastAPI):
     score_refresh_task.cancel()
     with suppress(asyncio.CancelledError):
         await score_refresh_task
+    threat_signal_task.cancel()
+    with suppress(asyncio.CancelledError):
+        await threat_signal_task
     if namespace_access_task:
         namespace_access_task.cancel()
         with suppress(asyncio.CancelledError):

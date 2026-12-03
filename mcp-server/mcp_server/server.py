@@ -129,8 +129,11 @@ async def get_security_overview(
     ``cve_history``, ``epss_matrix``, ``cluster_heatmap``, ``mttr_by_severity``)
     are omitted. Severity and CVSS come from the vulnerability feed, not NVD.
 
-    Advise what to fix first using ``fix_first_cves`` and ``impact_score``.
-    EPSS (probability of exploitation in the next 30 days) drives prioritization.
+    Preserve the supplied ``fix_first_cves`` order: manual priority, fixability,
+    known ransomware campaign, CISA KEV, descending EPSS, descending severity,
+    then ascending CVE ID. Risk-accepted CVEs are excluded from this ranking.
+    ``stat_kev_cves`` / ``stat_ransomware_cves`` count current visible CVEs flagged
+    CISA KEV / known ransomware campaign; CISA KEV CVEs bypass the CVSS/EPSS floor.
 
     Args:
         cluster: Narrow to this cluster
@@ -165,6 +168,8 @@ async def search_cves(
     show_suppressed: bool = False,
     subscribed_only: bool = False,
     ignore_thresholds: bool = False,
+    kev_only: bool = False,
+    ransomware_only: bool = False,
     sort_by: str = "severity",
     sort_desc: bool = True,
     page: Annotated[int, Field(ge=1)] = 1,
@@ -178,10 +183,16 @@ async def search_cves(
     Severity and CVSS come from the vulnerability feed, not NVD. ``origins``
     identifies feeds. ``is_subscribed`` reflects the caller's subscription.
     ``no_longer_affected`` marks remediated CVEs absent from the selected scope.
+    ``is_kev`` (CISA Known Exploited Vulnerabilities) and ``known_ransomware_campaign``
+    are true, false (not flagged) or null (unknown: no scan data yet). Treat null as
+    unknown, never as safe. CISA KEV CVEs bypass the CVSS/EPSS noise floor.
 
-    When advising what to fix first, rank by ``impact_score`` (EPSS-driven), not by
-    raw CVSS alone; EPSS (probability of exploitation in the next 30 days) is the
-    product's core prioritization signal.
+    For what to fix first, prefer ``get_security_overview`` and preserve its
+    ``fix_first_cves`` order. If ranking these results, exclude risk-accepted
+    CVEs, then rank by manual priority, fixability, known ransomware campaign,
+    CISA KEV, descending EPSS, descending severity, then ascending CVE ID.
+    False and unknown threat flags have equal rank. Explicit score filters still
+    apply to KEV CVEs; only configured default thresholds are bypassed.
 
     Args:
         search: Case-insensitive partial match on the CVE ID or a CVE alias
@@ -206,6 +217,9 @@ async def search_cves(
         show_suppressed: Include suppressed CVEs
         subscribed_only: Restrict to the caller's subscriptions; thresholds still apply
         ignore_thresholds: View-only noise filter opt-out; never widens namespace visibility
+        kev_only: Only CVEs flagged CISA KEV (unknown never matches)
+        ransomware_only: Only CVEs flagged as used in known ransomware campaigns
+            (unknown never matches); combined with kev_only both must match
         sort_by: severity, cvss, epss_probability, affected_deployments, first_seen,
             published_on, or fix_available_since. Prioritized CVEs always sort first.
         sort_desc: Sort descending (default true)
@@ -256,6 +270,8 @@ async def search_cves(
         show_suppressed=show_suppressed,
         subscribed_only=subscribed_only,
         ignore_thresholds=ignore_thresholds,
+        kev_only=kev_only,
+        ransomware_only=ransomware_only,
         sort_by=sort_by,
         sort_desc=sort_desc,
         page=page,
@@ -277,6 +293,8 @@ async def get_cves_by_image(
     ignore_thresholds: bool = False,
     component: str | None = None,
     image_name: str | None = None,
+    kev_only: bool = False,
+    ransomware_only: bool = False,
 ) -> str:
     """List container images grouped by their CVE burden.
 
@@ -300,6 +318,8 @@ async def get_cves_by_image(
         ignore_thresholds: View-only noise filter opt-out; never widens namespace visibility
         component: Filter by affected component name
         image_name: Filter by image name substring
+        kev_only: Count only CVEs flagged CISA KEV (unknown never matches)
+        ransomware_only: Count only CVEs flagged as used in known ransomware campaigns
     """
     auth = _extract_auth(ctx)
     logger.debug(
@@ -323,6 +343,8 @@ async def get_cves_by_image(
         ignore_thresholds=ignore_thresholds,
         component=component,
         image_name=image_name,
+        kev_only=kev_only,
+        ransomware_only=ransomware_only,
     )
 
 
@@ -333,7 +355,8 @@ async def get_cve_detail(ctx: Context, cve_id: str, cluster: str | None = None, 
     Includes scores, components, ``origin_ratings`` (per-feed severity/CVSS),
     ``is_subscribed``, timeline, Red Hat and NVD links, risk acceptance status,
     ``fix_available_since`` and, for sec-team callers, ``first_system_occurrence``.
-    Severity and CVSS come from the vulnerability feed, not NVD.
+    Severity and CVSS come from the vulnerability feed, not NVD. ``is_kev`` and
+    ``known_ransomware_campaign`` are true, false (not flagged) or null (unknown).
 
     ``affected_deployments_list`` is the blast radius, with per-deployment risk
     acceptance, remediation, and suppression flags. ``no_longer_affected`` means
@@ -542,6 +565,8 @@ async def get_fix_recommendations(
     prioritized_only: bool = False,
     image_id: str | None = None,
     ignore_thresholds: bool = False,
+    kev_only: bool = False,
+    ransomware_only: bool = False,
     page: Annotated[int, Field(ge=1)] = 1,
     page_size: Annotated[int, Field(ge=1, le=200)] = 10,
 ) -> str:
@@ -554,7 +579,8 @@ async def get_fix_recommendations(
 
     cves and images are capped at 10 per row; cves_truncated and images_truncated
     count omitted entries. The paginated envelope retains visible_cves and
-    unmapped_cves (visible CVEs with no known component).
+    unmapped_cves (visible CVEs with no known component). Nested cves carry
+    ``is_kev`` and ``known_ransomware_campaign`` (null = unknown).
 
     Args:
         cluster: Filter by cluster
@@ -565,6 +591,8 @@ async def get_fix_recommendations(
         prioritized_only: Only manually prioritized CVEs
         image_id: Filter by StackRox image ID
         ignore_thresholds: View-only noise filter opt-out; never widens namespace visibility
+        kev_only: Only CVEs flagged CISA KEV (unknown never matches)
+        ransomware_only: Only CVEs flagged as used in known ransomware campaigns
         page: Page number (default 1)
         page_size: Components per page (default 10, max 200)
     """
@@ -580,6 +608,8 @@ async def get_fix_recommendations(
         prioritized_only=prioritized_only,
         image_id=image_id,
         ignore_thresholds=ignore_thresholds,
+        kev_only=kev_only,
+        ransomware_only=ransomware_only,
         page=page,
         page_size=page_size,
     )

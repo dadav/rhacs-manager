@@ -60,6 +60,8 @@ Comment create/update requests accept **exactly one** representation:
 | `show_suppressed` | bool | `false` | include suppressed (false positive) CVEs |
 | `ignore_thresholds` | bool | `false` | drop the global CVSS/EPSS floor for this request (view only, see below) |
 | `subscribed_only` | bool | `false` | only CVEs the caller subscribed to; thresholds still apply. Also accepted by `/api/cves/fixes` and both exports |
+| `kev_only` | bool | `false` | only CVEs flagged CISA KEV; unknown never matches. See [Threat signals](#threat-signals-cisa-kev-ransomware) |
+| `ransomware_only` | bool | `false` | only CVEs flagged as used in known ransomware campaigns; unknown never matches. With `kev_only`, both must match |
 
 !!! note
     Prioritized CVEs are always placed first, regardless of selected sort column.
@@ -71,6 +73,15 @@ Wildcard all-namespace users can query all namespaces through these endpoints, b
 Any user may pass `ignore_thresholds=true` to see CVEs below the global `min_cvss_score` / `min_epss_score`. It removes only the threshold floor: namespace visibility, suppression, and the `cvss_min` / `epss_min` filters still apply. It has no effect for `sec_team` (no floor applies). Background jobs (notifications, digest, escalations, snapshots) and badges always use the global thresholds.
 
 Accepted by `GET /api/cves`, `/api/cves/fixes`, `/api/cves/by-image`, `/api/cves/by-image/{image_id}/cves`, `/api/images/{image_id}`, `/api/dashboard`, `/api/exports/pdf`, and `/api/exports/excel`.
+
+### Threat signals (CISA KEV, ransomware)
+
+CVE responses carry `is_kev` and `known_ransomware_campaign` (`true`, `false` = not flagged, `null` = unknown) on `GET /api/cves`, `GET /api/cves/{cve_id}`, `/api/cves/by-image/{image_id}/cves`, `/api/images/{image_id}` (`cves`), the dashboard CVE lists, and the nested `cves` of `/api/cves/fixes`. Values are scope-independent (RHACS 5.0+, newest scan wins) and only added after the endpoint's own visibility checks.
+
+- CISA KEV CVEs bypass the global CVSS/EPSS floor like prioritized CVEs and active risk acceptances. Explicit `cvss_min` / `epss_min` still apply.
+- `kev_only` / `ransomware_only` are accepted by `GET /api/cves`, `/api/cves/fixes`, `/api/cves/by-image`, `/api/cves/by-image/{image_id}/cves`, `/api/exports/pdf`, and `/api/exports/excel`.
+- The image endpoints take their CVE membership from the `/api/cves` set of the same scope (for one image: the namespaces running it), so suppression and remediated hiding apply there as well.
+- When the signal cache has no fresh snapshot, these endpoints and the dashboard answer `503` with code `threat_signals_unavailable` (localized). Comments, workflow endpoints, notifications, digests, escalations, and badges are unaffected and keep the previous threshold policy.
 
 ### CVE detail contact emails
 
@@ -102,8 +113,9 @@ Response includes stat cards and chart data:
 
 - `stat_total_cves`, `stat_escalations` (current highest-level cases, matching `/api/escalations/active/search`), `stat_upcoming_escalations`
 - `stat_fixable_critical_cves`, `stat_open_risk_acceptances`
+- `stat_kev_cves`, `stat_ransomware_cves`: current visible CVEs with that signal, equal to the `/api/cves?kev_only=true` / `ransomware_only=true` totals in the same scope (fully remediated CVEs excluded)
 - `severity_distribution`, `cves_per_namespace`, `cve_trend`
-- `priority_cves`, `high_epss_cves`
+- `priority_cves`, `high_epss_cves`, `fix_first_cves` (ranked by manual priority, fixability, ransomware, CISA KEV, EPSS, severity, CVE ID; risk-accepted CVEs excluded)
 - `epss_matrix`, `cluster_heatmap`, `aging_distribution`
 - `risk_acceptance_pipeline`
 

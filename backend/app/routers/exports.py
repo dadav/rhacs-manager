@@ -93,6 +93,8 @@ async def export_pdf(
     lang: str = Query("de"),
     ignore_thresholds: bool = Query(False),
     subscribed_only: bool = Query(False),
+    kev_only: bool = Query(False),
+    ransomware_only: bool = Query(False),
     current_user: CurrentUser = Depends(get_current_user),
     app_db: AsyncSession = Depends(get_app_db),
     sx_db: AsyncSession = Depends(get_stackrox_db),
@@ -125,6 +127,9 @@ async def export_pdf(
         ignore_thresholds=ignore_thresholds,
         origin=origin,
         subscribed_only=subscribed_only,
+        include_kev=True,
+        kev_only=kev_only,
+        ransomware_only=ransomware_only,
     )
 
     now = datetime.utcnow()
@@ -143,6 +148,8 @@ async def export_pdf(
             "risk_status": risk_status,
             "cluster": cluster,
             "namespace": namespace,
+            "kev_only": kev_only,
+            "ransomware_only": ransomware_only,
         },
     }
     pdf_bytes = await run_in_threadpool(
@@ -185,6 +192,8 @@ async def export_excel(
     lang: str = Query("de"),
     ignore_thresholds: bool = Query(False),
     subscribed_only: bool = Query(False),
+    kev_only: bool = Query(False),
+    ransomware_only: bool = Query(False),
     current_user: CurrentUser = Depends(get_current_user),
     app_db: AsyncSession = Depends(get_app_db),
     sx_db: AsyncSession = Depends(get_stackrox_db),
@@ -217,6 +226,9 @@ async def export_excel(
         ignore_thresholds=ignore_thresholds,
         origin=origin,
         subscribed_only=subscribed_only,
+        include_kev=True,
+        kev_only=kev_only,
+        ransomware_only=ransomware_only,
     )
 
     xlsx_bytes = await run_in_threadpool(request.app.state.export_renderer.render, "excel", rows, lang=lang)

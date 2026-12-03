@@ -1,8 +1,9 @@
 """Verify the StackRox Central DB schema has every column the app's queries need.
 
-The app supports ACS 4.11.6 and newer. Older Central DBs lack columns that the
-shared ``CVE_ROWS_CTE`` selects, which would make nearly every StackRox query
-fail. ``/ready`` and the startup log surface this explicitly instead.
+The app supports RHACS (ACS) 5.0.0 and newer. Older Central DBs lack columns
+that the shared ``CVE_ROWS_CTE`` or the threat-signal cache select, which would
+make StackRox queries fail. ``/ready`` and the startup log surface this
+explicitly instead.
 """
 
 import asyncio
@@ -25,6 +26,9 @@ REQUIRED_STACKROX_COLUMNS: list[tuple[str, str, str]] = [
     ("images_v2", "scan_scantime", "4.11.0"),
     ("deployments_containers", "image_idv2", "4.11.0"),
     ("image_cves_v2", "origin", "4.11.6"),
+    # CVE threat signals (app/stackrox/threat_signals.py).
+    ("image_cves_v2", "cvebaseinfo_cisakev", "5.0.0"),
+    ("image_cves_v2", "cvebaseinfo_knownransomwarecampaign", "5.0.0"),
     # Activity console source snapshot (app/stackrox/queries/activity.py).
     ("deployments", "name", "4.0.0"),
     ("deployments", "namespace", "4.0.0"),

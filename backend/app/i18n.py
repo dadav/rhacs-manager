@@ -66,6 +66,13 @@ MESSAGES: dict[str, dict[str, str]] = {
         "de": "Es wird bereits ein PDF-Export erstellt. Bitte versuchen Sie es in Kürze erneut.",
         "en": "A PDF export is already being generated. Please try again shortly.",
     },
+    "threat_signals_unavailable": {
+        "de": (
+            "CISA-KEV- und Ransomware-Daten sind derzeit nicht verfügbar."
+            " Bitte versuchen Sie es in einigen Minuten erneut."
+        ),
+        "en": "CISA KEV and ransomware data is currently unavailable. Please try again in a few minutes.",
+    },
     # Generic
     "not_found": {"de": "Nicht gefunden", "en": "Not found"},
     "forbidden": {"de": "Kein Zugriff", "en": "Access denied"},

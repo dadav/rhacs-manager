@@ -420,7 +420,11 @@ class TestCvesByImage:
             MockClient.return_value = instance
             await client.get_cves_by_image(auth)
 
-        assert instance.request.call_args[1]["params"] == {"ignore_thresholds": False}
+        assert instance.request.call_args[1]["params"] == {
+            "ignore_thresholds": False,
+            "kev_only": False,
+            "ransomware_only": False,
+        }
 
 
 class TestEscalationsAndSettings:
@@ -652,11 +656,17 @@ async def test_plain_list_endpoints_paginate_locally(client, auth, method, path,
                 "show_suppressed": True,
                 "subscribed_only": True,
                 "ignore_thresholds": True,
+                "kev_only": True,
+                "ransomware_only": True,
                 "sort_by": "epss_probability",
                 "sort_desc": False,
             },
         ),
-        ("get_cves_by_image", (), {"epss_min": 0.0, "origin": "osv", "ignore_thresholds": True}),
+        (
+            "get_cves_by_image",
+            (),
+            {"epss_min": 0.0, "origin": "osv", "ignore_thresholds": True, "kev_only": True, "ransomware_only": True},
+        ),
         ("get_cve", ("CVE-2024-1234",), {"cluster": "a", "namespace": "n"}),
         ("get_image_detail", ("image-1",), {"cluster": "a", "namespace": "n", "ignore_thresholds": True}),
         (
@@ -698,6 +708,8 @@ async def test_plain_list_endpoints_paginate_locally(client, auth, method, path,
                 "prioritized_only": True,
                 "image_id": "image-1",
                 "ignore_thresholds": True,
+                "kev_only": True,
+                "ransomware_only": True,
                 "page": 2,
                 "page_size": 10,
             },
@@ -713,6 +725,35 @@ async def test_new_parameters_forwarded(client, auth, method, args, params):
     if "severity" in expected:
         expected["severity"] = {"critical": 4, "important": 3}[expected["severity"]]
     assert sent.items() >= expected.items()
+
+
+@pytest.mark.parametrize("method", ["search_cves", "get_cves_by_image", "get_fix_recommendations"])
+async def test_threat_signal_filters_default_off(client, auth, method):
+    instance = _mock_client(_mock_response({"items": []}))
+    with patch("mcp_server.api_client.httpx.AsyncClient", return_value=instance):
+        await getattr(client, method)(auth)
+    sent = instance.request.call_args.kwargs["params"]
+    assert (sent["kev_only"], sent["ransomware_only"]) == (False, False)
+
+
+async def test_fix_recommendations_keep_nested_threat_signals(client, auth):
+    cves = [
+        {"cve_id": "CVE-A", "is_kev": True, "known_ransomware_campaign": None},
+        {"cve_id": "CVE-B", "is_kev": False, "known_ransomware_campaign": False},
+    ]
+    payload = {
+        "items": [{"cves": cves, "images": []}],
+        "total": 1,
+        "page": 1,
+        "page_size": 10,
+        "visible_cves": 2,
+        "unmapped_cves": 0,
+    }
+    instance = _mock_client(_mock_response(payload))
+    with patch("mcp_server.api_client.httpx.AsyncClient", return_value=instance):
+        result = json.loads(await client.get_fix_recommendations(auth, kev_only=True))
+    assert result["items"][0]["cves"] == cves
+    assert instance.request.call_args.kwargs["params"]["kev_only"] is True
 
 
 @pytest.mark.parametrize("count", [0, 9, 10, 13])

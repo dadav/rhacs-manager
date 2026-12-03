@@ -89,10 +89,10 @@ graph TB
 | RHACS Version | Status |
 | --- | --- |
 | 4.10.x | Not supported |
-| 4.11.0 - 4.11.5 | Not supported |
-| 4.11.6+ | Tested |
+| 4.11.x | Not supported |
+| 5.0.0+ | Tested |
 
-The minimum supported release is **ACS 4.11.6**: CVE queries read `image_cves_v2.origin`, which older Central databases do not have. Against an older Central DB, `GET /ready` returns `503` with a `stackrox_schema` check naming the missing columns, and the backend logs an error at startup.
+The minimum supported release is **RHACS 5.0.0**: CVE queries read `image_cves_v2.origin` (added in 4.11.6), and the CISA KEV / ransomware signals read `image_cves_v2.cvebaseinfo_cisakev` and `image_cves_v2.cvebaseinfo_knownransomwarecampaign` (added in 5.0.0). Against an older Central DB, `GET /ready` returns `503` with a `stackrox_schema` check naming the missing columns, and the backend logs an error at startup. The probe is time-bounded and never blocks startup.
 
 RHACS Manager reads directly from the StackRox Central database. Schema changes in future RHACS versions may require updates to the queries in this project. If you encounter issues with a newer RHACS version, please open an issue.
 

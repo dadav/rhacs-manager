@@ -47,6 +47,11 @@ TRANSLATIONS: dict[str, dict] = {
         "label_published": "Veröffentlicht:",
         "label_yes": "Ja",
         "label_no": "Nein",
+        "label_kev": "CISA KEV:",
+        "label_ransomware": "Ransomware-Kampagne:",
+        "signal_labels": {True: "Ja", False: "Nicht markiert", None: "Unbekannt"},
+        "filter_kev_only": "Nur CISA KEV",
+        "filter_ransomware_only": "Nur bekannte Ransomware-Kampagne",
         "label_priority": "PRIORITAET:",
         "label_deadline": "Frist:",
         "label_ra": "RISIKOAKZEPTANZ:",
@@ -122,6 +127,11 @@ TRANSLATIONS: dict[str, dict] = {
         "label_published": "Published:",
         "label_yes": "Yes",
         "label_no": "No",
+        "label_kev": "CISA KEV:",
+        "label_ransomware": "Ransomware campaign:",
+        "signal_labels": {True: "Yes", False: "Not flagged", None: "Unknown"},
+        "filter_kev_only": "CISA KEV only",
+        "filter_ransomware_only": "Known ransomware campaign only",
         "label_priority": "PRIORITY:",
         "label_deadline": "Deadline:",
         "label_ra": "RISK ACCEPTANCE:",
@@ -577,6 +587,10 @@ def _draw_summary_page(pdf: CvePdf, cves: list[dict], metadata: dict):
         active_filters.append(f"{t['filter_cluster']}: {filters['cluster']}")
     if filters.get("namespace"):
         active_filters.append(f"{t['filter_namespace']}: {filters['namespace']}")
+    if filters.get("kev_only"):
+        active_filters.append(t["filter_kev_only"])
+    if filters.get("ransomware_only"):
+        active_filters.append(t["filter_ransomware_only"])
     if filters.get("cvss_min") is not None:
         active_filters.append(f"CVSS >= {filters['cvss_min']:.1f}")
     if filters.get("epss_min") is not None:
@@ -596,6 +610,7 @@ def generate_cve_pdf(cves: list[dict], metadata: dict | None = None, lang: str =
       - deployments: [{deployment_name, namespace, cluster_name, image_name}]
       - priority_level, priority_deadline (optional)
       - risk_acceptance_status (optional)
+      - is_kev, known_ransomware_campaign (True/False/None = unknown)
 
     `metadata` optionally contains: username, created_at, filters (dict).
     `lang` selects the output language ("de" or "en").
@@ -654,6 +669,8 @@ def generate_cve_pdf(cves: list[dict], metadata: dict | None = None, lang: str =
         _draw_info_row(pdf, t["label_cvss"], f"{cve.get('cvss', 0):.1f}", t["label_cvss_desc"])
         _draw_info_row(pdf, t["label_epss"], f"{cve.get('epss_probability', 0) * 100:.0f}%", t["label_epss_desc"])
         _draw_info_row(pdf, t["label_fixable"], t["label_yes"] if cve.get("fixable") else t["label_no"])
+        _draw_info_row(pdf, t["label_kev"], t["signal_labels"][cve.get("is_kev")])
+        _draw_info_row(pdf, t["label_ransomware"], t["signal_labels"][cve.get("known_ransomware_campaign")])
         if cve.get("fixed_by"):
             _draw_info_row(pdf, t["label_fix_version"], cve["fixed_by"])
 

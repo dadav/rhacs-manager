@@ -1,6 +1,7 @@
 """Shared CVE list fetching and filtering logic used by cves.py and exports.py."""
 
 import logging
+from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 from fnmatch import fnmatch
 from uuid import UUID
@@ -9,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..auth.middleware import CurrentUser
+from ..i18n import ApiError
 from ..models.cve_priority import CvePriority
 from ..models.global_settings import GlobalSettings
 from ..models.remediation import Remediation, RemediationStatus
@@ -21,6 +23,7 @@ from ..models.suppression_rule import (
 from ..routers._scope import narrow_namespaces
 from ..schemas.cve import CveListItem, SeverityLevel, VulnOrigin
 from ..stackrox import queries as sx
+from ..stackrox.threat_signals import ThreatSignals, ThreatSignalsUnavailable, get_threat_signals
 from ..stackrox.vuln_origin import origin_names
 from .cve_access import fixed_remediation_cve_ids
 from .cve_alias_service import enrich_aliases, matches_cve_search
@@ -55,6 +58,39 @@ def resolve_view_thresholds(
     if settings is None:
         return 0.0, 0.0
     return float(settings.min_cvss_score), float(settings.min_epss_score)
+
+
+async def require_threat_signals() -> ThreatSignals:
+    """Fresh threat-signal snapshot for an opted-in interactive view, else ``ApiError(503)``.
+
+    Background jobs must not use this: they either never read signals or handle
+    ``ThreatSignalsUnavailable`` themselves (``cve_snapshot`` skips its run).
+    """
+    try:
+        return await get_threat_signals()
+    except ThreatSignalsUnavailable as exc:
+        logger.warning(
+            "threat_signals_unavailable",
+            extra={"reason": exc.reason, "age_seconds": round(exc.age_seconds) if exc.age_seconds else None},
+        )
+        raise ApiError(503, "threat_signals_unavailable") from exc
+
+
+def threshold_bypass_ids(
+    priority_cve_ids: Iterable[str],
+    risk_acceptance_cve_ids: Iterable[str],
+    signals: ThreatSignals | None,
+) -> set[str]:
+    """CVE ids that bypass the CVSS/EPSS floor (the SQL ``always_show`` set).
+
+    Manually prioritized CVEs and CVEs with active risk acceptances always bypass.
+    CISA KEV CVEs bypass only when the caller opted in and passes its snapshot.
+    This only skips the noise floor; scoped SQL still decides membership.
+    """
+    bypass = set(priority_cve_ids) | set(risk_acceptance_cve_ids)
+    if signals is not None:
+        bypass |= signals.kev_cve_ids
+    return bypass
 
 
 def _matches_component_rule(rule: SuppressionRule, components: list[tuple[str, str]]) -> bool:
@@ -232,9 +268,11 @@ def _build_cve_item(
     component_map: dict[str, list[str]] | None = None,
     suppressed_cve_ids: set[str] | None = None,
     suppression_requested_cve_ids: set[str] | None = None,
+    signals: ThreatSignals | None = None,
 ) -> CveListItem:
     p = priorities.get(c["cve_id"])
     a = acceptances.get(c["cve_id"])
+    signal = signals.get(c["cve_id"]) if signals is not None else None
     return CveListItem(
         cve_id=c["cve_id"],
         severity=SeverityLevel(c.get("severity", 0)),
@@ -260,6 +298,8 @@ def _build_cve_item(
         risk_acceptance_id=str(a.id) if a else None,
         is_suppressed=c["cve_id"] in (suppressed_cve_ids or set()),
         suppression_requested=c["cve_id"] in (suppression_requested_cve_ids or set()),
+        is_kev=signal.is_kev if signal else None,
+        known_ransomware_campaign=signal.known_ransomware_campaign if signal else None,
     )
 
 
@@ -453,6 +493,7 @@ async def _fixed_cve_items(
     cluster: str | None,
     namespace: str | None,
     restrict_namespaces: list[tuple[str, str]] | None,
+    signals: ThreatSignals | None,
 ) -> list[CveListItem]:
     candidates = (
         await fixed_remediation_cve_ids(app_db, current_user, cluster, namespace, restrict_pairs=restrict_namespaces)
@@ -477,6 +518,7 @@ async def _fixed_cve_items(
             },
             priorities,
             acceptances,
+            signals=signals,
         )
         for cve_id in fixed_ids
     ]
@@ -513,6 +555,10 @@ async def fetch_filtered_cves(
     ignore_thresholds: bool = False,
     origin: VulnOrigin | None = None,
     subscribed_only: bool = False,
+    include_kev: bool = False,
+    kev_only: bool = False,
+    ransomware_only: bool = False,
+    threat_signals: ThreatSignals | None = None,
 ) -> list[CveListItem]:
     """Fetch, filter, and sort the full CVE list (pre-pagination).
 
@@ -528,7 +574,22 @@ async def fetch_filtered_cves(
 
     ``subscribed_only`` keeps only CVEs the user subscribed to. It never bypasses
     the thresholds (subscriptions are not always-show CVEs).
+
+    ``include_kev`` is the explicit opt-in to RHACS threat signals. Only interactive
+    views set it; the default keeps background callers (weekly team digest) on the
+    old policy and never touches the signal cache. With the opt-in, one snapshot
+    (``threat_signals`` or a freshly required one, else ``ApiError(503)``) drives
+    the KEV threshold bypass, the ``kev_only`` / ``ransomware_only`` filters (both
+    must match; unknown never matches) and the ``is_kev`` /
+    ``known_ransomware_campaign`` fields. Explicit ``cvss_min`` / ``epss_min``
+    filters still apply to KEV CVEs.
     """
+    if not include_kev and (kev_only or ransomware_only or threat_signals is not None):
+        raise ValueError("kev_only, ransomware_only and threat_signals require include_kev=True")
+    signals: ThreatSignals | None = None
+    if include_kev:
+        signals = threat_signals if threat_signals is not None else await require_threat_signals()
+
     settings = await _get_settings(app_db)
     min_cvss, min_epss = resolve_view_thresholds(current_user, settings, ignore_thresholds)
 
@@ -541,7 +602,7 @@ async def fetch_filtered_cves(
     ra_result = await app_db.execute(ra_query)
     acceptances = {ra.cve_id: ra for ra in ra_result.scalars().all()}
 
-    always_show = set(priorities.keys()) | set(acceptances.keys())
+    always_show = threshold_bypass_ids(priorities.keys(), acceptances.keys(), signals)
 
     ns_for_components: list[tuple[str, str]] = []
     if restrict_namespaces is not None:
@@ -598,6 +659,7 @@ async def fetch_filtered_cves(
             component_map,
             suppressed_cve_ids,
             suppression_requested_cve_ids,
+            signals,
         )
         for c in cves
     ]
@@ -619,6 +681,7 @@ async def fetch_filtered_cves(
                 cluster,
                 namespace,
                 restrict_namespaces,
+                signals,
             )
         )
 
@@ -664,6 +727,10 @@ async def fetch_filtered_cves(
         items = [i for i in items if i.epss_probability >= epss_min]
     if origin is not None:
         items = [i for i in items if origin in i.origins]
+    if kev_only:
+        items = [i for i in items if i.is_kev is True]
+    if ransomware_only:
+        items = [i for i in items if i.known_ransomware_campaign is True]
     if risk_status == "any":
         items = [i for i in items if i.has_risk_acceptance]
     elif risk_status in ("requested", "approved"):

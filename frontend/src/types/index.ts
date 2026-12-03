@@ -85,6 +85,10 @@ export interface CveListItem {
   is_subscribed?: boolean
   /** StackRox no longer reports the CVE in the visible scope; served because of a visible remediation. */
   no_longer_affected?: boolean
+  /** CISA Known Exploited Vulnerability (RHACS 5). null = unknown, never "safe". */
+  is_kev?: boolean | null
+  /** CISA: used in known ransomware campaigns (RHACS 5). null = unknown. */
+  known_ransomware_campaign?: boolean | null
 }
 
 export enum SuppressionStatus {
@@ -436,6 +440,9 @@ export interface DashboardData {
   stat_open_risk_acceptances: number
   stat_fix_overdue_cves: number
   stat_in_remediation: number
+  /** Current visible CVEs flagged CISA KEV / known ransomware (same set as the kev_only / ransomware_only list). */
+  stat_kev_cves: number
+  stat_ransomware_cves: number
   fix_overdue_threshold_days: number
   severity_distribution: SeverityCount[]
   cves_per_namespace: NamespaceCveCount[]
@@ -459,6 +466,8 @@ export interface EpssMatrixPoint {
   epss: number
   severity: Severity
   fixable: boolean
+  is_kev: boolean | null
+  known_ransomware_campaign: boolean | null
 }
 
 export interface ClusterHeatmapRow {
@@ -639,6 +648,10 @@ export interface FixRollupCve {
   /** All reported fix versions, highest first; non-comparable values last. */
   fix_candidates: string[]
   has_priority: boolean
+  /** CISA Known Exploited Vulnerability (RHACS 5). null = unknown, never "safe". */
+  is_kev?: boolean | null
+  /** CISA: used in known ransomware campaigns (RHACS 5). null = unknown. */
+  known_ransomware_campaign?: boolean | null
 }
 
 export interface FixRollupImage {
@@ -707,6 +720,10 @@ export interface ImageCveDetail {
   first_seen: string | null
   published_on: string | null
   fix_available_since: string | null
+  /** CISA Known Exploited Vulnerability (RHACS 5). null = unknown, never "safe". */
+  is_kev?: boolean | null
+  /** CISA: used in known ransomware campaigns (RHACS 5). null = unknown. */
+  known_ransomware_campaign?: boolean | null
 }
 
 export interface Paginated<T> {

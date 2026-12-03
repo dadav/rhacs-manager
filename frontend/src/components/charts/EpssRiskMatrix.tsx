@@ -1,4 +1,5 @@
 import { CveAliasBadges } from '../common/CveAliasBadges'
+import { ThreatSignalLabels } from '../common/ThreatSignalLabels'
 import {
   CartesianGrid,
   ReferenceArea,
@@ -46,6 +47,7 @@ export function EpssMatrixTooltip({ active, payload }: { active?: boolean; paylo
       fontSize: 12,
     }}>
       <strong>{d.cve_id}<CveAliasBadges aliases={d.aliases} /></strong>
+      <ThreatSignalLabels isKev={d.is_kev} knownRansomwareCampaign={d.known_ransomware_campaign} />
       <div>CVSS: {formatCvss(d.cvss)}</div>
       <div>EPSS: {formatEpssPercent(d.epss)}</div>
       <div>{d.fixable ? t('dashboard.fixable') : t('dashboard.unfixable')}</div>

@@ -364,7 +364,7 @@ async def test_route_requires_authentication(route_client):
 
 
 async def test_route_returns_scoped_typed_events(store, route_client):
-    await add_events(store, ALL_PAIRS)
+    await add_events(store, ALL_PAIRS, observed=datetime.now(UTC).replace(tzinfo=None))
     async with store() as session:
         session.add(
             ActivityEvent(

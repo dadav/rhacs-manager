@@ -260,6 +260,8 @@ class RhacsManagerClient:
         show_suppressed: bool = False,
         subscribed_only: bool = False,
         ignore_thresholds: bool = False,
+        kev_only: bool = False,
+        ransomware_only: bool = False,
         sort_by: str = "severity",
         sort_desc: bool = True,
         page: int = 1,
@@ -286,6 +288,8 @@ class RhacsManagerClient:
             show_suppressed=show_suppressed,
             subscribed_only=subscribed_only,
             ignore_thresholds=ignore_thresholds,
+            kev_only=kev_only,
+            ransomware_only=ransomware_only,
             sort_by=sort_by,
             sort_desc=sort_desc,
             page=page,
@@ -308,6 +312,8 @@ class RhacsManagerClient:
         image_name: str | None = None,
         origin: str | None = None,
         ignore_thresholds: bool = False,
+        kev_only: bool = False,
+        ransomware_only: bool = False,
     ) -> str:
         params = _optional_params(
             cluster=cluster,
@@ -321,6 +327,8 @@ class RhacsManagerClient:
             image_name=image_name,
             origin=origin,
             ignore_thresholds=ignore_thresholds,
+            kev_only=kev_only,
+            ransomware_only=ransomware_only,
         )
         return await self._get("/api/cves/by-image", auth, params)
 
@@ -342,6 +350,8 @@ class RhacsManagerClient:
         prioritized_only: bool = False,
         image_id: str | None = None,
         ignore_thresholds: bool = False,
+        kev_only: bool = False,
+        ransomware_only: bool = False,
         page: int = 1,
         page_size: int = 10,
     ) -> str:
@@ -354,6 +364,8 @@ class RhacsManagerClient:
             prioritized_only=prioritized_only,
             image_id=image_id,
             ignore_thresholds=ignore_thresholds,
+            kev_only=kev_only,
+            ransomware_only=ransomware_only,
             page=page,
             page_size=page_size,
         )

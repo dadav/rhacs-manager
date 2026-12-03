@@ -1,6 +1,42 @@
 {
   "releases": [
     {
+      "version": "0.52.0",
+      "date": "2026-12-03",
+      "items": [
+        {
+          "id": "rhacs-5-required",
+          "kind": "improvement",
+          "text": "RHACS Manager now requires RHACS 5.0 or newer. If current CISA KEV and ransomware information is unavailable, affected views show an error instead of incomplete results. Existing daily history counts are preserved until the data is available again."
+        },
+        {
+          "id": "cisa-kev-ransomware",
+          "kind": "feature",
+          "text": "CVEs in the CISA Known Exploited Vulnerabilities (KEV) catalog and CVEs exploited in known ransomware campaigns now carry labels in CVE, image, component and dashboard views. Filter the vulnerability list by either signal or both together, including the image and component views. PDF and Excel exports include the signals and respect these filters. CVE details and exports distinguish not flagged from unknown; missing information does not mean safe."
+        },
+        {
+          "id": "threat-aware-dashboard",
+          "kind": "improvement",
+          "text": "Two new dashboard cards count visible CISA KEV CVEs and CVEs linked to known ransomware campaigns. Open either card to see the matching list with your selected scope and threshold setting. \"What to fix first\" ranks by manual priority, fix availability, ransomware, KEV, EPSS and severity, with CVE ID breaking ties. CVEs with active risk acceptances remain excluded."
+        },
+        {
+          "id": "kev-threshold-bypass",
+          "kind": "improvement",
+          "text": "CISA KEV CVEs bypass the configured default CVSS and EPSS thresholds in interactive views and exports. Explicit score filters, namespace access and suppression rules still apply. The dashboard history uses this rule from the first successful daily snapshot after the update, which can increase the displayed count without newly discovered CVEs. Earlier days remain unchanged. Automated notifications, summaries, escalations and public badges keep their previous rules."
+        },
+        {
+          "id": "image-cve-visibility",
+          "kind": "fix",
+          "text": "Image views and image details now apply the same suppression and remediation visibility rules as the CVE list within the selected scope. Fully suppressed or remediated CVEs no longer remain in image CVE lists and their summary counts when the CVE list hides them."
+        },
+        {
+          "id": "mcp-threat-signals",
+          "kind": "feature",
+          "text": "MCP clients can filter CVE searches, image groups and fix recommendations by CISA KEV and known ransomware campaigns. CVE responses include both signals, and the security overview includes the new counts. Guidance for connected AI assistants follows the dashboard's updated \"What to fix first\" order."
+        }
+      ]
+    },
+    {
       "version": "0.51.0",
       "date": "2026-11-26",
       "items": [

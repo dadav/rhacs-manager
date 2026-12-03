@@ -55,11 +55,34 @@ def patch_sx():
         mock_sx.get_cve_origin_ratings = AsyncMock(return_value=[])
         mock_sx.get_cves_grouped_by_image = AsyncMock(return_value=[])
         mock_sx.get_cves_for_image = AsyncMock(return_value=[])
+        mock_sx.get_image_namespaces = AsyncMock(return_value=[("payments", "cluster-a")])
         mock_sx.get_cve_protobuf_data = AsyncMock(return_value=None)
         mock_sx.get_cve_protobuf_data_all = AsyncMock(return_value=None)
         mock_sx.get_first_system_occurrence = AsyncMock(return_value=None)
         mock_sx.get_cve_facts = AsyncMock(return_value=None)
         yield mock_sx
+
+
+@pytest.fixture
+def image_candidates(patch_cve_filter):
+    """Image views take membership from the canonical /cves set: give them one visible CVE."""
+    from app.schemas.cve import CveListItem, SeverityLevel
+
+    patch_cve_filter.return_value = [
+        CveListItem(
+            cve_id="CVE-2014-0160",
+            severity=SeverityLevel.IMPORTANT,
+            cvss=7.5,
+            epss_probability=0.9,
+            impact_score=0.0,
+            fixable=True,
+            fixed_by=None,
+            affected_images=1,
+            affected_deployments=1,
+            first_seen=None,
+        )
+    ]
+    return patch_cve_filter
 
 
 # -- GET /api/cves --
@@ -771,21 +794,27 @@ async def test_get_cve_detail_includes_origins(sec_team_client: httpx.AsyncClien
     patch_sx.get_affected_components.assert_not_called()
 
 
-async def test_list_cves_by_image_forwards_origin(sec_team_client: httpx.AsyncClient, patch_sx, mock_app_db):
+async def test_list_cves_by_image_forwards_origin(
+    sec_team_client: httpx.AsyncClient, patch_sx, mock_app_db, image_candidates
+):
     resp = await sec_team_client.get("/api/cves/by-image?origin=ubuntu")
 
     assert resp.status_code == 200
     assert patch_sx.get_cves_grouped_by_image.call_args.kwargs["origin"] == "ubuntu"
 
 
-async def test_list_cves_for_image_forwards_origin(sec_team_client: httpx.AsyncClient, patch_sx, mock_app_db):
+async def test_list_cves_for_image_forwards_origin(
+    sec_team_client: httpx.AsyncClient, patch_sx, mock_app_db, image_candidates
+):
     resp = await sec_team_client.get("/api/cves/by-image/sha256:abc/cves?origin=osv")
 
     assert resp.status_code == 200
     assert patch_sx.get_cves_for_image.call_args.kwargs["origin"] == "osv"
 
 
-async def test_list_cves_by_image_without_origin_passes_none(sec_team_client: httpx.AsyncClient, patch_sx, mock_app_db):
+async def test_list_cves_by_image_without_origin_passes_none(
+    sec_team_client: httpx.AsyncClient, patch_sx, mock_app_db, image_candidates
+):
     resp = await sec_team_client.get("/api/cves/by-image")
 
     assert resp.status_code == 200
@@ -888,7 +917,7 @@ async def test_escalation_locations_include_only_visible_affected_pairs(team_mem
     [("/api/cves/by-image", "get_cves_grouped_by_image"), ("/api/cves/by-image/sha256:abc/cves", "get_cves_for_image")],
 )
 async def test_image_search_resolves_aliases_without_changing_scope(
-    team_member_client, patch_sx, mock_app_db, path, query_name
+    team_member_client, patch_sx, mock_app_db, image_candidates, path, query_name
 ):
     from app.models.cve_alias import CveAlias
 
@@ -1176,3 +1205,77 @@ async def test_contact_locations_empty_when_no_longer_affected(app, patch_sx, mo
     assert data["no_longer_affected"] is True
     assert data["contact_email_locations"] == {}
     assert data["contact_emails"] == []
+
+
+# -- threat signals on CVE detail and image views --
+
+
+async def test_cve_detail_carries_threat_signals_and_unknown(team_member_client, patch_sx):
+    import time
+
+    from app.stackrox import threat_signals
+
+    patch_sx.get_cve_detail.return_value = _make_cve_detail_row()
+    threat_signals.set_threat_signals([{"cve_id": "CVE-2024-0001", "is_kev": True, "known_ransomware_campaign": False}])
+    flagged = (await team_member_client.get("/api/cves/CVE-2024-0001")).json()
+    assert (flagged["is_kev"], flagged["known_ransomware_campaign"]) == (True, False)
+
+    threat_signals.set_threat_signals([])
+    unknown = (await team_member_client.get("/api/cves/CVE-2024-0001")).json()
+    assert (unknown["is_kev"], unknown["known_ransomware_campaign"]) == (None, None)
+
+    threat_signals.reset_threat_signals()
+    threat_signals._last_failed_at = time.monotonic()
+    assert (await team_member_client.get("/api/cves/CVE-2024-0001")).status_code == 503
+
+
+async def test_image_cves_take_canonical_set_of_image_namespaces(team_member_client, patch_sx, image_candidates):
+    from app.stackrox import threat_signals
+
+    threat_signals.set_threat_signals([{"cve_id": "CVE-2014-0160", "is_kev": True, "known_ransomware_campaign": None}])
+    patch_sx.get_cves_for_image.return_value = [
+        {
+            "cve_id": "CVE-2014-0160",
+            "severity": 3,
+            "cvss": 7.5,
+            "epss_probability": 0.9,
+            "impact_score": 0.0,
+            "fixable": True,
+            "fixed_by": None,
+            "affected_deployments": 1,
+        }
+    ]
+
+    resp = await team_member_client.get("/api/cves/by-image/sha256:abc/cves", params={"kev_only": "true"})
+
+    assert resp.status_code == 200
+    assert [(c["cve_id"], c["is_kev"]) for c in resp.json()] == [("CVE-2014-0160", True)]
+    fetch_kwargs = image_candidates.call_args.kwargs
+    assert fetch_kwargs["restrict_namespaces"] == [("payments", "cluster-a")]
+    assert (fetch_kwargs["include_kev"], fetch_kwargs["kev_only"]) == (True, True)
+    assert patch_sx.get_cves_for_image.call_args.kwargs["allowed_cve_ids"] == ["CVE-2014-0160"]
+
+
+@pytest.mark.parametrize(
+    "path,query_name",
+    [("/api/cves/by-image", "get_cves_grouped_by_image"), ("/api/cves/by-image/sha256:abc/cves", "get_cves_for_image")],
+)
+async def test_image_views_return_empty_for_empty_canonical_set(
+    team_member_client, patch_sx, patch_cve_filter, path, query_name
+):
+    patch_cve_filter.return_value = []
+
+    resp = await team_member_client.get(path, params={"ransomware_only": "true"})
+
+    assert resp.status_code == 200 and resp.json() == []
+    getattr(patch_sx, query_name).assert_not_called()
+    assert patch_cve_filter.call_args.kwargs["ransomware_only"] is True
+
+
+async def test_image_cves_for_unknown_image_skip_canonical_lookup(team_member_client, patch_sx, patch_cve_filter):
+    patch_sx.get_image_namespaces.return_value = []
+
+    resp = await team_member_client.get("/api/cves/by-image/sha256:gone/cves")
+
+    assert resp.status_code == 200 and resp.json() == []
+    patch_cve_filter.assert_not_called()

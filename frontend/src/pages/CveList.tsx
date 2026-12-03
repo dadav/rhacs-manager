@@ -37,6 +37,7 @@ import { Link, useSearchParams } from 'react-router'
 import { useCves, useCvesByImage, useCveFixes } from '../api/cves'
 import { exportPdf, exportExcel } from '../api/exports'
 import { ThresholdNotice } from '../components/common/ThresholdNotice'
+import { ThreatSignalLabels } from '../components/common/ThreatSignalLabels'
 
 import { useScope, type ScopeParams, useScopedLink } from '../hooks/useScope'
 import { useAuth } from '../hooks/useAuth'
@@ -101,6 +102,8 @@ export function CveList() {
   const urlFixable    = searchParams.get('fixable') || ''
   const urlPrioOnly   = searchParams.get('prioritized_only') === '1'
   const urlSubscribed = searchParams.get('subscribed') === '1'
+  const urlKevOnly    = searchParams.get('kev_only') === '1'
+  const urlRansomwareOnly = searchParams.get('ransomware_only') === '1'
   const urlSortBy     = searchParams.get('sort_by') || 'severity'
   const urlSortDesc   = searchParams.get('sort_desc') !== '0'
   const urlCvssMin    = Number(searchParams.get('cvss_min')) || 0
@@ -234,6 +237,8 @@ export function CveList() {
     deployment: urlDeployment || undefined,
     deployment_id: urlDeploymentId || undefined,
     fix_overdue: urlFixOverdue || undefined,
+    kev_only: urlKevOnly || undefined,
+    ransomware_only: urlRansomwareOnly || undefined,
   }
 
   const { scopeParams } = useScope()
@@ -253,6 +258,8 @@ export function CveList() {
     component: debouncedComponent || undefined,
     origin: urlOrigin || undefined,
     image_name: urlImageName || undefined,
+    kev_only: urlKevOnly || undefined,
+    ransomware_only: urlRansomwareOnly || undefined,
   }
   const { data: imageData, isLoading: imageLoading, error: imageError } = useCvesByImage(
     scopeOverrides,
@@ -297,6 +304,8 @@ export function CveList() {
     deployment: urlDeployment || undefined,
     deployment_id: urlDeploymentId || undefined,
     fix_overdue: urlFixOverdue || undefined,
+    kev_only: urlKevOnly || undefined,
+    ransomware_only: urlRansomwareOnly || undefined,
   }
 
   async function handleExport(type: 'pdf' | 'excel') {
@@ -500,6 +509,26 @@ export function CveList() {
                 isChecked={urlFixOverdue}
                 onChange={(_, checked) => updateParams({ fix_overdue: checked ? 'true' : null })}
               />
+            </ToolbarItem>
+            <ToolbarItem>
+              <Tooltip content={t('cves.filterKevHint')}>
+                <Checkbox
+                  id="filter-kev-only"
+                  label={t('cves.filterKev')}
+                  isChecked={urlKevOnly}
+                  onChange={(_, checked) => updateParams({ kev_only: checked ? '1' : null })}
+                />
+              </Tooltip>
+            </ToolbarItem>
+            <ToolbarItem>
+              <Tooltip content={t('cves.filterRansomwareHint')}>
+                <Checkbox
+                  id="filter-ransomware-only"
+                  label={t('cves.filterRansomware')}
+                  isChecked={urlRansomwareOnly}
+                  onChange={(_, checked) => updateParams({ ransomware_only: checked ? '1' : null })}
+                />
+              </Tooltip>
             </ToolbarItem>
             <ToolbarItem>
               <Tooltip content={t('cves.filterShowRemediatedHint')}>
@@ -866,6 +895,7 @@ export function CveList() {
                           <Link to={scopedLink(`/vulnerabilities/${cve.cve_id}`)} style={{ fontFamily: 'monospace', color: BRAND_BLUE }}>
                             {cve.cve_id}<CveAliasBadges aliases={cve.aliases} />
                           </Link>
+                          <ThreatSignalLabels isKev={cve.is_kev} knownRansomwareCampaign={cve.known_ransomware_campaign} />
                           {cve.is_subscribed && (
                             <Tooltip content={t('subscription.listIndicator')}>
                               <BellIcon

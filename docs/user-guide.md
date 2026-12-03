@@ -27,6 +27,7 @@ The **Dashboard** page is the operational starting point. Every card or chart is
 - **Fixable critical CVEs** jumps directly to critical CVEs with a known fix.
 - **Escalations** shows active escalations and, when present, a subtitle for upcoming escalations.
 - **Open risk acceptances** links to **Risk Acceptances** filtered to `requested`.
+- **CISA KEV** and **Known ransomware campaign** count the current CVEs in your scope with that signal. They link to **Vulnerabilities** with the matching filter, so the number equals the list (remediated CVEs are not counted).
 
 ### Highlight Sections
 
@@ -34,14 +35,14 @@ These action-first sections sit at the top of the dashboard.
 
 - **Prioritized CVEs** shows CVEs manually prioritized by the security team.
 - **High exploitation risk (EPSS)** highlights the CVEs with the highest exploit probability.
-- **What to fix first** is a ranked, plain-language table of the most important CVEs for your team, ordered by security-team priority, exploitation probability (EPSS), and severity. CVEs with an available fix rank higher because an image update resolves them directly. Each row shows the CVE, severity, EPSS, affected deployment count, and whether a fix is available. Open the CVE detail page for components and fix versions.
+- **What to fix first** is a ranked, plain-language table of the most important CVEs for your team, ordered by security-team priority, fix availability, known ransomware campaign, CISA KEV, exploitation probability (EPSS), and severity. CVEs with an available fix rank higher because an image update resolves them directly. A CVE that is not flagged and one whose signal is unknown rank the same. Each row shows the CVE, severity, EPSS, affected deployment count, and whether a fix is available. Open the CVE detail page for components and fix versions.
 
 ### Charts
 
 - **EPSS Risk Matrix** plots each CVE as a point. The upper-right area represents the most urgent combination of severity and exploit probability. Hovering a point shows its CVSS, EPSS, and whether a fix is available in your scope.
 - **Cluster Heatmap** compares clusters by severity distribution so you can spot hotspots quickly.
 - **CVE Aging Distribution** groups CVEs by age based on `first_seen`, which helps identify long-running backlog.
-- **CVE totals over time** is a real trend: it charts the actual number of visible CVEs per day (by severity) from a daily snapshot, so a falling line means genuine progress. History accrues from the day snapshots start being recorded; until at least two days exist the card shows a hint instead of a chart. For teams spanning multiple namespaces the same CVE may be counted once per namespace.
+- **CVE totals over time** is a real trend: it charts the actual number of visible CVEs per day (by severity) from a daily snapshot, so a falling line means genuine progress. History accrues from the day snapshots start being recorded; until at least two days exist the card shows a hint instead of a chart. For teams spanning multiple namespaces the same CVE may be counted once per namespace. Since the RHACS 5 update the daily snapshot also counts CISA KEV CVEs below the thresholds, so the line can jump on the first day after the update; earlier days are not recalculated. Without CISA KEV data the job skips that day instead of storing counts by the old rule.
 - **Newly discovered CVEs** shows weekly stacked bars by severity for CVEs first seen over the last 90 days. Weeks start on Monday, including empty weeks. It answers "what arrived recently", not "how big is the backlog" (use **CVE totals over time** for that).
 - **Mean Time to Remediate by Severity** is a security-team audit metric and is shown only to `sec_team`. It averages the time from first-seen to resolution across completed, manually tracked remediations.
 - **Risk Acceptance Pipeline** is visible only to `sec_team` and links directly to `requested`, `approved`, `rejected`, and `expired` views.
@@ -82,6 +83,16 @@ RHACS gets vulnerability data from several feeds: Red Hat, OSV (language package
 - Severity, CVSS, and EPSS are the same in every view and scope. RHACS stores them per image and only updates an image when it rescans it, so a cluster or namespace can still hold an older rating. RHACS Manager always uses the rating from the most recently scanned image. A changed rating appears within about 5 minutes after RHACS has rescanned at least one affected image.
 - The **Data source** filter under **Advanced filters** limits the list to CVEs with at least one finding from that source. **Other** also includes sources this version of RHACS Manager does not know by name yet. It applies to all three views and to PDF and Excel exports. The PDF lists it with the other active filters.
 
+### CISA KEV and ransomware signals
+
+RHACS 5 marks CVEs from the CISA Known Exploited Vulnerabilities (KEV) catalog and CVEs used in known ransomware campaigns. RHACS Manager shows them as **KEV** and **Ransomware** labels in the CVE list, the image and component views, and the dashboard lists. The CVE detail page states each signal as yes, not flagged, or unknown. Unknown means RHACS has no scan data for it yet; do not treat it as safe.
+
+- CISA KEV CVEs stay visible below the global CVSS and EPSS thresholds, like prioritized CVEs, in the CVE list, image views, component view, dashboard, and exports. CVSS and EPSS filters you set explicitly still apply to them.
+- **CISA KEV only** and **Ransomware only** in the **Vulnerabilities** toolbar limit every view and the PDF and Excel exports. With both, a CVE must carry both signals. CVEs with unknown signals never match.
+- Exports contain a **CISA KEV** and a **Known ransomware campaign** column (Excel) or row (PDF) with yes, not flagged, or unknown.
+- The signals do not change notifications, the weekly digest, escalations, alerts, subscriptions, or badges; those keep the previous threshold rule. Nothing is prioritized or given a deadline automatically.
+- If the signals are temporarily unavailable, these views show an error instead of incomplete results.
+
 ### Showing CVEs below the global thresholds
 
 Non-security-team users only see CVEs that meet the global CVSS and EPSS thresholds. To look at everything in your namespaces, turn on **Show all CVEs** in the sidebar under the scope filter, or use the **Show all CVEs** link in the threshold notice on **Vulnerabilities** or the **Dashboard**.
@@ -89,6 +100,7 @@ Non-security-team users only see CVEs that meet the global CVSS and EPSS thresho
 - The switch is a per-user view setting. It lives in the page URL (`ignore_thresholds=1`) next to the cluster and namespace scope, so it stays on while you navigate and can be shared as a link. Nothing changes for other users.
 - It never widens which namespaces you can see.
 - It applies to the CVE list (all three views), the component roll-up, image details, exports, and the Dashboard, including the **CVE totals over time** chart.
+- CISA KEV CVEs are always shown, with or without the switch.
 - To look at a stricter set instead, keep the switch off and use the CVSS and EPSS filters in **Vulnerabilities**. With the switch on, those filters apply to the unfiltered set.
 - Notifications, the weekly digest, escalations, and badges keep following the global thresholds.
 - The security team does not see the switch because thresholds never apply to them. It is also hidden when no thresholds are configured.
@@ -98,7 +110,7 @@ Non-security-team users only see CVEs that meet the global CVSS and EPSS thresho
 The toggle in the **Vulnerabilities** toolbar switches between three views of the same filtered CVE set:
 
 - **By CVE** lists each CVE once with the key triage columns: severity, CVSS, EPSS, affected deployments, fixability, and first seen. The affected image count, publish date, and fix-available date are on the CVE detail page.
-- **By Image** groups CVEs by container image ("update image, fix N CVEs"). The severity column shows the image's CVE counts as Critical / High / Medium / Low.
+- **By Image** groups CVEs by container image ("update image, fix N CVEs"). The severity column shows the image's CVE counts as Critical / High / Medium / Low. It counts the same CVEs as the CVE view in the same scope: suppressed and fully remediated CVEs are left out there too.
 - **By Component** answers "what do I change?". Each row is one installed component version, for example `openssl 3.0.7 (rhel:9)`, with the version to upgrade to and how many of its CVEs that upgrade fixes, across how many images and deployments. Expand a row to see its CVEs with their individual fix versions and the affected images.
 
 In the component view:

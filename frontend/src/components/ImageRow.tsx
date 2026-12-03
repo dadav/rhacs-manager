@@ -1,4 +1,5 @@
 import { CveAliasBadges } from './common/CveAliasBadges'
+import { ThreatSignalLabels } from './common/ThreatSignalLabels'
 import { Spinner } from '@patternfly/react-core'
 import { Table, Thead, Tbody, Tr, Th, Td } from '@patternfly/react-table'
 import { useId, useState } from 'react'
@@ -110,6 +111,7 @@ export function ImageRow({ group, scope, filters }: { group: ImageCveGroup; scop
                           <Link to={scopedLink(`/vulnerabilities/${cve.cve_id}`)} style={{ fontFamily: 'monospace', color: BRAND_BLUE }}>
                             {cve.cve_id}<CveAliasBadges aliases={cve.aliases} />
                           </Link>
+                          <ThreatSignalLabels isKev={cve.is_kev} knownRansomwareCampaign={cve.known_ransomware_campaign} />
                         </Td>
                         <Td><SeverityBadge severity={cve.severity} /></Td>
                         <Td style={{ fontWeight: cve.cvss >= 9 ? 700 : 400, color: cve.cvss >= 9 ? SEVERITY_COLORS.important : 'inherit' }}>
