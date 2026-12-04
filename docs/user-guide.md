@@ -35,7 +35,7 @@ These action-first sections sit at the top of the dashboard.
 
 - **Prioritized CVEs** shows CVEs manually prioritized by the security team.
 - **High exploitation risk (EPSS)** highlights the CVEs with the highest exploit probability.
-- **What to fix first** is a ranked, plain-language table of the most important CVEs for your team, ordered by security-team priority, fix availability, known ransomware campaign, CISA KEV, exploitation probability (EPSS), and severity. CVEs with an available fix rank higher because an image update resolves them directly. A CVE that is not flagged and one whose signal is unknown rank the same. Each row shows the CVE, severity, EPSS, affected deployment count, and whether a fix is available. Open the CVE detail page for components and fix versions.
+- **What to fix first** is a ranked, plain-language table of the most important CVEs for your team, ordered by security-team priority, fix availability, known ransomware campaign, CISA KEV, severity, and exploitation probability (EPSS). CVEs with an available fix rank higher because an image update resolves them directly. The list always applies the global CVSS and EPSS thresholds, even when "Show all CVEs" is enabled, so low-risk noise never pushes out actionable CVEs. A CVE that is not flagged and one whose signal is unknown rank the same. Each row shows the CVE, severity, EPSS, affected deployment count, and whether a fix is available. Open the CVE detail page for components and fix versions.
 
 ### Charts
 

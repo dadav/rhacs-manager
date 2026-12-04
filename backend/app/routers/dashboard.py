@@ -117,9 +117,14 @@ def _enrich_cves(
     return items
 
 
-def fix_first_key(item: CveListItem) -> tuple:
-    """Fix-first rank: manual priority, fixable, ransomware, KEV, EPSS, severity, CVE id.
+FIX_FIRST_LIMIT = 10
 
+
+def fix_first_key(item: CveListItem) -> tuple:
+    """Fix-first rank: manual priority, fixable, ransomware, KEV, severity, EPSS, CVE id.
+
+    Severity ranks before EPSS: EPSS is a continuous value, so ranking it first would
+    let a tiny EPSS difference push a critical CVE below a low one.
     Only an explicit ``True`` flag ranks higher; ``False`` and unknown (``None``)
     rank the same and are never compared directly.
     """
@@ -128,10 +133,31 @@ def fix_first_key(item: CveListItem) -> tuple:
         not item.fixable,
         item.known_ransomware_campaign is not True,
         item.is_kev is not True,
-        -item.epss_probability,
         -item.severity.value,
+        -item.epss_probability,
         item.cve_id,
     )
+
+
+def select_fix_first(
+    items: list[CveListItem],
+    min_cvss: float,
+    min_epss: float,
+    always_show: set[str],
+) -> list[CveListItem]:
+    """Top fix-first CVEs: never risk-accepted, always above the global thresholds.
+
+    The list ignores the per-request ``ignore_thresholds`` opt-out so noise CVEs
+    never crowd out actionable ones. ``always_show`` CVEs bypass the floor exactly
+    like in ``VISIBILITY_HAVING``.
+    """
+    candidates = [
+        item
+        for item in items
+        if not item.has_risk_acceptance
+        and (item.cve_id in always_show or (item.cvss >= min_cvss and item.epss_probability >= min_epss))
+    ]
+    return sorted(candidates, key=fix_first_key)[:FIX_FIRST_LIMIT]
 
 
 def count_flagged(cve_ids: list[str], signals: ThreatSignals, remediation_status: dict[str, str]) -> tuple[int, int]:
@@ -606,11 +632,9 @@ async def dashboard(
         ),
     )[:8]
 
-    # "Fix first" ranking for ops teams (see fix_first_key). Risk-accepted CVEs are excluded.
-    fix_first = sorted(
-        (item for item in unique_items if not item.has_risk_acceptance),
-        key=fix_first_key,
-    )[:10]
+    # "Fix first" ranking for ops teams. Uses the global floor even when this view ignores it.
+    fix_first_min_cvss, fix_first_min_epss = resolve_view_thresholds(current_user, settings, ignore_thresholds=False)
+    fix_first = select_fix_first(unique_items, fix_first_min_cvss, fix_first_min_epss, always_show)
 
     return DashboardData(
         stat_total_cves=total,

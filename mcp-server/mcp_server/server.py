@@ -130,8 +130,9 @@ async def get_security_overview(
     are omitted. Severity and CVSS come from the vulnerability feed, not NVD.
 
     Preserve the supplied ``fix_first_cves`` order: manual priority, fixability,
-    known ransomware campaign, CISA KEV, descending EPSS, descending severity,
-    then ascending CVE ID. Risk-accepted CVEs are excluded from this ranking.
+    known ransomware campaign, CISA KEV, descending severity, descending EPSS,
+    then ascending CVE ID. Risk-accepted CVEs are excluded from this ranking, and
+    it always applies the global thresholds, even with ``ignore_thresholds``.
     ``stat_kev_cves`` / ``stat_ransomware_cves`` count current visible CVEs flagged
     CISA KEV / known ransomware campaign; CISA KEV CVEs bypass the CVSS/EPSS floor.
 

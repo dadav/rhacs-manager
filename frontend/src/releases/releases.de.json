@@ -17,7 +17,7 @@
         {
           "id": "threat-aware-dashboard",
           "kind": "improvement",
-          "text": "Zwei neue Dashboard-Kacheln zählen sichtbare CISA-KEV-CVEs und CVEs mit bekannten Ransomware-Kampagnen. Öffnen Sie eine Kachel, um die passende Liste mit Ihrem gewählten Bereich und Ihrer Schwellenwerteinstellung zu sehen. \"Was zuerst beheben?\" sortiert nach manueller Priorität, Fix-Verfügbarkeit, Ransomware, KEV, EPSS und Schweregrad; bei Gleichstand entscheidet die CVE-ID. CVEs mit aktiven Risikoakzeptanzen bleiben ausgeschlossen."
+          "text": "Zwei neue Dashboard-Kacheln zählen sichtbare CISA-KEV-CVEs und CVEs mit bekannten Ransomware-Kampagnen. Öffnen Sie eine Kachel, um die passende Liste mit Ihrem gewählten Bereich und Ihrer Schwellenwerteinstellung zu sehen. \"Was zuerst beheben?\" sortiert nach manueller Priorität, Fix-Verfügbarkeit, Ransomware, KEV, Schweregrad und EPSS; bei Gleichstand entscheidet die CVE-ID. CVEs mit aktiven Risikoakzeptanzen bleiben ausgeschlossen."
         },
         {
           "id": "kev-threshold-bypass",
@@ -28,6 +28,11 @@
           "id": "dashboard-risk-acceptance-scope",
           "kind": "fix",
           "text": "Risikoakzeptanzen für andere Namespaces oder Cluster entfernen CVEs nicht mehr aus der Dashboard-Liste \"Was zuerst beheben?\". Das Dashboard berücksichtigt nur Risikoakzeptanzen, die für den ausgewählten Bereich gelten."
+        },
+        {
+          "id": "fix-first-severity-before-epss",
+          "kind": "fix",
+          "text": "\"Was zuerst beheben?\" stellt kritische CVEs nicht mehr hinter CVEs mit niedrigerem Schweregrad, nur weil diese eine minimal höhere EPSS-Wahrscheinlichkeit haben: Der Schweregrad wird jetzt vor EPSS sortiert. Außerdem gelten für diese Liste immer die globalen CVSS- und EPSS-Schwellenwerte, auch wenn \"Alle CVEs anzeigen\" aktiv ist."
         },
         {
           "id": "image-cve-visibility",

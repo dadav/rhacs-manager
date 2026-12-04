@@ -115,7 +115,7 @@ Response includes stat cards and chart data:
 - `stat_fixable_critical_cves`, `stat_open_risk_acceptances`
 - `stat_kev_cves`, `stat_ransomware_cves`: current visible CVEs with that signal, equal to the `/api/cves?kev_only=true` / `ransomware_only=true` totals in the same scope (fully remediated CVEs excluded)
 - `severity_distribution`, `cves_per_namespace`, `cve_trend`
-- `priority_cves`, `high_epss_cves`, `fix_first_cves` (ranked by manual priority, fixability, ransomware, CISA KEV, EPSS, severity, CVE ID; risk-accepted CVEs excluded)
+- `priority_cves`, `high_epss_cves`, `fix_first_cves` (ranked by manual priority, fixability, ransomware, CISA KEV, severity, EPSS, CVE ID; risk-accepted CVEs excluded; always filtered by the global CVSS/EPSS thresholds plus the bypass set, even with `ignore_thresholds=true`)
 - `epss_matrix`, `cluster_heatmap`, `aging_distribution`
 - `risk_acceptance_pipeline`
 

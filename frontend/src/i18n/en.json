@@ -205,7 +205,7 @@
       "aging": "Shows how long CVEs have been present in your environment (since first seen in your images). Old, unaddressed CVEs represent increased risk and should be prioritized.",
       "trend": "Shows the number of newly discovered CVEs per week over the last 90 days, broken down by severity. Only CVEs first seen within this period are included. CVEs known for longer still appear in the CVE list but not in this chart.",
       "cveHistory": "Shows the actual number of visible CVEs per day, broken down by severity. Falling lines mean real progress. Note: for teams with multiple namespaces the same CVE may be counted once per namespace.",
-      "fixFirst": "The most important CVEs for your team, ordered by security-team priority, fix availability, known ransomware campaign, CISA KEV, exploitation probability (EPSS), severity, and CVE ID. CVEs with active risk acceptances are excluded. Open the CVE detail page for components and fix versions.",
+      "fixFirst": "The most important CVEs for your team, ordered by security-team priority, fix availability, known ransomware campaign, CISA KEV, severity, exploitation probability (EPSS), and CVE ID. The global CVSS and EPSS thresholds always apply, even when \"Show all CVEs\" is enabled. CVEs with active risk acceptances are excluded. Open the CVE detail page for components and fix versions.",
       "cvesPerNamespace": "Shows the top 10 namespaces with the most CVEs, broken down by severity. Helps identify which namespaces need the most attention."
     },
     "trendWeekOf": "Week of {{date}}",

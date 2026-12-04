@@ -1,6 +1,7 @@
 """Route-level tests for GET /api/dashboard."""
 
 from datetime import date
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import httpx
@@ -294,6 +295,43 @@ async def test_dashboard_ignore_thresholds_drops_floor_for_team_member(team_memb
     _, sev_min_cvss, sev_min_epss, _, _ = severity.call_args.args
     assert (sev_min_cvss, sev_min_epss) == (0.0, 0.0)
     assert history.call_args.kwargs["use_visible_counts"] is False
+
+
+def _cve_row(cve_id: str, *, severity: int, cvss: float, epss: float) -> dict:
+    return {
+        "cve_id": cve_id,
+        "severity": severity,
+        "cvss": cvss,
+        "epss_probability": epss,
+        "impact_score": 0.0,
+        "fixable": True,
+        "fixed_by": "1.0",
+        "affected_images": 1,
+        "affected_deployments": 1,
+        "first_seen": None,
+        "published_on": None,
+    }
+
+
+async def test_dashboard_fix_first_keeps_global_floor_with_ignore_thresholds(
+    team_member_client: httpx.AsyncClient, sx_mock, kev_signals
+):
+    """Noise CVEs below the global floor never enter fix-first, even with ignore_thresholds."""
+    sx_mock.get_cves_for_namespaces.return_value = [
+        _cve_row("CVE-LOW-NOISE", severity=1, cvss=3.0, epss=0.9),
+        _cve_row("CVE-CRIT", severity=4, cvss=9.8, epss=0.02),
+        _cve_row("CVE-HIGH", severity=3, cvss=8.0, epss=0.5),
+        _cve_row("CVE-KEV-ONLY", severity=1, cvss=2.0, epss=0.0),
+    ]
+    settings = SimpleNamespace(min_cvss_score=7.0, min_epss_score=0.01, fix_overdue_threshold_days=30)
+    with patch("app.routers.dashboard._get_settings", AsyncMock(return_value=settings)):
+        resp = await team_member_client.get("/api/dashboard?ignore_thresholds=true")
+
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["stat_total_cves"] == 4
+    # KEV bypasses the floor and ranks first; then severity before EPSS.
+    assert [c["cve_id"] for c in data["fix_first_cves"]] == ["CVE-KEV-ONLY", "CVE-CRIT", "CVE-HIGH"]
 
 
 async def test_dashboard_default_keeps_visible_counts_for_team_member(team_member_client: httpx.AsyncClient, sx_mock):

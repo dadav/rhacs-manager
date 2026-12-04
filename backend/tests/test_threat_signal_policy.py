@@ -467,6 +467,7 @@ def _item(cve_id, *, prio=False, fixable=False, kev=None, ransomware=None, epss=
 def test_fix_first_order_and_unknown_equals_not_flagged():
     items = [
         _item("CVE-E", epss=0.9),
+        _item("CVE-CRIT-LOW-EPSS", severity=4, epss=0.001),
         _item("CVE-D-UNKNOWN", kev=None, epss=0.5),
         _item("CVE-C-FALSE", kev=False, epss=0.5),
         _item("CVE-B-KEV", kev=True, epss=0.01),
@@ -480,6 +481,8 @@ def test_fix_first_order_and_unknown_equals_not_flagged():
         "CVE-FIX",
         "CVE-A-RANSOM",
         "CVE-B-KEV",
+        # Severity ranks before EPSS.
+        "CVE-CRIT-LOW-EPSS",
         "CVE-E",
         # False and unknown share one rank; the CVE id breaks the tie.
         "CVE-C-FALSE",

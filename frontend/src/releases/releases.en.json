@@ -17,7 +17,7 @@
         {
           "id": "threat-aware-dashboard",
           "kind": "improvement",
-          "text": "Two new dashboard cards count visible CISA KEV CVEs and CVEs linked to known ransomware campaigns. Open either card to see the matching list with your selected scope and threshold setting. \"What to fix first\" ranks by manual priority, fix availability, ransomware, KEV, EPSS and severity, with CVE ID breaking ties. CVEs with active risk acceptances remain excluded."
+          "text": "Two new dashboard cards count visible CISA KEV CVEs and CVEs linked to known ransomware campaigns. Open either card to see the matching list with your selected scope and threshold setting. \"What to fix first\" ranks by manual priority, fix availability, ransomware, KEV, severity and EPSS, with CVE ID breaking ties. CVEs with active risk acceptances remain excluded."
         },
         {
           "id": "kev-threshold-bypass",
@@ -28,6 +28,11 @@
           "id": "dashboard-risk-acceptance-scope",
           "kind": "fix",
           "text": "Risk acceptances for other namespaces or clusters no longer remove CVEs from the dashboard's \"What to fix first\" list. The dashboard only applies risk acceptances that match the selected scope."
+        },
+        {
+          "id": "fix-first-severity-before-epss",
+          "kind": "fix",
+          "text": "\"What to fix first\" no longer ranks critical CVEs below less severe CVEs just because those have a slightly higher EPSS probability: severity now ranks before EPSS. The list also always applies the global CVSS and EPSS thresholds, even when \"Show all CVEs\" is enabled."
         },
         {
           "id": "image-cve-visibility",
