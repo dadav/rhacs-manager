@@ -28,7 +28,7 @@ EXPECTED = {
 }
 
 
-@pytest.mark.parametrize("path", ["/api/exports/excel", "/api/exports/pdf"])
+@pytest.mark.parametrize("path", ["/api/exports/excel", "/api/exports/pdf", "/api/exports/csv"])
 @pytest.mark.asyncio
 async def test_export_forwards_list_filters(team_member_client, monkeypatch, path):
     fetch = AsyncMock(return_value=[])

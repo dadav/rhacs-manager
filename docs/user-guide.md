@@ -81,15 +81,15 @@ RHACS gets vulnerability data from several feeds: Red Hat, OSV (language package
 - The CVE detail page lists the **Data sources** behind a CVE. CVEs scanned before ACS 4.11.6 show the source as unknown until RHACS rescans the image.
 - When a CVE has more than one source, the **Rating per data source** card shows each source's severity and CVSS score. The severity and CVSS shown for the CVE are the highest of these.
 - Severity, CVSS, and EPSS are the same in every view and scope. RHACS stores them per image and only updates an image when it rescans it, so a cluster or namespace can still hold an older rating. RHACS Manager always uses the rating from the most recently scanned image. A changed rating appears within about 5 minutes after RHACS has rescanned at least one affected image.
-- The **Data source** filter under **Advanced filters** limits the list to CVEs with at least one finding from that source. **Other** also includes sources this version of RHACS Manager does not know by name yet. It applies to all three views and to PDF and Excel exports. The PDF lists it with the other active filters.
+- The **Data source** filter under **Advanced filters** limits the list to CVEs with at least one finding from that source. **Other** also includes sources this version of RHACS Manager does not know by name yet. It applies to all three views and to PDF, Excel, and CSV exports. The PDF lists it with the other active filters.
 
 ### CISA KEV and ransomware signals
 
 RHACS 5 marks CVEs from the CISA Known Exploited Vulnerabilities (KEV) catalog and CVEs used in known ransomware campaigns. RHACS Manager shows them as **KEV** and **Ransomware** labels in the CVE list, the image and component views, and the dashboard lists. The CVE detail page states each signal as yes, not flagged, or unknown. Unknown means RHACS has no scan data for it yet; do not treat it as safe.
 
 - The signals are labels only. They never change which CVEs are shown: the global CVSS and EPSS thresholds and your own filters apply to CISA KEV CVEs like to any other CVE.
-- **CISA KEV only** and **Ransomware only** in the **Vulnerabilities** toolbar limit every view and the PDF and Excel exports. With both, a CVE must carry both signals. CVEs with unknown signals never match.
-- Exports contain a **CISA KEV** and a **Known ransomware campaign** column (Excel) or row (PDF) with yes, not flagged, or unknown.
+- **CISA KEV only** and **Ransomware only** in the **Vulnerabilities** toolbar limit every view and the PDF, Excel, and CSV exports. With both, a CVE must carry both signals. CVEs with unknown signals never match.
+- Exports contain a **CISA KEV** and a **Known ransomware campaign** column (Excel, CSV) or row (PDF) with yes, not flagged, or unknown.
 - The signals do not change notifications, the weekly digest, escalations, alerts, subscriptions, or badges; those never read them. Nothing is prioritized or given a deadline automatically.
 - If the signals are temporarily unavailable, these views show an error instead of incomplete results.
 

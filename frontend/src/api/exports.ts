@@ -80,6 +80,13 @@ export async function exportExcel(filters: ExportFilters, scope: ScopeParams) {
   downloadBlob(blob, `cve-export-${today}.xlsx`)
 }
 
+export async function exportCsv(filters: ExportFilters, scope: ScopeParams) {
+  const query = buildExportQuery(filters, scope)
+  const blob = await fetchBlob(`${BASE}/exports/csv${query}`)
+  const today = new Date().toISOString().slice(0, 10)
+  downloadBlob(blob, `cve-export-${today}.csv`)
+}
+
 export interface ImportPreviewItem {
   cve_id: string
   aliases: string[]

@@ -8,6 +8,7 @@ from typing import Literal
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..auth.middleware import CurrentUser
+from ..exports.csv_generator import generate_cve_csv
 from ..exports.excel_generator import generate_cve_excel
 from ..exports.pdf_generator import generate_cve_pdf
 from ..i18n import ApiError
@@ -16,7 +17,7 @@ from ..stackrox import queries as sx
 from .cve_filter_service import fetch_filtered_cves
 
 logger = logging.getLogger(__name__)
-ExportFormat = Literal["pdf", "excel"]
+ExportFormat = Literal["pdf", "excel", "csv"]
 
 
 def unique_image_names(deployments: list[dict]) -> list[str]:
@@ -113,7 +114,7 @@ async def load_export_rows(
         logger.exception("export_failed", extra={**context, "stage": stage})
         raise
     finally:
-        # Neither renderer needs ORM objects. Return connections even on failure.
+        # No renderer needs ORM objects. Return connections even on failure.
         try:
             await sx_db.close()
         finally:
@@ -140,7 +141,7 @@ class ExportRenderer:
             if export_format == "pdf":
                 content = generate_cve_pdf(rows, metadata=metadata, lang=lang)
             else:
-                excel_rows = [
+                table_rows = [
                     {
                         **row,
                         "components": unique_component_labels(row["components"]),
@@ -150,7 +151,10 @@ class ExportRenderer:
                     }
                     for row in rows
                 ]
-                content = generate_cve_excel(excel_rows, lang=lang)
+                if export_format == "csv":
+                    content = generate_cve_csv(table_rows, lang=lang)
+                else:
+                    content = generate_cve_excel(table_rows, lang=lang)
             logger.info(
                 "export_rendered",
                 extra={

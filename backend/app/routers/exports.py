@@ -1,4 +1,4 @@
-"""CVE export (PDF/Excel) and Excel import for batch risk acceptance creation."""
+"""CVE export (PDF/Excel/CSV) and Excel import for batch risk acceptance creation."""
 
 import logging
 from collections import defaultdict
@@ -66,9 +66,7 @@ def _msg(lang: str) -> dict[str, str]:
     return _IMPORT_MESSAGES.get(lang, _IMPORT_MESSAGES["de"])
 
 
-@router.get("/pdf")
-async def export_pdf(
-    request: Request,
+async def export_filters(
     search: str | None = Query(None),
     severity: int | None = Query(None),
     fixable: bool | None = Query(None),
@@ -90,66 +88,71 @@ async def export_pdf(
     show_remediated: bool = Query(False),
     fix_overdue: bool = Query(False),
     deployment_id: str | None = Query(None),
-    lang: str = Query("de"),
     ignore_thresholds: bool = Query(False),
     subscribed_only: bool = Query(False),
     kev_only: bool = Query(False),
     ransomware_only: bool = Query(False),
+) -> dict:
+    """Query filters shared by every CVE export; keys are `fetch_filtered_cves` kwargs (same filters as GET /cves)."""
+    return {
+        "search": search,
+        "severity": severity,
+        "fixable": fixable,
+        "prioritized_only": prioritized_only,
+        "sort_by": sort_by,
+        "sort_desc": sort_desc,
+        "cvss_min": cvss_min,
+        "epss_min": epss_min,
+        "component": component,
+        "origin": origin,
+        "risk_status": risk_status,
+        "cluster": cluster,
+        "namespace": namespace,
+        "age_min": age_min,
+        "age_max": age_max,
+        "deployment": deployment,
+        "show_suppressed": show_suppressed,
+        "remediation_status": remediation_status,
+        "show_remediated": show_remediated,
+        "fix_overdue": fix_overdue,
+        "deployment_id": deployment_id,
+        "ignore_thresholds": ignore_thresholds,
+        "subscribed_only": subscribed_only,
+        "kev_only": kev_only,
+        "ransomware_only": ransomware_only,
+    }
+
+
+@router.get("/pdf")
+async def export_pdf(
+    request: Request,
+    filters: dict = Depends(export_filters),
+    lang: str = Query("de"),
     current_user: CurrentUser = Depends(get_current_user),
     app_db: AsyncSession = Depends(get_app_db),
     sx_db: AsyncSession = Depends(get_stackrox_db),
 ) -> Response:
-    rows = await load_export_rows(
-        current_user,
-        app_db,
-        sx_db,
-        export_format="pdf",
-        search=search,
-        severity=severity,
-        fixable=fixable,
-        prioritized_only=prioritized_only,
-        sort_by=sort_by,
-        sort_desc=sort_desc,
-        cvss_min=cvss_min,
-        epss_min=epss_min,
-        component=component,
-        risk_status=risk_status,
-        cluster=cluster,
-        namespace=namespace,
-        age_min=age_min,
-        age_max=age_max,
-        deployment=deployment,
-        show_suppressed=show_suppressed,
-        remediation_status=remediation_status,
-        show_remediated=show_remediated,
-        fix_overdue=fix_overdue,
-        deployment_id=deployment_id,
-        ignore_thresholds=ignore_thresholds,
-        origin=origin,
-        subscribed_only=subscribed_only,
-        include_kev=True,
-        kev_only=kev_only,
-        ransomware_only=ransomware_only,
-    )
+    rows = await load_export_rows(current_user, app_db, sx_db, export_format="pdf", include_kev=True, **filters)
 
     now = datetime.utcnow()
+    origin = filters["origin"]
     pdf_metadata = {
         "username": current_user.display_name or current_user.email or current_user.id,
         "created_at": now,
         "filters": {
-            "search": search,
-            "severity": severity,
-            "fixable": fixable,
-            "prioritized_only": prioritized_only,
-            "cvss_min": cvss_min,
-            "epss_min": epss_min,
-            "component": component,
+            "search": filters["search"],
+            "severity": filters["severity"],
+            "fixable": filters["fixable"],
+            "prioritized_only": filters["prioritized_only"],
+            "cvss_min": filters["cvss_min"],
+            "epss_min": filters["epss_min"],
+            "component": filters["component"],
             "origin": origin.value if origin else None,
-            "risk_status": risk_status,
-            "cluster": cluster,
-            "namespace": namespace,
-            "kev_only": kev_only,
-            "ransomware_only": ransomware_only,
+            "risk_status": filters["risk_status"],
+            "cluster": filters["cluster"],
+            "namespace": filters["namespace"],
+            "kev_only": filters["kev_only"],
+            "ransomware_only": filters["ransomware_only"],
         },
     }
     pdf_bytes = await run_in_threadpool(
@@ -168,68 +171,13 @@ async def export_pdf(
 @router.get("/excel")
 async def export_excel(
     request: Request,
-    search: str | None = Query(None),
-    severity: int | None = Query(None),
-    fixable: bool | None = Query(None),
-    prioritized_only: bool = Query(False),
-    sort_by: str = Query("severity"),
-    sort_desc: bool = Query(True),
-    cvss_min: float | None = Query(None, ge=0, le=10),
-    epss_min: float | None = Query(None, ge=0, le=1),
-    component: str | None = Query(None),
-    origin: VulnOrigin | None = Query(None),
-    risk_status: str | None = Query(None),
-    cluster: str | None = Query(None),
-    namespace: str | None = Query(None),
-    age_min: int | None = Query(None, ge=0),
-    age_max: int | None = Query(None, ge=0),
-    deployment: str | None = Query(None),
-    show_suppressed: bool = Query(False),
-    remediation_status: str | None = Query(None),
-    show_remediated: bool = Query(False),
-    fix_overdue: bool = Query(False),
-    deployment_id: str | None = Query(None),
+    filters: dict = Depends(export_filters),
     lang: str = Query("de"),
-    ignore_thresholds: bool = Query(False),
-    subscribed_only: bool = Query(False),
-    kev_only: bool = Query(False),
-    ransomware_only: bool = Query(False),
     current_user: CurrentUser = Depends(get_current_user),
     app_db: AsyncSession = Depends(get_app_db),
     sx_db: AsyncSession = Depends(get_stackrox_db),
 ) -> Response:
-    rows = await load_export_rows(
-        current_user,
-        app_db,
-        sx_db,
-        export_format="excel",
-        search=search,
-        severity=severity,
-        fixable=fixable,
-        prioritized_only=prioritized_only,
-        sort_by=sort_by,
-        sort_desc=sort_desc,
-        cvss_min=cvss_min,
-        epss_min=epss_min,
-        component=component,
-        risk_status=risk_status,
-        cluster=cluster,
-        namespace=namespace,
-        age_min=age_min,
-        age_max=age_max,
-        deployment=deployment,
-        show_suppressed=show_suppressed,
-        remediation_status=remediation_status,
-        show_remediated=show_remediated,
-        fix_overdue=fix_overdue,
-        deployment_id=deployment_id,
-        ignore_thresholds=ignore_thresholds,
-        origin=origin,
-        subscribed_only=subscribed_only,
-        include_kev=True,
-        kev_only=kev_only,
-        ransomware_only=ransomware_only,
-    )
+    rows = await load_export_rows(current_user, app_db, sx_db, export_format="excel", include_kev=True, **filters)
 
     xlsx_bytes = await run_in_threadpool(request.app.state.export_renderer.render, "excel", rows, lang=lang)
     today = datetime.utcnow().strftime("%Y-%m-%d")
@@ -238,6 +186,27 @@ async def export_excel(
         content=xlsx_bytes,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": f'attachment; filename="cve-export-{today}.xlsx"'},
+    )
+
+
+@router.get("/csv")
+async def export_csv(
+    request: Request,
+    filters: dict = Depends(export_filters),
+    lang: str = Query("de"),
+    current_user: CurrentUser = Depends(get_current_user),
+    app_db: AsyncSession = Depends(get_app_db),
+    sx_db: AsyncSession = Depends(get_stackrox_db),
+) -> Response:
+    rows = await load_export_rows(current_user, app_db, sx_db, export_format="csv", include_kev=True, **filters)
+
+    csv_bytes = await run_in_threadpool(request.app.state.export_renderer.render, "csv", rows, lang=lang)
+    today = datetime.utcnow().strftime("%Y-%m-%d")
+
+    return Response(
+        content=csv_bytes,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="cve-export-{today}.csv"'},
     )
 
 

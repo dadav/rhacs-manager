@@ -15,6 +15,11 @@
           "text": "CVEs in the CISA Known Exploited Vulnerabilities (KEV) catalog and CVEs exploited in known ransomware campaigns now carry labels in CVE, image, component and dashboard views. Filter the vulnerability list by either signal or both together, including the image and component views. PDF and Excel exports include the signals and respect these filters. CVE details and exports distinguish not flagged from unknown; missing information does not mean safe. The labels do not change which CVEs are shown: the CVSS and EPSS thresholds apply to CISA KEV CVEs like to any other CVE."
         },
         {
+          "id": "csv-export",
+          "kind": "feature",
+          "text": "You can now also export the CVE list as a CSV file (\"Export\" > \"Export CSV\"). The file contains the same filtered CVEs and columns as the Excel export and opens directly in Excel."
+        },
+        {
           "id": "threat-aware-dashboard",
           "kind": "improvement",
           "text": "Two new dashboard cards count visible CISA KEV CVEs and CVEs linked to known ransomware campaigns. Open either card to see the matching list with your selected scope and threshold setting. \"What to fix first\" ranks by manual priority, fix availability, ransomware, KEV, severity and EPSS, with CVE ID breaking ties. CVEs with active risk acceptances remain excluded."

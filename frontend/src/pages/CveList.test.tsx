@@ -5,7 +5,7 @@ import { MemoryRouter, useLocation } from 'react-router'
 import { CveList } from './CveList'
 import type { Paginated, CveListItem, FixRollupItem, FixRollupResponse, ImageCveGroup } from '../types'
 import { Severity } from '../types'
-import { exportPdf } from '../api/exports'
+import { exportCsv, exportPdf } from '../api/exports'
 
 // --- Mocks ---
 
@@ -25,6 +25,7 @@ vi.mock('../api/settings', () => ({
 vi.mock('../api/exports', () => ({
   exportPdf: vi.fn(),
   exportExcel: vi.fn(),
+  exportCsv: vi.fn(),
 }))
 
 vi.mock('../hooks/useAuth', () => ({
@@ -390,6 +391,16 @@ describe('CISA KEV / ransomware filters', () => {
     fireEvent.click(screen.getByRole('button', { name: /exports.export/ }))
     fireEvent.click(await screen.findByText('exports.exportPdf'))
     expect(vi.mocked(exportPdf).mock.calls.at(-1)?.[0]).toMatchObject(expected)
+  })
+
+  it('exports the filtered list as CSV', async () => {
+    mockUseCves.mockReturnValue(EMPTY_PAGE)
+    vi.mocked(exportCsv).mockResolvedValue(undefined)
+    render(<CveList />, { wrapper: createWrapper('/vulnerabilities?kev_only=1') })
+
+    fireEvent.click(screen.getByRole('button', { name: /exports.export/ }))
+    fireEvent.click(await screen.findByText('exports.exportCsv'))
+    expect(vi.mocked(exportCsv).mock.calls.at(-1)?.[0]).toMatchObject({ kev_only: true })
   })
 
   it('omits the filters without URL flags', () => {

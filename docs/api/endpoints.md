@@ -72,14 +72,14 @@ Wildcard all-namespace users can query all namespaces through these endpoints, b
 
 Any user may pass `ignore_thresholds=true` to see CVEs below the global `min_cvss_score` / `min_epss_score`. It removes only the threshold floor: namespace visibility, suppression, and the `cvss_min` / `epss_min` filters still apply. It has no effect for `sec_team` (no floor applies). Background jobs (notifications, digest, escalations, snapshots) and badges always use the global thresholds.
 
-Accepted by `GET /api/cves`, `/api/cves/fixes`, `/api/cves/by-image`, `/api/cves/by-image/{image_id}/cves`, `/api/images/{image_id}`, `/api/dashboard`, `/api/exports/pdf`, and `/api/exports/excel`.
+Accepted by `GET /api/cves`, `/api/cves/fixes`, `/api/cves/by-image`, `/api/cves/by-image/{image_id}/cves`, `/api/images/{image_id}`, `/api/dashboard`, `/api/exports/pdf`, `/api/exports/excel`, and `/api/exports/csv`.
 
 ### Threat signals (CISA KEV, ransomware)
 
 CVE responses carry `is_kev` and `known_ransomware_campaign` (`true`, `false` = not flagged, `null` = unknown) on `GET /api/cves`, `GET /api/cves/{cve_id}`, `/api/cves/by-image/{image_id}/cves`, `/api/images/{image_id}` (`cves`), the dashboard CVE lists, and the nested `cves` of `/api/cves/fixes`. Values are scope-independent (RHACS 5.0+, newest scan wins) and only added after the endpoint's own visibility checks.
 
 - CISA KEV and ransomware flags never bypass the global CVSS/EPSS floor or explicit `cvss_min` / `epss_min`; only prioritized CVEs and active risk acceptances do. The flags only label CVEs and drive `kev_only` / `ransomware_only`.
-- `kev_only` / `ransomware_only` are accepted by `GET /api/cves`, `/api/cves/fixes`, `/api/cves/by-image`, `/api/cves/by-image/{image_id}/cves`, `/api/exports/pdf`, and `/api/exports/excel`.
+- `kev_only` / `ransomware_only` are accepted by `GET /api/cves`, `/api/cves/fixes`, `/api/cves/by-image`, `/api/cves/by-image/{image_id}/cves`, `/api/exports/pdf`, `/api/exports/excel`, and `/api/exports/csv`.
 - The image endpoints take their CVE membership from the `/api/cves` set of the same scope (for one image: the namespaces running it), so suppression and remediated hiding apply there as well.
 - When the signal cache has no fresh snapshot, these endpoints and the dashboard answer `503` with code `threat_signals_unavailable` (localized). Comments, workflow endpoints, notifications, digests, escalations, and badges are unaffected and keep the previous threshold policy.
 
@@ -571,6 +571,7 @@ Special rules:
 |--------|------|------|-------------|
 | GET | `/api/exports/pdf` | Any | Export the current filtered CVE list as PDF |
 | GET | `/api/exports/excel` | Any | Export the current filtered CVE list as Excel |
+| GET | `/api/exports/csv` | Any | Export the current filtered CVE list as CSV |
 | POST | `/api/exports/excel/import` | Non-`sec_team` users with namespaces | Preview or create batch risk acceptances from an uploaded Excel file |
 
 ### `GET /api/exports/pdf`
@@ -609,6 +610,20 @@ Response:
 - `Image` lists every affected image in the caller's scope, one per line; `Image Count` (`Anzahl Images`) holds the total
 - `Component` (`Komponente`) lists every affected component as `name version`, one per line
 - A cell that would exceed Excel's per-cell limits (32,767 characters, 250 lines) is cut off and ends with `… and N more` (`… und N weitere`)
+
+### `GET /api/exports/csv`
+
+Accepts the same query parameters as the PDF export.
+
+Response:
+
+- Content type: `text/csv; charset=utf-8`, encoded as UTF-8 with byte order mark so Microsoft Excel shows umlauts correctly
+- Delimiter and decimal separator follow `lang` like Excel's locale defaults: `de` uses `;` and `,` (`9,8`), `en` uses `,` and `.` (`9.8`); fields are quoted per RFC 4180 when needed
+- Attachment filename: `cve-export-YYYY-MM-DD.csv`
+- Same rows and columns as the Excel data sheet, without the two risk-acceptance import columns; headers follow `lang`
+- Images and components are complete (no truncation), joined with `; `
+- CVSS has one decimal; EPSS is a fraction between 0 and 1 with five decimals
+- Text cells starting with `=`, `+`, `-`, `@`, tab, or carriage return are prefixed with `'` so spreadsheet apps do not evaluate them as formulas
 
 ### `POST /api/exports/excel/import`
 
@@ -767,4 +782,4 @@ Insufficient permissions return `403` and an unknown CVE `404`, also when cleari
 
 CVE-bearing list, detail, dashboard, image, and workflow responses include an `aliases` array, empty when no names are assigned. Alias data follows each endpoint's existing record visibility rules. Inaccessible comment threads do not expose aliases.
 
-The existing `search` parameter matches CVE IDs or aliases in the CVE list, component fixes, image groups and their CVE lists, and active/upcoming escalations. Matching precedes pagination and counts and preserves namespace, score, and status filters. PDF/Excel result selection uses the same CVE search; their document formats are unchanged.
+The existing `search` parameter matches CVE IDs or aliases in the CVE list, component fixes, image groups and their CVE lists, and active/upcoming escalations. Matching precedes pagination and counts and preserves namespace, score, and status filters. PDF/Excel/CSV result selection uses the same CVE search; their document formats are unchanged.

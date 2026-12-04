@@ -35,7 +35,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
 import { useCves, useCvesByImage, useCveFixes } from '../api/cves'
-import { exportPdf, exportExcel } from '../api/exports'
+import { exportPdf, exportExcel, exportCsv } from '../api/exports'
 import { ThresholdNotice } from '../components/common/ThresholdNotice'
 import { ThreatSignalLabels } from '../components/common/ThreatSignalLabels'
 
@@ -308,11 +308,11 @@ export function CveList() {
     ransomware_only: urlRansomwareOnly || undefined,
   }
 
-  async function handleExport(type: 'pdf' | 'excel') {
+  async function handleExport(type: 'pdf' | 'excel' | 'csv') {
     setExportDropdownOpen(false)
     setExporting(true)
     try {
-      const fn = type === 'pdf' ? exportPdf : exportExcel
+      const fn = { pdf: exportPdf, excel: exportExcel, csv: exportCsv }[type]
       await fn(exportFilters, scopeOverrides)
     } catch (e) {
       setExportError(getErrorMessage(e))
@@ -597,6 +597,9 @@ export function CveList() {
                   </DropdownItem>
                   <DropdownItem key="excel" onClick={() => handleExport('excel')}>
                     {t('exports.exportExcel')}
+                  </DropdownItem>
+                  <DropdownItem key="csv" onClick={() => handleExport('csv')}>
+                    {t('exports.exportCsv')}
                   </DropdownItem>
                 </DropdownList>
               </Dropdown>

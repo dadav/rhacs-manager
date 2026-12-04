@@ -921,6 +921,7 @@
     "export": "Export",
     "exportPdf": "Export PDF",
     "exportExcel": "Export Excel",
+    "exportCsv": "Export CSV",
     "import": "Import Excel",
     "importTitle": "Excel Import - Risk Acceptances",
     "importFilePlaceholder": "Select Excel file (.xlsx)...",

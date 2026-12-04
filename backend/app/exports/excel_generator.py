@@ -153,12 +153,12 @@ for _lang_key in ("de", "en"):
         _COLUMN_CANONICAL[_name] = _en_cols[_i][0]
 
 # The two editable column canonical keys
-_JUSTIFICATION_KEY = "RA Justification (fill in)"
-_EXPIRY_KEY = "RA Expiry Date (optional, YYYY-MM-DD)"
+JUSTIFICATION_KEY = "RA Justification (fill in)"
+EXPIRY_KEY = "RA Expiry Date (optional, YYYY-MM-DD)"
 
 # The import only reads these columns, so only these are required. Files exported by
 # older versions (different descriptive columns) stay importable.
-_IMPORT_REQUIRED_KEYS = {"CVE-ID", _JUSTIFICATION_KEY, _EXPIRY_KEY}
+_IMPORT_REQUIRED_KEYS = {"CVE-ID", JUSTIFICATION_KEY, EXPIRY_KEY}
 
 # All known sheet data names (for import parser)
 _SHEET_DATA_NAMES = {TRANSLATIONS[lang]["sheet_data"] for lang in TRANSLATIONS}
@@ -232,8 +232,8 @@ def generate_cve_excel(rows: list[dict], lang: str = "de") -> bytes:
 
     # Find indices for editable columns (Justification, Expiry) and EPSS
     col_names = [name for name, _ in data_columns]
-    begr_col = col_names.index(_column_name(t, _JUSTIFICATION_KEY)) + 1
-    ablauf_col = col_names.index(_column_name(t, _EXPIRY_KEY)) + 1
+    begr_col = col_names.index(_column_name(t, JUSTIFICATION_KEY)) + 1
+    ablauf_col = col_names.index(_column_name(t, EXPIRY_KEY)) + 1
     epss_col = col_names.index(_column_name(t, "EPSS")) + 1
     editable_cols = [begr_col, ablauf_col]
     cell_alignment = Alignment(vertical="top", wrap_text=True)
@@ -346,7 +346,7 @@ def parse_import_excel(file_bytes: bytes, lang: str = "de") -> list[dict]:
 
     results: list[dict] = []
     for row in ws.iter_rows(min_row=2, values_only=True):
-        justification_idx = col_map.get(_JUSTIFICATION_KEY)
+        justification_idx = col_map.get(JUSTIFICATION_KEY)
         if justification_idx is None:
             continue
         justification = row[justification_idx]
@@ -356,7 +356,7 @@ def parse_import_excel(file_bytes: bytes, lang: str = "de") -> list[dict]:
         justification = str(justification).strip()
 
         # Parse expires_at
-        expires_at_idx = col_map.get(_EXPIRY_KEY)
+        expires_at_idx = col_map.get(EXPIRY_KEY)
         expires_at = None
         if expires_at_idx is not None:
             raw_date = row[expires_at_idx]

@@ -35,7 +35,7 @@ async def test_empty_export_query_never_reads_database(query, ids, scope):
     session.execute.assert_not_awaited()
 
 
-@pytest.mark.parametrize("kind", ["pdf", "excel"])
+@pytest.mark.parametrize("kind", ["pdf", "excel", "csv"])
 @pytest.mark.parametrize("count", [0, 1, 1000])
 @pytest.mark.parametrize("ignore_thresholds", [False, True])
 async def test_export_uses_constant_detail_queries(
