@@ -84,6 +84,18 @@ Notes:
 | `docs/` | MkDocs content |
 | `docs/stylesheets/extra.css` | Centralized docs styling overrides |
 | `justfile` | Local workflow commands |
+| `adr/` | Architecture Decision Records: `overview.md` (process + current index), `template.md`, immutable `records/` |
+
+## Architecture Decision Records
+
+`adr/overview.md` holds the full process and the current status of every record. Agent duties:
+
+- Before architectural work, read `adr/overview.md` and the accepted records that touch the area.
+- Write a new ADR from `adr/template.md` for important architectural decisions: system boundaries, persistence, security or authorization model, operations model, and hard-to-reverse technology choices. Routine small implementation changes need no ADR.
+- Add the new ADR and its `adr/overview.md` row in the same change. Number = highest existing number plus one; recheck against the current target branch right before committing to avoid collisions. Never reuse a number.
+- From its first commit on any branch, a record in `adr/records/` is immutable: never edit, rename, or delete it, not even for status changes or typo fixes. Corrections, changes, and retirements are new ADRs. Uncommitted drafts may still be corrected.
+- A replacement ADR fully supersedes its predecessors: it lists them under `Supersedes`, explains the change, and restates any retained part of the old decision. Mark the predecessor `Superseded` in the overview and link the replacement there; the predecessor file stays byte-for-byte unchanged.
+- This file, `docs/`, and the code describe current behavior. When they conflict with an accepted ADR, investigate instead of treating the implementation as permission to override the ADR. An architectural change needs a new ADR plus consistent updates to this file and the docs in the same change.
 
 ## Hard Invariants
 
