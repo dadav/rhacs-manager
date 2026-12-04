@@ -53,6 +53,11 @@
           "id": "audit-log-labels",
           "kind": "fix",
           "text": "Das Audit-Log zeigt jetzt verständliche Bezeichnungen für Eskalationskommentare und geänderte Benachrichtigungseinstellungen statt interner Aktionsnamen. Der Excel-Export des Audit-Logs benennt zusätzlich Änderungen an CVE-Aliasen und CVE-Abonnements."
+        },
+        {
+          "id": "audit-risk-acceptance-expiry",
+          "kind": "improvement",
+          "text": "Das automatische Ablaufen einer genehmigten Risikoakzeptanz erscheint jetzt im Audit-Log (Aktion \"Risikoakzeptanz abgelaufen\", ohne Benutzer)."
         }
       ]
     },

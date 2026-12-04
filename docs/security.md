@@ -169,6 +169,7 @@ Every entry is written in the same transaction as the change itself, so a failed
 | `risk_acceptance_reviewed` | `risk_acceptance` | Sec team approves or rejects | `status` |
 | `risk_acceptance_assigned` | `risk_acceptance` | Sec team assigns a reviewer | `assigned_to_id` |
 | `risk_acceptance_deleted` | `risk_acceptance` | Creator or sec team deletes a risk acceptance | none |
+| `risk_acceptance_expired` | `risk_acceptance` | Scheduler: an approved risk acceptance passes its expiry date. The entry has no user | `old_status`, `new_status` |
 | `remediation_created` | `remediation` | A remediation is created (one entry per namespace) | `cve_id`, `namespace`, `cluster_name`, `assigned_to_id` |
 | `remediation_updated` | `remediation` | Status, assignee, target date, or notes change; an update that changes nothing writes no entry | only the changed parts: `old_status`/`new_status`, `wont_fix_reason`, `assigned_to_id`, `old_target_date`/`target_date`, `notes_changed` (flag only) |
 | `remediation_auto_resolved` | `remediation` | Scheduler: StackRox no longer reports the CVE in that namespace. The entry has no user | `old_status`, `new_status` |
@@ -186,7 +187,7 @@ Every entry is written in the same transaction as the change itself, so a failed
 | `digest_manual_send` | `settings` | Sec team sends the weekly digest manually | `triggered_by_id` |
 | `notification_preferences_updated` | `user` | A user saves their notification preferences | `categories` |
 
-Not audited: read access, ordinary CVE and risk acceptance comments, badges, namespace contacts, notifications and emails, automatic escalations, risk acceptance expiry, and sign-ins. Older entries can carry action names that the app no longer writes; the UI shows them as plain text.
+Not audited: read access, ordinary CVE and risk acceptance comments, badges, namespace contacts, notifications and emails, automatic escalations, and sign-ins. Older entries can carry action names that the app no longer writes; the UI shows them as plain text.
 
 ### Retention
 

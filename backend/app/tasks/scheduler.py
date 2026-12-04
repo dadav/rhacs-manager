@@ -72,6 +72,14 @@ async def run_expiry_check() -> None:
         )
         for acceptance in result.scalars().all():
             acceptance.status = RiskStatus.expired
+            await log_action(
+                session,
+                None,
+                "risk_acceptance_expired",
+                "risk_acceptance",
+                str(acceptance.id),
+                {"old_status": RiskStatus.approved.value, "new_status": RiskStatus.expired.value},
+            )
             logger.info(
                 "Expired risk acceptance %s for CVE %s",
                 acceptance.id,

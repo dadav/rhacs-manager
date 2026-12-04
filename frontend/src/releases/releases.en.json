@@ -53,6 +53,11 @@
           "id": "audit-log-labels",
           "kind": "fix",
           "text": "The audit log now shows readable labels for escalation comments and changed notification preferences instead of internal action names. The audit log Excel export also labels changes to CVE aliases and CVE subscriptions."
+        },
+        {
+          "id": "audit-risk-acceptance-expiry",
+          "kind": "improvement",
+          "text": "The automatic expiry of an approved risk acceptance now appears in the audit log (action \"Risk acceptance expired\", without a user)."
         }
       ]
     },
