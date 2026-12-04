@@ -193,6 +193,7 @@ function makeDashboard(): DashboardData {
       priority_deadline: null, component_names: [], has_risk_acceptance: false, risk_acceptance_status: null,
       risk_acceptance_id: null, is_suppressed: false, suppression_requested: false,
     }],
+    fix_first_excluded: { risk_accepted: 0, below_threshold: 0 },
   } as unknown as DashboardData
 }
 

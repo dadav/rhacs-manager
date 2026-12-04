@@ -242,9 +242,14 @@ export function Dashboard() {
           </GridItem>
 
           {/* Fix these first (actionable ranked list for ops teams) */}
-          {data.fix_first_cves.length > 0 && (
+          {(data.fix_first_cves.length > 0 ||
+            data.fix_first_excluded.risk_accepted > 0 ||
+            data.fix_first_excluded.below_threshold > 0) && (
             <GridItem span={12}>
-              <FixFirstList data={data.fix_first_cves} />
+              <FixFirstList
+                data={data.fix_first_cves}
+                excluded={data.fix_first_excluded}
+              />
             </GridItem>
           )}
 

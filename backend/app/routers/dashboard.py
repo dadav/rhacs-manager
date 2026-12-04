@@ -21,6 +21,7 @@ from ..schemas.dashboard import (
     DashboardData,
     EpssMatrixPoint,
     FixabilityCount,
+    FixFirstExcluded,
     MttrSeverity,
     NamespaceCveCount,
     RiskAcceptancePipeline,
@@ -144,20 +145,27 @@ def select_fix_first(
     min_cvss: float,
     min_epss: float,
     always_show: set[str],
-) -> list[CveListItem]:
-    """Top fix-first CVEs: never risk-accepted, always above the global thresholds.
+) -> tuple[list[CveListItem], FixFirstExcluded]:
+    """Top fix-first CVEs (never risk-accepted, always above the global thresholds)
+    plus how many visible CVEs each rule left out.
 
     The list ignores the per-request ``ignore_thresholds`` opt-out so noise CVEs
     never crowd out actionable ones. ``always_show`` CVEs bypass the floor exactly
-    like in ``VISIBILITY_HAVING``.
+    like in ``VISIBILITY_HAVING``. The exclusion counts let the UI explain an empty
+    list instead of hiding it.
     """
-    candidates = [
-        item
-        for item in items
-        if not item.has_risk_acceptance
-        and (item.cve_id in always_show or (item.cvss >= min_cvss and item.epss_probability >= min_epss))
-    ]
-    return sorted(candidates, key=fix_first_key)[:FIX_FIRST_LIMIT]
+    candidates: list[CveListItem] = []
+    risk_accepted = 0
+    below_threshold = 0
+    for item in items:
+        if item.has_risk_acceptance:
+            risk_accepted += 1
+        elif item.cve_id in always_show or (item.cvss >= min_cvss and item.epss_probability >= min_epss):
+            candidates.append(item)
+        else:
+            below_threshold += 1
+    ranked = sorted(candidates, key=fix_first_key)[:FIX_FIRST_LIMIT]
+    return ranked, FixFirstExcluded(risk_accepted=risk_accepted, below_threshold=below_threshold)
 
 
 def count_flagged(cve_ids: list[str], signals: ThreatSignals, remediation_status: dict[str, str]) -> tuple[int, int]:
@@ -482,6 +490,7 @@ async def dashboard(
                 cve_history=[],
                 mttr_by_severity=[],
                 fix_first_cves=[],
+                fix_first_excluded=FixFirstExcluded(risk_accepted=0, below_threshold=0),
             )
         namespaces = narrow_namespaces(current_user.namespaces, cluster, namespace)
 
@@ -634,7 +643,7 @@ async def dashboard(
 
     # "Fix first" ranking for ops teams. Uses the global floor even when this view ignores it.
     fix_first_min_cvss, fix_first_min_epss = resolve_view_thresholds(current_user, settings, ignore_thresholds=False)
-    fix_first = select_fix_first(unique_items, fix_first_min_cvss, fix_first_min_epss, always_show)
+    fix_first, fix_first_excluded = select_fix_first(unique_items, fix_first_min_cvss, fix_first_min_epss, always_show)
 
     return DashboardData(
         stat_total_cves=total,
@@ -683,4 +692,5 @@ async def dashboard(
         cve_history=cve_history_data,
         mttr_by_severity=mttr_data,
         fix_first_cves=fix_first,
+        fix_first_excluded=fix_first_excluded,
     )

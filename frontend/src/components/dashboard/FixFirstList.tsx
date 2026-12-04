@@ -1,23 +1,69 @@
 import { CveAliasBadges } from '../common/CveAliasBadges'
 import { ThreatSignalLabels } from '../common/ThreatSignalLabels'
-import { Card, CardBody, Label } from "@patternfly/react-core";
+import {
+  Card,
+  CardBody,
+  EmptyState,
+  EmptyStateBody,
+  Label,
+} from "@patternfly/react-core";
 import { Table, Thead, Tbody, Tr, Th, Td } from "@patternfly/react-table";
 import { Link } from "react-router";
 import { useScopedLink } from "../../hooks/useScope";
 import { useTranslation } from "react-i18next";
-import type { CveListItem } from "../../types";
+import type { CveListItem, FixFirstExcluded } from "../../types";
 import { SeverityBadge } from "../common/SeverityBadge";
 import { EpssBadge } from "../common/EpssBadge";
 import { ChartCardTitle } from "./ChartCardTitle";
 
 interface FixFirstListProps {
   data: CveListItem[];
+  excluded: FixFirstExcluded;
 }
 
-export function FixFirstList({ data }: FixFirstListProps) {
+// Explains an empty list: visible CVEs exist, but every one was left out.
+function FixFirstEmpty({ excluded }: { excluded: FixFirstExcluded }) {
+  const { t } = useTranslation();
+  return (
+    <EmptyState>
+      <EmptyStateBody>
+        <p>{t("dashboard.fixFirstEmpty")}</p>
+        {excluded.below_threshold > 0 && (
+          <p>
+            {t("dashboard.fixFirstExcludedBelowThreshold", {
+              count: excluded.below_threshold,
+            })}
+          </p>
+        )}
+        {excluded.risk_accepted > 0 && (
+          <p>
+            {t("dashboard.fixFirstExcludedRiskAccepted", {
+              count: excluded.risk_accepted,
+            })}
+          </p>
+        )}
+      </EmptyStateBody>
+    </EmptyState>
+  );
+}
+
+export function FixFirstList({ data, excluded }: FixFirstListProps) {
   const scopedLink = useScopedLink();
   const { t } = useTranslation();
-  if (data.length === 0) return null;
+
+  if (data.length === 0) {
+    return (
+      <Card>
+        <ChartCardTitle
+          title={t("dashboard.fixFirst")}
+          helpKey="dashboard.help.fixFirst"
+        />
+        <CardBody>
+          <FixFirstEmpty excluded={excluded} />
+        </CardBody>
+      </Card>
+    );
+  }
 
   return (
     <Card>

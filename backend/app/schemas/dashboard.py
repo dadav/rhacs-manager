@@ -71,6 +71,13 @@ class FixabilityCount(BaseModel):
     unfixable: int
 
 
+class FixFirstExcluded(BaseModel):
+    """Visible dashboard CVEs left out of ``fix_first_cves``, by reason."""
+
+    risk_accepted: int
+    below_threshold: int
+
+
 class CveHistoryPoint(BaseModel):
     date: str  # YYYY-MM-DD
     critical: int = 0
@@ -112,3 +119,4 @@ class DashboardData(BaseModel):
     cve_history: list[CveHistoryPoint]
     mttr_by_severity: list[MttrSeverity]
     fix_first_cves: list[CveListItem]
+    fix_first_excluded: FixFirstExcluded

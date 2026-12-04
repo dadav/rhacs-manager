@@ -32,6 +32,7 @@ DASHBOARD_EXPECTED_KEYS = {
     "cve_history",
     "mttr_by_severity",
     "fix_first_cves",
+    "fix_first_excluded",
 }
 
 
@@ -268,6 +269,7 @@ async def test_dashboard_risk_acceptance_respects_selected_scope(
     data = response.json()
     assert data["stat_total_cves"] == 1
     assert [c["cve_id"] for c in data["fix_first_cves"]] == ([] if expected_accepted else ["CVE-2024-0001"])
+    assert data["fix_first_excluded"] == {"risk_accepted": int(expected_accepted), "below_threshold": 0}
     assert data["high_epss_cves"][0]["has_risk_acceptance"] is expected_accepted
     always_show = sx_mock.get_cves_for_namespaces.call_args.args[4]
     assert ("CVE-2024-0001" in always_show) is expected_accepted
@@ -332,6 +334,21 @@ async def test_dashboard_fix_first_keeps_global_floor_with_ignore_thresholds(
     assert data["stat_total_cves"] == 4
     # KEV bypasses the floor and ranks first; then severity before EPSS.
     assert [c["cve_id"] for c in data["fix_first_cves"]] == ["CVE-KEV-ONLY", "CVE-CRIT", "CVE-HIGH"]
+    assert data["fix_first_excluded"] == {"risk_accepted": 0, "below_threshold": 1}
+
+
+async def test_dashboard_fix_first_reports_single_cve_below_floor(team_member_client: httpx.AsyncClient, sx_mock):
+    """A namespace whose only visible CVE is below the global floor gets an explained empty list."""
+    sx_mock.get_cves_for_namespaces.return_value = [_cve_row("CVE-ONLY", severity=2, cvss=5.0, epss=0.001)]
+    settings = SimpleNamespace(min_cvss_score=7.0, min_epss_score=0.01, fix_overdue_threshold_days=30)
+    with patch("app.routers.dashboard._get_settings", AsyncMock(return_value=settings)):
+        resp = await team_member_client.get("/api/dashboard?ignore_thresholds=true")
+
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["stat_total_cves"] == 1
+    assert data["fix_first_cves"] == []
+    assert data["fix_first_excluded"] == {"risk_accepted": 0, "below_threshold": 1}
 
 
 async def test_dashboard_default_keeps_visible_counts_for_team_member(team_member_client: httpx.AsyncClient, sx_mock):

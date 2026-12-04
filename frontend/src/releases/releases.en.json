@@ -35,6 +35,11 @@
           "text": "\"What to fix first\" no longer ranks critical CVEs below less severe CVEs just because those have a slightly higher EPSS probability: severity now ranks before EPSS. The list also always applies the global CVSS and EPSS thresholds, even when \"Show all CVEs\" is enabled."
         },
         {
+          "id": "fix-first-empty-explained",
+          "kind": "fix",
+          "text": "The dashboard's \"What to fix first\" list no longer disappears without a word when none of your visible CVEs meets its criteria. Instead it explains how many CVEs are below the global thresholds or have a requested or approved risk acceptance."
+        },
+        {
           "id": "image-cve-visibility",
           "kind": "fix",
           "text": "Image views and image details now apply the same suppression and remediation visibility rules as the CVE list within the selected scope. Fully suppressed or remediated CVEs no longer remain in image CVE lists and their summary counts when the CVE list hides them."

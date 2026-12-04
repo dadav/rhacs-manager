@@ -457,6 +457,12 @@ export interface DashboardData {
   cve_history: CveHistoryPoint[]
   mttr_by_severity: MttrSeverity[]
   fix_first_cves: CveListItem[]
+  fix_first_excluded: FixFirstExcluded
+}
+
+export interface FixFirstExcluded {
+  risk_accepted: number
+  below_threshold: number
 }
 
 export interface EpssMatrixPoint {

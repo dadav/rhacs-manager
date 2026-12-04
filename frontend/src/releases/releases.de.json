@@ -35,6 +35,11 @@
           "text": "\"Was zuerst beheben?\" stellt kritische CVEs nicht mehr hinter CVEs mit niedrigerem Schweregrad, nur weil diese eine minimal höhere EPSS-Wahrscheinlichkeit haben: Der Schweregrad wird jetzt vor EPSS sortiert. Außerdem gelten für diese Liste immer die globalen CVSS- und EPSS-Schwellenwerte, auch wenn \"Alle CVEs anzeigen\" aktiv ist."
         },
         {
+          "id": "fix-first-empty-explained",
+          "kind": "fix",
+          "text": "Die Dashboard-Liste \"Was zuerst beheben?\" verschwindet nicht mehr kommentarlos, wenn keine Ihrer sichtbaren CVEs die Kriterien erfüllt. Stattdessen erklärt sie, wie viele CVEs unter den globalen Schwellenwerten liegen oder eine beantragte bzw. genehmigte Risikoakzeptanz haben."
+        },
+        {
           "id": "image-cve-visibility",
           "kind": "fix",
           "text": "Image-Ansichten und Image-Details verwenden jetzt im gewählten Bereich dieselben Sichtbarkeitsregeln für Unterdrückungen und Behebungen wie die CVE-Liste. Vollständig unterdrückte oder behobene CVEs bleiben nicht mehr in den CVE-Listen und Zusammenfassungszahlen der Images enthalten, wenn die CVE-Liste sie ausblendet."
