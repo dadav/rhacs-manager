@@ -71,16 +71,8 @@ def test_snapshot_is_immutable():
         snapshot.signals["CVE-NEW"] = ts.ThreatSignal(is_kev=True)  # type: ignore[index]
 
 
-def test_threshold_bypass_adds_kev_only_with_snapshot():
-    snapshot = ts.build_threat_signals(ROWS, loaded_at=0)
-
-    assert cve_filter_service.threshold_bypass_ids(["CVE-P"], ["CVE-RA"], None) == {"CVE-P", "CVE-RA"}
-    assert cve_filter_service.threshold_bypass_ids(["CVE-P"], ["CVE-RA"], snapshot) == {
-        "CVE-P",
-        "CVE-RA",
-        "CVE-KEV",
-        "CVE-RANSOM",
-    }
+def test_threshold_bypass_is_priorities_and_risk_acceptances_only():
+    assert cve_filter_service.threshold_bypass_ids(["CVE-P"], ["CVE-RA"]) == {"CVE-P", "CVE-RA"}
 
 
 def test_query_reads_only_v2_rows_of_every_feed():

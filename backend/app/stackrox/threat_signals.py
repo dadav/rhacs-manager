@@ -13,12 +13,13 @@ Rule (``THREAT_SIGNALS_SQL``), applied per CVE and independently per flag:
      precede undated ones). Rows tied at that time: ``bool_or``.
   3. No eligible row means the flag is unknown (``None``).
 
-The cache never decides membership or visibility: callers scope their queries
-first and only enrich or bypass thresholds for CVEs they already may see.
+The cache never decides membership or visibility and never bypasses the
+CVSS/EPSS floor: callers scope and filter first and only label CVEs they already
+may see or narrow them with the explicit ``kev_only`` / ``ransomware_only`` filters.
 
-Policy isolation: only interactive views that opted in (``include_kev``) and the
-daily ``cve_snapshot`` job read this module. Notifications, digests, escalations,
-alerts, subscriptions and badges must never depend on it.
+Policy isolation: only interactive views that opted in (``include_kev``) read this
+module. Scheduled jobs, notifications, digests, escalations, alerts,
+subscriptions and badges must never depend on it.
 
 Failure model (unlike ``effective_scores``, which falls back to raw scores):
 ``get_threat_signals`` raises ``ThreatSignalsUnavailable`` when no snapshot was

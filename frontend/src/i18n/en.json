@@ -232,7 +232,7 @@
     "helpBody2ByImageDesc": " - Groups CVEs by container image so you can see which image updates will resolve the most vulnerabilities at once.",
     "helpBody2Actions": "Actions",
     "helpBody2ActionsDesc": " - From any CVE you can request a risk acceptance, start a remediation, or flag it as a false positive.",
-    "helpBody3": "Non-security users normally see CVEs above the configured CVSS and EPSS thresholds. Manually prioritized CVEs, CVEs with active risk acceptances, and CISA KEV CVEs bypass these default thresholds. Explicit CVSS and EPSS filters still apply.",
+    "helpBody3": "Non-security users normally see CVEs above the configured CVSS and EPSS thresholds. Manually prioritized CVEs and CVEs with active risk acceptances bypass these default thresholds. They still apply to CISA KEV CVEs; KEV is only a label.",
     "cveId": "CVE ID",
     "severity": "Severity",
     "cvss": "CVSS",
@@ -285,7 +285,7 @@
     "filterRiskStatus": "Risk status",
     "filterAdvanced": "Advanced filters",
     "filterClear": "Clear filters",
-    "thresholdHint": "Default thresholds: CVSS ≥ {{cvss}} and EPSS ≥ {{epss}}%. Manually prioritized CVEs, CVEs with active risk acceptances, and CISA KEV CVEs bypass these defaults. Explicit score filters still apply.",
+    "thresholdHint": "Default thresholds: CVSS ≥ {{cvss}} and EPSS ≥ {{epss}}%. Manually prioritized CVEs and CVEs with active risk acceptances bypass these defaults.",
     "viewByCve": "By CVE",
     "viewByImage": "By Image",
     "imageGroupImage": "Image",
@@ -777,7 +777,7 @@
     "thresholds": "CVE Thresholds",
     "minCvss": "Minimum CVSS Score",
     "minEpss": "Minimum EPSS Score",
-    "thresholdHint": "These default thresholds filter CVEs for users outside the security team. Interactive views also show manually prioritized CVEs, CVEs with active risk acceptances, and CISA KEV CVEs. Automated messages and escalations keep their existing rules.",
+    "thresholdHint": "These default thresholds filter CVEs for users outside the security team. Manually prioritized CVEs and CVEs with active risk acceptances are shown in addition. CISA KEV does not change the filtering.",
     "thresholdHelpBody": "CVEs that fall below both thresholds (CVSS and EPSS) are hidden from non-security users. Manually prioritized CVEs and CVEs with active risk acceptances remain always visible.",
     "escalationRules": "Escalation Rules",
     "escalationRulesHelpBody": "Each rule defines at which severity and EPSS value a CVE will be escalated. If a CVE remains unaddressed (no remediation or risk acceptance), it progresses through levels L1 → L2 → L3 after the configured days. Namespace owners are notified by email; at L3, the management email is also notified.",
@@ -1308,7 +1308,7 @@
         "unknown": "CISA KEV: unknown"
       },
       "tooltip": {
-        "flagged": "Listed in the CISA Known Exploited Vulnerabilities (KEV) catalog. Bypasses configured default CVSS and EPSS thresholds. Explicit score filters still apply.",
+        "flagged": "Listed in the CISA Known Exploited Vulnerabilities (KEV) catalog.",
         "notFlagged": "The most recent RHACS scans do not flag this CVE as CISA KEV.",
         "unknown": "No KEV information from RHACS scans. Unknown does not mean safe."
       }

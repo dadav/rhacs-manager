@@ -134,7 +134,7 @@ async def get_security_overview(
     then ascending CVE ID. Risk-accepted CVEs are excluded from this ranking, and
     it always applies the global thresholds, even with ``ignore_thresholds``.
     ``stat_kev_cves`` / ``stat_ransomware_cves`` count current visible CVEs flagged
-    CISA KEV / known ransomware campaign; CISA KEV CVEs bypass the CVSS/EPSS floor.
+    CISA KEV / known ransomware campaign; the flags never bypass the CVSS/EPSS floor.
 
     Args:
         cluster: Narrow to this cluster
@@ -186,14 +186,13 @@ async def search_cves(
     ``no_longer_affected`` marks remediated CVEs absent from the selected scope.
     ``is_kev`` (CISA Known Exploited Vulnerabilities) and ``known_ransomware_campaign``
     are true, false (not flagged) or null (unknown: no scan data yet). Treat null as
-    unknown, never as safe. CISA KEV CVEs bypass the CVSS/EPSS noise floor.
+    unknown, never as safe. The flags are labels and never bypass the CVSS/EPSS floor.
 
     For what to fix first, prefer ``get_security_overview`` and preserve its
     ``fix_first_cves`` order. If ranking these results, exclude risk-accepted
     CVEs, then rank by manual priority, fixability, known ransomware campaign,
-    CISA KEV, descending EPSS, descending severity, then ascending CVE ID.
-    False and unknown threat flags have equal rank. Explicit score filters still
-    apply to KEV CVEs; only configured default thresholds are bypassed.
+    CISA KEV, descending severity, descending EPSS, then ascending CVE ID.
+    False and unknown threat flags have equal rank.
 
     Args:
         search: Case-insensitive partial match on the CVE ID or a CVE alias

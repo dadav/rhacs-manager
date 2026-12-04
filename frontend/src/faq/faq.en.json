@@ -87,15 +87,14 @@
           "answer": [
             "KEV stands for the Known Exploited Vulnerabilities catalog of the US agency CISA. Ransomware means that, according to CISA, the CVE is exploited in known ransomware campaigns. Both signals come from RHACS 5 scans.",
             "The CVE detail page shows \"yes\", \"not flagged\" or \"unknown\" for both signals. Unknown means that no scan data exists for this CVE yet. Do not treat it as safe.",
-            "CISA KEV CVEs are shown in the CVE list, image views, the dashboard and exports even below the CVSS and EPSS thresholds. CVSS or EPSS filters you set explicitly still apply."
+            "Both signals are labels only. They do not change which CVEs are shown: the CVSS and EPSS thresholds apply to CISA KEV CVEs like to any other CVE. Use the \"CISA KEV only\" and \"Ransomware only\" filters to narrow the list to flagged CVEs."
           ]
         },
         {
-          "id": "kev-history-and-automation",
-          "question": "Why does the CVE history jump, and why do emails not mention CISA KEV?",
+          "id": "kev-automation",
+          "question": "Why do emails not mention CISA KEV?",
           "answer": [
-            "Since the update, the daily history snapshot also counts CISA KEV CVEs below the thresholds. The chart can therefore rise from that day on. Earlier days are not recalculated.",
-            "Automated notifications, summaries, escalations and badges keep the previous rule without CISA KEV. Their numbers can therefore differ from the CVE list."
+            "Automated notifications, summaries, escalations and badges do not evaluate the CISA KEV and ransomware labels."
           ]
         }
       ]

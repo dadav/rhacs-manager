@@ -867,31 +867,15 @@ async def run_team_digest_now() -> None:
 
 @instrument_job("cve_snapshot")
 async def run_cve_snapshot() -> None:
-    """Store daily CVE counts per namespace for the dashboard history chart.
-
-    The only scheduled job that opts into threat signals: CISA KEV CVEs bypass the
-    CVSS/EPSS floor in ``count_visible``, like the interactive views. Without a
-    fresh signal snapshot the run is skipped and any rows already stored for
-    today stay untouched (never a partial or old-policy replacement).
-    """
+    """Store daily CVE counts per namespace for the dashboard history chart."""
     from types import SimpleNamespace
 
     from ..models.cve_snapshot import CveSnapshot
     from ..services.cve_filter_service import compute_suppression_sets, threshold_bypass_ids
     from ..stackrox import queries as sx
-    from ..stackrox.threat_signals import ThreatSignalsUnavailable, get_threat_signals
 
     logger.info("Running CVE snapshot")
     today = datetime.utcnow().date()
-
-    try:
-        signals = await get_threat_signals()
-    except ThreatSignalsUnavailable as exc:
-        logger.error(
-            "CVE snapshot skipped: threat signals unavailable; existing rows kept",
-            extra={"reason": exc.reason, "snapshot_date": str(today)},
-        )
-        return
 
     async with AppSessionLocal() as app_db, StackRoxSessionLocal() as sx_db:
         settings = await _get_settings(app_db)
@@ -902,7 +886,7 @@ async def run_cve_snapshot() -> None:
         ra_result = await app_db.execute(
             select(RiskAcceptance.cve_id).where(RiskAcceptance.status.in_([RiskStatus.requested, RiskStatus.approved]))
         )
-        always_show = threshold_bypass_ids(prio_result.scalars().all(), ra_result.scalars().all(), signals)
+        always_show = threshold_bypass_ids(prio_result.scalars().all(), ra_result.scalars().all())
 
         all_cves = await sx.get_all_cves(sx_db, 0.0, 0.0, set())
         org_user = SimpleNamespace(can_see_all_namespaces=True, has_namespaces=True, is_sec_team=True)

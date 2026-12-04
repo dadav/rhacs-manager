@@ -232,7 +232,7 @@
     "helpBody2ByImageDesc": " - Gruppiert CVEs nach Container-Image, damit Sie sehen, welche Image-Updates die meisten Schwachstellen auf einmal beheben.",
     "helpBody2Actions": "Aktionen",
     "helpBody2ActionsDesc": " - Von jeder CVE aus können Sie eine Risikoakzeptanz beantragen, eine Behebung starten oder sie als False Positive melden.",
-    "helpBody3": "Nicht-Security-Nutzer sehen normalerweise CVEs über den konfigurierten CVSS- und EPSS-Schwellenwerten. Manuell priorisierte CVEs, CVEs mit aktiven Risikoakzeptanzen und CISA-KEV-CVEs umgehen diese Standardschwellenwerte. Explizite CVSS- und EPSS-Filter gelten weiterhin.",
+    "helpBody3": "Nicht-Security-Nutzer sehen normalerweise CVEs über den konfigurierten CVSS- und EPSS-Schwellenwerten. Manuell priorisierte CVEs und CVEs mit aktiven Risikoakzeptanzen umgehen diese Standardschwellenwerte. Für CISA-KEV-CVEs gelten sie unverändert; KEV ist nur eine Kennzeichnung.",
     "cveId": "CVE-ID",
     "severity": "Schweregrad",
     "cvss": "CVSS",
@@ -285,7 +285,7 @@
     "filterRiskStatus": "Risikostatus",
     "filterAdvanced": "Erweiterte Filter",
     "filterClear": "Filter zurücksetzen",
-    "thresholdHint": "Standardschwellenwerte: CVSS ≥ {{cvss}} und EPSS ≥ {{epss}}%. Manuell priorisierte CVEs, CVEs mit aktiven Risikoakzeptanzen und CISA-KEV-CVEs umgehen diese Standards. Explizite Score-Filter gelten weiterhin.",
+    "thresholdHint": "Standardschwellenwerte: CVSS ≥ {{cvss}} und EPSS ≥ {{epss}}%. Manuell priorisierte CVEs und CVEs mit aktiven Risikoakzeptanzen umgehen diese Standards.",
     "viewByCve": "Nach CVE",
     "viewByImage": "Nach Image",
     "imageGroupImage": "Image",
@@ -777,7 +777,7 @@
     "thresholds": "CVE-Schwellenwerte",
     "minCvss": "Mindest-CVSS-Score",
     "minEpss": "Mindest-EPSS-Score",
-    "thresholdHint": "Diese Standardschwellenwerte filtern CVEs für Nutzer außerhalb des Security-Teams. Interaktive Ansichten zeigen zusätzlich manuell priorisierte CVEs, CVEs mit aktiven Risikoakzeptanzen und CISA-KEV-CVEs. Automatische Nachrichten und Eskalationen behalten ihre bisherigen Regeln.",
+    "thresholdHint": "Diese Standardschwellenwerte filtern CVEs für Nutzer außerhalb des Security-Teams. Manuell priorisierte CVEs und CVEs mit aktiven Risikoakzeptanzen werden zusätzlich angezeigt. CISA KEV ändert die Filterung nicht.",
     "thresholdHelpBody": "CVEs, die beide Schwellenwerte (CVSS und EPSS) unterschreiten, werden für Nicht-Security-Nutzer ausgeblendet. Manuell priorisierte CVEs und CVEs mit aktiven Risikoakzeptanzen bleiben immer sichtbar.",
     "escalationRules": "Eskalationsregeln",
     "escalationRulesHelpBody": "Jede Regel definiert, ab welchem Schweregrad und EPSS-Wert eine CVE eskaliert wird. Bleibt eine CVE unbehandelt (keine Behebung oder Risikoakzeptanz), durchläuft sie die Stufen L1 → L2 → L3 nach den konfigurierten Tagen. Die Namespace-Verantwortlichen werden per E-Mail benachrichtigt; auf L3 zusätzlich die Management-E-Mail.",
@@ -1308,7 +1308,7 @@
         "unknown": "CISA KEV: unbekannt"
       },
       "tooltip": {
-        "flagged": "Steht im CISA-Katalog bekannter ausgenutzter Schwachstellen (KEV). Umgeht die konfigurierten CVSS- und EPSS-Standardschwellenwerte. Explizite Score-Filter gelten weiterhin.",
+        "flagged": "Steht im CISA-Katalog bekannter ausgenutzter Schwachstellen (KEV).",
         "notFlagged": "Die aktuellsten RHACS-Scans markieren diese CVE nicht als CISA KEV.",
         "unknown": "Keine KEV-Information aus RHACS-Scans. Unbekannt bedeutet nicht unbedenklich."
       }

@@ -163,17 +163,17 @@ Unlike the score cache it never falls back: without a fresh snapshot, opted-in v
 answer `503 threat_signals_unavailable`.
 
 Only interactive views opt in, explicitly (`fetch_filtered_cves(include_kev=True)` and
-the image, detail, and dashboard routes). They capture one snapshot per request: CISA KEV
-CVEs join the `always_show` threshold bypass, `kev_only` / `ransomware_only` filter on it,
-and the responses carry `is_kev` / `known_ransomware_campaign`. The cache never decides
-membership: the scoped SQL still does. The only scheduled job that opts in is the daily
-`cve_snapshot`; notifications, digests, alerts, subscriptions, escalations, and badges
-never read the cache and keep the previous threshold policy.
+the image, detail, and dashboard routes). They capture one snapshot per request:
+`kev_only` / `ransomware_only` filter on it and the responses carry `is_kev` /
+`known_ransomware_campaign`. The flags are labels only: they never join the `always_show`
+threshold bypass and never decide membership (ADR 0011). No scheduled job reads the
+cache; notifications, digests, alerts, subscriptions, escalations, badges, and the daily
+`cve_snapshot` never depend on it.
 
 Image views (`/api/cves/by-image`, `/api/cves/by-image/{image_id}/cves`,
 `/api/images/{image_id}`) take their CVE membership from `fetch_filtered_cves` in the same
 scope (for one image restricted to the namespaces running it) and pass it to SQL as an
-explicit `allowed_cve_ids` array, so suppression, remediated hiding, and the KEV bypass
+explicit `allowed_cve_ids` array, so suppression, remediated hiding, and thresholds
 match the CVE list. An empty set returns nothing.
 
 ### Scope-independent CVE scores

@@ -1,25 +1,22 @@
-"""Threat-signal policy: explicit opt-in, filters, KEV threshold bypass and the isolation boundary.
+"""Threat-signal policy: explicit opt-in, labels, filters and the isolation boundary.
 
-Rules under test (CLAUDE.md, artifacts plan):
+Rules under test (CLAUDE.md, ADR 0011):
 - ``include_kev=False`` (the default) never touches the signal cache.
-- With the opt-in, KEV CVEs bypass the CVSS/EPSS floor; membership stays scoped.
+- Threat signals only label CVEs; KEV never bypasses the CVSS/EPSS floor.
 - ``kev_only`` / ``ransomware_only`` are AND filters; unknown never matches.
 - Explicit ``cvss_min`` / ``epss_min`` still apply to KEV CVEs.
 - One snapshot per request, even if the cache refreshes mid-request.
-- Digests, escalation preview, badges and alerts keep the old policy.
-- The daily ``cve_snapshot`` job is the only scheduled opt-in and skips without signals.
+- Digests, escalation preview, badges, alerts and every scheduled job never read signals.
 """
 
 import inspect
 import time
-from contextlib import asynccontextmanager
 from datetime import datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import httpx
 import pytest
-from sqlalchemy.sql.dml import Delete
 
 import app.services.cve_filter_service as svc
 from app.i18n import ApiError
@@ -181,12 +178,13 @@ async def test_signal_filters_without_opt_in_are_a_programming_error(stackrox, k
 # --- opt-in ------------------------------------------------------------------------
 
 
-async def test_opt_in_kev_bypasses_floor_and_labels(stackrox, signals):
+async def test_opt_in_labels_but_kev_never_bypasses_floor(stackrox, signals):
     items = {i.cve_id: i for i in await _fetch(include_kev=True)}
 
-    assert set(items) == {"CVE-KEV-LOW", "CVE-RANSOM", "CVE-UNKNOWN", "CVE-NOT"}
-    assert "CVE-PLAIN-LOW" not in items  # no flag, still below the floor
-    assert (items["CVE-KEV-LOW"].is_kev, items["CVE-KEV-LOW"].known_ransomware_campaign) == (True, None)
+    # Same membership as without the opt-in: KEV below the floor stays hidden.
+    assert set(items) == {"CVE-RANSOM", "CVE-UNKNOWN", "CVE-NOT"}
+    assert "CVE-KEV-LOW" not in stackrox["always_show"]
+    assert (items["CVE-RANSOM"].is_kev, items["CVE-RANSOM"].known_ransomware_campaign) == (True, True)
     assert (items["CVE-NOT"].is_kev, items["CVE-NOT"].known_ransomware_campaign) == (False, False)
     assert (items["CVE-UNKNOWN"].is_kev, items["CVE-UNKNOWN"].known_ransomware_campaign) == (None, None)
 
@@ -195,14 +193,13 @@ async def test_kev_never_widens_namespace_visibility(stackrox, signals):
     items = await _fetch(include_kev=True)
 
     assert "CVE-KEV-ELSEWHERE" not in _ids(items)
-    # The bypass set may name it, but the scoped query decides membership.
-    assert "CVE-KEV-ELSEWHERE" in stackrox["always_show"]
+    assert "CVE-KEV-ELSEWHERE" not in stackrox["always_show"]
 
 
 @pytest.mark.parametrize(
     ("kwargs", "expected"),
     [
-        ({"kev_only": True}, {"CVE-KEV-LOW", "CVE-RANSOM"}),
+        ({"kev_only": True}, {"CVE-RANSOM"}),
         ({"ransomware_only": True}, {"CVE-RANSOM"}),
         ({"kev_only": True, "ransomware_only": True}, {"CVE-RANSOM"}),
         ({"kev_only": True, "search": "PLAIN"}, set()),
@@ -229,7 +226,7 @@ async def test_suppression_still_hides_kev(stackrox, signals):
     items = await svc.fetch_filtered_cves(
         TEAM, _app_db(suppression_rules=[rule]), AsyncMock(), include_kev=True, kev_only=True
     )
-    assert _ids(items) == {"CVE-KEV-LOW"}
+    assert _ids(items) == set()
 
 
 async def test_opt_in_without_signals_is_503(stackrox):
@@ -252,8 +249,8 @@ async def test_one_snapshot_per_request_even_if_cache_refreshes(stackrox, signal
     monkeypatch.setattr(svc.sx, "get_cves_for_namespaces", refresh_mid_request)
     items = {i.cve_id: i for i in await _fetch(include_kev=True, kev_only=True)}
 
-    # Bypass, filter and labels all come from the snapshot taken at the start.
-    assert set(items) == {"CVE-KEV-LOW", "CVE-RANSOM"}
+    # Filter and labels both come from the snapshot taken at the start.
+    assert set(items) == {"CVE-RANSOM"}
     assert items["CVE-RANSOM"].known_ransomware_campaign is True
 
 
@@ -403,7 +400,6 @@ async def test_export_rows_include_flags(stackrox, signals, monkeypatch):
         TEAM, _app_db(), AsyncMock(), export_format="excel", include_kev=True, kev_only=True
     )
     assert {(r["cve_id"], r["is_kev"], r["known_ransomware_campaign"]) for r in rows} == {
-        ("CVE-KEV-LOW", True, None),
         ("CVE-RANSOM", True, True),
     }
 
@@ -602,86 +598,9 @@ def test_automation_modules_never_reference_threat_signals(module_name):
     assert "include_kev" not in source
 
 
-def test_cve_snapshot_is_the_only_scheduled_job_reading_signals():
+def test_no_scheduled_job_reads_threat_signals():
     from app.tasks import scheduler
 
-    readers = [
-        name
-        for name, func in inspect.getmembers(scheduler, inspect.iscoroutinefunction)
-        if "threat_signals" in inspect.getsource(func)
-    ]
-    assert readers == ["run_cve_snapshot"]
-
-
-# --- daily cve_snapshot --------------------------------------------------------------
-
-
-class _SnapshotAppDb:
-    """Records executed statements and added rows of the snapshot job."""
-
-    def __init__(self):
-        self.statements: list = []
-        self.added: list = []
-        self.committed = False
-
-    async def execute(self, statement):
-        self.statements.append(statement)
-        result = MagicMock()
-        result.scalar_one_or_none.return_value = SETTINGS
-        result.scalars.return_value.all.return_value = []
-        return result
-
-    def add(self, obj):
-        self.added.append(obj)
-
-    async def commit(self):
-        self.committed = True
-
-
-@pytest.fixture
-def snapshot_job(monkeypatch):
-    from app.stackrox import queries as sx
-    from app.tasks import scheduler
-
-    app_db = _SnapshotAppDb()
-    captured: dict = {}
-
-    @asynccontextmanager
-    async def app_session():
-        yield app_db
-
-    @asynccontextmanager
-    async def sx_session():
-        yield AsyncMock()
-
-    async def get_snapshot_counts(_sx, min_cvss, min_epss, always_show, exclude, locations):
-        captured["always_show"] = set(always_show)
-        return [
-            {"cluster_name": "*", "namespace": "*", "severity": 4, "count_total": 2, "count_visible": 1},
-        ]
-
-    monkeypatch.setattr(scheduler, "AppSessionLocal", app_session)
-    monkeypatch.setattr(scheduler, "StackRoxSessionLocal", sx_session)
-    monkeypatch.setattr(sx, "get_all_cves", AsyncMock(return_value=[]))
-    monkeypatch.setattr(sx, "get_snapshot_counts", get_snapshot_counts)
-    return scheduler, app_db, captured
-
-
-async def test_cve_snapshot_opts_in_to_kev_bypass(snapshot_job, signals):
-    scheduler, app_db, captured = snapshot_job
-
-    await scheduler.run_cve_snapshot()
-
-    assert signals.kev_cve_ids <= captured["always_show"]
-    assert any(isinstance(s, Delete) for s in app_db.statements)  # replace-today semantics kept
-    assert len(app_db.added) == 1 and app_db.committed
-
-
-async def test_cve_snapshot_skips_without_signals_and_keeps_rows(snapshot_job):
-    scheduler, app_db, captured = snapshot_job
-    _unavailable()
-
-    await scheduler.run_cve_snapshot()
-
-    assert app_db.statements == [] and app_db.added == [] and not app_db.committed
-    assert "always_show" not in captured
+    source = inspect.getsource(scheduler)
+    assert "threat_signal" not in source
+    assert "include_kev" not in source

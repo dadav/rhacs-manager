@@ -512,10 +512,10 @@ async def dashboard(
             continue
         acceptances[ra.cve_id] = ra
 
-    # One snapshot for the whole request: the KEV threshold bypass below feeds the
-    # stat cards and every chart query, and the same snapshot labels the CVE lists.
+    # One snapshot for the whole request labels the CVE lists and the KEV/ransomware
+    # stat cards. Threat signals never bypass the CVSS/EPSS floor.
     signals = await require_threat_signals()
-    always_show = threshold_bypass_ids(priorities.keys(), acceptances.keys(), signals)
+    always_show = threshold_bypass_ids(priorities.keys(), acceptances.keys())
 
     # Open a dedicated StackRox session for the initial CVE query and release
     # it before the parallel phase so we don't hold an idle connection during

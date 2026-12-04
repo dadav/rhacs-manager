@@ -78,7 +78,7 @@ Accepted by `GET /api/cves`, `/api/cves/fixes`, `/api/cves/by-image`, `/api/cves
 
 CVE responses carry `is_kev` and `known_ransomware_campaign` (`true`, `false` = not flagged, `null` = unknown) on `GET /api/cves`, `GET /api/cves/{cve_id}`, `/api/cves/by-image/{image_id}/cves`, `/api/images/{image_id}` (`cves`), the dashboard CVE lists, and the nested `cves` of `/api/cves/fixes`. Values are scope-independent (RHACS 5.0+, newest scan wins) and only added after the endpoint's own visibility checks.
 
-- CISA KEV CVEs bypass the global CVSS/EPSS floor like prioritized CVEs and active risk acceptances. Explicit `cvss_min` / `epss_min` still apply.
+- CISA KEV and ransomware flags never bypass the global CVSS/EPSS floor or explicit `cvss_min` / `epss_min`; only prioritized CVEs and active risk acceptances do. The flags only label CVEs and drive `kev_only` / `ransomware_only`.
 - `kev_only` / `ransomware_only` are accepted by `GET /api/cves`, `/api/cves/fixes`, `/api/cves/by-image`, `/api/cves/by-image/{image_id}/cves`, `/api/exports/pdf`, and `/api/exports/excel`.
 - The image endpoints take their CVE membership from the `/api/cves` set of the same scope (for one image: the namespaces running it), so suppression and remediated hiding apply there as well.
 - When the signal cache has no fresh snapshot, these endpoints and the dashboard answer `503` with code `threat_signals_unavailable` (localized). Comments, workflow endpoints, notifications, digests, escalations, and badges are unaffected and keep the previous threshold policy.
@@ -115,7 +115,7 @@ Response includes stat cards and chart data:
 - `stat_fixable_critical_cves`, `stat_open_risk_acceptances`
 - `stat_kev_cves`, `stat_ransomware_cves`: current visible CVEs with that signal, equal to the `/api/cves?kev_only=true` / `ransomware_only=true` totals in the same scope (fully remediated CVEs excluded)
 - `severity_distribution`, `cves_per_namespace`, `cve_trend`
-- `priority_cves`, `high_epss_cves`, `fix_first_cves` (ranked by manual priority, fixability, ransomware, CISA KEV, severity, EPSS, CVE ID; risk-accepted CVEs excluded; always filtered by the global CVSS/EPSS thresholds plus the bypass set, even with `ignore_thresholds=true`)
+- `priority_cves`, `high_epss_cves`, `fix_first_cves` (ranked by manual priority, fixability, ransomware, CISA KEV, severity, EPSS, CVE ID; risk-accepted CVEs excluded; always filtered by the global CVSS/EPSS thresholds (prioritized and risk-accepted CVEs bypass), even with `ignore_thresholds=true`)
 - `fix_first_excluded`: `{risk_accepted, below_threshold}` counts of visible CVEs left out of `fix_first_cves` per rule, so the UI can explain an empty list
 - `epss_matrix`, `cluster_heatmap`, `aging_distribution`
 - `risk_acceptance_pipeline`

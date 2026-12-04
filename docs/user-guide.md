@@ -42,7 +42,7 @@ These action-first sections sit at the top of the dashboard.
 - **EPSS Risk Matrix** plots each CVE as a point. The upper-right area represents the most urgent combination of severity and exploit probability. Hovering a point shows its CVSS, EPSS, and whether a fix is available in your scope.
 - **Cluster Heatmap** compares clusters by severity distribution so you can spot hotspots quickly.
 - **CVE Aging Distribution** groups CVEs by age based on `first_seen`, which helps identify long-running backlog.
-- **CVE totals over time** is a real trend: it charts the actual number of visible CVEs per day (by severity) from a daily snapshot, so a falling line means genuine progress. History accrues from the day snapshots start being recorded; until at least two days exist the card shows a hint instead of a chart. For teams spanning multiple namespaces the same CVE may be counted once per namespace. Since the RHACS 5 update the daily snapshot also counts CISA KEV CVEs below the thresholds, so the line can jump on the first day after the update; earlier days are not recalculated. Without CISA KEV data the job skips that day instead of storing counts by the old rule.
+- **CVE totals over time** is a real trend: it charts the actual number of visible CVEs per day (by severity) from a daily snapshot, so a falling line means genuine progress. History accrues from the day snapshots start being recorded; until at least two days exist the card shows a hint instead of a chart. For teams spanning multiple namespaces the same CVE may be counted once per namespace.
 - **Newly discovered CVEs** shows weekly stacked bars by severity for CVEs first seen over the last 90 days. Weeks start on Monday, including empty weeks. It answers "what arrived recently", not "how big is the backlog" (use **CVE totals over time** for that).
 - **Mean Time to Remediate by Severity** is a security-team audit metric and is shown only to `sec_team`. It averages the time from first-seen to resolution across completed, manually tracked remediations.
 - **Risk Acceptance Pipeline** is visible only to `sec_team` and links directly to `requested`, `approved`, `rejected`, and `expired` views.
@@ -87,10 +87,10 @@ RHACS gets vulnerability data from several feeds: Red Hat, OSV (language package
 
 RHACS 5 marks CVEs from the CISA Known Exploited Vulnerabilities (KEV) catalog and CVEs used in known ransomware campaigns. RHACS Manager shows them as **KEV** and **Ransomware** labels in the CVE list, the image and component views, and the dashboard lists. The CVE detail page states each signal as yes, not flagged, or unknown. Unknown means RHACS has no scan data for it yet; do not treat it as safe.
 
-- CISA KEV CVEs stay visible below the global CVSS and EPSS thresholds, like prioritized CVEs, in the CVE list, image views, component view, dashboard, and exports. CVSS and EPSS filters you set explicitly still apply to them.
+- The signals are labels only. They never change which CVEs are shown: the global CVSS and EPSS thresholds and your own filters apply to CISA KEV CVEs like to any other CVE.
 - **CISA KEV only** and **Ransomware only** in the **Vulnerabilities** toolbar limit every view and the PDF and Excel exports. With both, a CVE must carry both signals. CVEs with unknown signals never match.
 - Exports contain a **CISA KEV** and a **Known ransomware campaign** column (Excel) or row (PDF) with yes, not flagged, or unknown.
-- The signals do not change notifications, the weekly digest, escalations, alerts, subscriptions, or badges; those keep the previous threshold rule. Nothing is prioritized or given a deadline automatically.
+- The signals do not change notifications, the weekly digest, escalations, alerts, subscriptions, or badges; those never read them. Nothing is prioritized or given a deadline automatically.
 - If the signals are temporarily unavailable, these views show an error instead of incomplete results.
 
 ### Showing CVEs below the global thresholds
@@ -100,7 +100,6 @@ Non-security-team users only see CVEs that meet the global CVSS and EPSS thresho
 - The switch is a per-user view setting. It lives in the page URL (`ignore_thresholds=1`) next to the cluster and namespace scope, so it stays on while you navigate and can be shared as a link. Nothing changes for other users.
 - It never widens which namespaces you can see.
 - It applies to the CVE list (all three views), the component roll-up, image details, exports, and the Dashboard, including the **CVE totals over time** chart.
-- CISA KEV CVEs are always shown, with or without the switch.
 - To look at a stricter set instead, keep the switch off and use the CVSS and EPSS filters in **Vulnerabilities**. With the switch on, those filters apply to the unfiltered set.
 - Notifications, the weekly digest, escalations, and badges keep following the global thresholds.
 - The security team does not see the switch because thresholds never apply to them. It is also hidden when no thresholds are configured.

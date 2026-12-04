@@ -79,18 +79,15 @@ async def require_threat_signals() -> ThreatSignals:
 def threshold_bypass_ids(
     priority_cve_ids: Iterable[str],
     risk_acceptance_cve_ids: Iterable[str],
-    signals: ThreatSignals | None,
 ) -> set[str]:
     """CVE ids that bypass the CVSS/EPSS floor (the SQL ``always_show`` set).
 
-    Manually prioritized CVEs and CVEs with active risk acceptances always bypass.
-    CISA KEV CVEs bypass only when the caller opted in and passes its snapshot.
+    Only manually prioritized CVEs and CVEs with active risk acceptances bypass.
+    Threat signals (CISA KEV, ransomware) never bypass the floor; they only label
+    CVEs and drive the explicit ``kev_only`` / ``ransomware_only`` filters.
     This only skips the noise floor; scoped SQL still decides membership.
     """
-    bypass = set(priority_cve_ids) | set(risk_acceptance_cve_ids)
-    if signals is not None:
-        bypass |= signals.kev_cve_ids
-    return bypass
+    return set(priority_cve_ids) | set(risk_acceptance_cve_ids)
 
 
 def _matches_component_rule(rule: SuppressionRule, components: list[tuple[str, str]]) -> bool:
@@ -579,10 +576,9 @@ async def fetch_filtered_cves(
     views set it; the default keeps background callers (weekly team digest) on the
     old policy and never touches the signal cache. With the opt-in, one snapshot
     (``threat_signals`` or a freshly required one, else ``ApiError(503)``) drives
-    the KEV threshold bypass, the ``kev_only`` / ``ransomware_only`` filters (both
-    must match; unknown never matches) and the ``is_kev`` /
-    ``known_ransomware_campaign`` fields. Explicit ``cvss_min`` / ``epss_min``
-    filters still apply to KEV CVEs.
+    the ``kev_only`` / ``ransomware_only`` filters (both must match; unknown never
+    matches) and the ``is_kev`` / ``known_ransomware_campaign`` fields. KEV never
+    bypasses the CVSS/EPSS floor or explicit ``cvss_min`` / ``epss_min`` filters.
     """
     if not include_kev and (kev_only or ransomware_only or threat_signals is not None):
         raise ValueError("kev_only, ransomware_only and threat_signals require include_kev=True")
@@ -602,7 +598,7 @@ async def fetch_filtered_cves(
     ra_result = await app_db.execute(ra_query)
     acceptances = {ra.cve_id: ra for ra in ra_result.scalars().all()}
 
-    always_show = threshold_bypass_ids(priorities.keys(), acceptances.keys(), signals)
+    always_show = threshold_bypass_ids(priorities.keys(), acceptances.keys())
 
     ns_for_components: list[tuple[str, str]] = []
     if restrict_namespaces is not None:

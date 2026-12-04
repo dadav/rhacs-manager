@@ -87,15 +87,14 @@
           "answer": [
             "KEV steht für den Katalog bekannter ausgenutzter Schwachstellen (Known Exploited Vulnerabilities) der US-Behörde CISA. Ransomware bedeutet, dass die CVE laut CISA in bekannten Ransomware-Kampagnen ausgenutzt wird. Beide Angaben stammen aus den Scans von RHACS 5.",
             "Auf der CVE-Detailseite sehen Sie für beide Angaben \"ja\", \"nicht markiert\" oder \"unbekannt\". Unbekannt heißt, dass für diese CVE noch keine Scandaten vorliegen. Werten Sie das nicht als unbedenklich.",
-            "CISA-KEV-CVEs werden in der CVE-Liste, in Image-Ansichten, im Dashboard und in Exporten auch unterhalb der CVSS- und EPSS-Schwellenwerte angezeigt. Ausdrücklich gesetzte CVSS- oder EPSS-Filter gelten weiterhin."
+            "Beide Angaben sind reine Kennzeichnungen. Sie ändern nicht, welche CVEs angezeigt werden: Die CVSS- und EPSS-Schwellenwerte gelten für CISA-KEV-CVEs wie für alle anderen CVEs. Mit den Filtern \"Nur CISA KEV\" und \"Nur Ransomware\" können Sie die Liste auf markierte CVEs eingrenzen."
           ]
         },
         {
-          "id": "kev-history-and-automation",
-          "question": "Warum springt der CVE-Verlauf und warum erwähnen E-Mails CISA KEV nicht?",
+          "id": "kev-automation",
+          "question": "Warum erwähnen E-Mails CISA KEV nicht?",
           "answer": [
-            "Seit dem Update zählt der tägliche Stand für den Verlauf CISA-KEV-CVEs auch unterhalb der Schwellenwerte mit. Ab diesem Tag kann die Kurve deshalb ansteigen. Frühere Tage werden nicht nachträglich neu berechnet.",
-            "Automatische Benachrichtigungen, Zusammenfassungen, Eskalationen und Badges verwenden weiterhin die bisherige Regel ohne CISA KEV. Die Zahlen dort können deshalb von der CVE-Liste abweichen."
+            "Automatische Benachrichtigungen, Zusammenfassungen, Eskalationen und Badges werten die Kennzeichnungen CISA KEV und Ransomware nicht aus."
           ]
         }
       ]

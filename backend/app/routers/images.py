@@ -87,7 +87,7 @@ async def get_image_detail(
             RiskAcceptance.status.in_([RiskStatus.requested, RiskStatus.approved]),
         )
     )
-    always_show = threshold_bypass_ids(always_show, {row[0] for row in ra_result}, signals)
+    always_show = threshold_bypass_ids(always_show, {row[0] for row in ra_result})
 
     # Canonical CVE set in the namespaces running this image; empty means none, never all.
     cve_rows: list[dict] = []

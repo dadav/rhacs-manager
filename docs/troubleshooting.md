@@ -29,7 +29,7 @@ Symptoms: backend pods never become ready, `GET /ready` returns `503` with a `st
 
 Symptoms: the CVE list, image views, component roll-up, CVE detail, dashboard, or exports answer `503` with "CISA KEV and ransomware data is currently unavailable", while other pages work.
 
-These views use the per-process CISA KEV / ransomware cache (`app/stackrox/threat_signals.py`). They fail instead of showing results that silently ignore the KEV threshold bypass or the `kev_only` / `ransomware_only` filters.
+These views use the per-process CISA KEV / ransomware cache (`app/stackrox/threat_signals.py`). They fail instead of showing results with missing labels or silently ignoring the `kev_only` / `ransomware_only` filters.
 
 ### Checks
 

@@ -332,9 +332,9 @@ async def test_dashboard_fix_first_keeps_global_floor_with_ignore_thresholds(
     assert resp.status_code == 200
     data = resp.json()
     assert data["stat_total_cves"] == 4
-    # KEV bypasses the floor and ranks first; then severity before EPSS.
-    assert [c["cve_id"] for c in data["fix_first_cves"]] == ["CVE-KEV-ONLY", "CVE-CRIT", "CVE-HIGH"]
-    assert data["fix_first_excluded"] == {"risk_accepted": 0, "below_threshold": 1}
+    # KEV never bypasses the floor; severity ranks before EPSS.
+    assert [c["cve_id"] for c in data["fix_first_cves"]] == ["CVE-CRIT", "CVE-HIGH"]
+    assert data["fix_first_excluded"] == {"risk_accepted": 0, "below_threshold": 2}
 
 
 async def test_dashboard_fix_first_reports_single_cve_below_floor(team_member_client: httpx.AsyncClient, sx_mock):
@@ -405,7 +405,7 @@ def kev_signals():
     )
 
 
-async def test_dashboard_kev_bypass_feeds_list_and_every_chart(team_member_client, sx_mock, kev_signals):
+async def test_dashboard_kev_never_bypasses_list_or_chart_floor(team_member_client, sx_mock, kev_signals):
     with (
         patch("app.routers.dashboard._sx_severity_distribution", return_value=[]) as severity,
         patch("app.routers.dashboard._sx_cves_per_namespace", return_value=[]) as per_namespace,
@@ -419,7 +419,7 @@ async def test_dashboard_kev_bypass_feeds_list_and_every_chart(team_member_clien
 
     assert resp.status_code == 200
     list_bypass = sx_mock.get_cves_for_namespaces.await_args.args[4]
-    assert kev_signals.kev_cve_ids <= set(list_bypass)
+    assert kev_signals.kev_cve_ids.isdisjoint(list_bypass)
     for chart in (severity, per_namespace, trend, matrix, heatmap, aging, fix):
         assert chart.call_args.args[3] == list_bypass
 

@@ -7,22 +7,17 @@
         {
           "id": "rhacs-5-required",
           "kind": "improvement",
-          "text": "RHACS Manager benötigt jetzt RHACS 5.0 oder neuer. Sind keine aktuellen Informationen zu CISA KEV und Ransomware verfügbar, zeigen die betroffenen Ansichten eine Fehlermeldung statt unvollständiger Ergebnisse. Bereits gespeicherte tägliche Verlaufszahlen bleiben erhalten, bis die Daten wieder verfügbar sind."
+          "text": "RHACS Manager benötigt jetzt RHACS 5.0 oder neuer. Sind keine aktuellen Informationen zu CISA KEV und Ransomware verfügbar, zeigen die betroffenen Ansichten eine Fehlermeldung statt unvollständiger Ergebnisse."
         },
         {
           "id": "cisa-kev-ransomware",
           "kind": "feature",
-          "text": "CVEs aus dem CISA-Katalog bekannter ausgenutzter Schwachstellen (KEV) und CVEs, die in bekannten Ransomware-Kampagnen ausgenutzt werden, sind jetzt in CVE-, Image-, Komponenten- und Dashboard-Ansichten gekennzeichnet. Filtern Sie die Schwachstellenliste nach einem oder beiden Merkmalen, auch in der Image- und Komponentenansicht. PDF- und Excel-Exporte enthalten die Merkmale und berücksichtigen diese Filter. CVE-Details und Exporte unterscheiden zwischen nicht markiert und unbekannt; fehlende Informationen bedeuten nicht, dass eine CVE sicher ist."
+          "text": "CVEs aus dem CISA-Katalog bekannter ausgenutzter Schwachstellen (KEV) und CVEs, die in bekannten Ransomware-Kampagnen ausgenutzt werden, sind jetzt in CVE-, Image-, Komponenten- und Dashboard-Ansichten gekennzeichnet. Filtern Sie die Schwachstellenliste nach einem oder beiden Merkmalen, auch in der Image- und Komponentenansicht. PDF- und Excel-Exporte enthalten die Merkmale und berücksichtigen diese Filter. CVE-Details und Exporte unterscheiden zwischen nicht markiert und unbekannt; fehlende Informationen bedeuten nicht, dass eine CVE sicher ist. Die Kennzeichnungen ändern nicht, welche CVEs angezeigt werden: Die CVSS- und EPSS-Schwellenwerte gelten für CISA-KEV-CVEs wie für alle anderen CVEs."
         },
         {
           "id": "threat-aware-dashboard",
           "kind": "improvement",
           "text": "Zwei neue Dashboard-Kacheln zählen sichtbare CISA-KEV-CVEs und CVEs mit bekannten Ransomware-Kampagnen. Öffnen Sie eine Kachel, um die passende Liste mit Ihrem gewählten Bereich und Ihrer Schwellenwerteinstellung zu sehen. \"Was zuerst beheben?\" sortiert nach manueller Priorität, Fix-Verfügbarkeit, Ransomware, KEV, Schweregrad und EPSS; bei Gleichstand entscheidet die CVE-ID. CVEs mit aktiven Risikoakzeptanzen bleiben ausgeschlossen."
-        },
-        {
-          "id": "kev-threshold-bypass",
-          "kind": "improvement",
-          "text": "CISA-KEV-CVEs umgehen in interaktiven Ansichten und Exporten die konfigurierten CVSS- und EPSS-Standardschwellenwerte. Explizite Score-Filter, Namespace-Zugriffsrechte und Unterdrückungsregeln gelten weiterhin. Der Dashboard-Verlauf verwendet diese Regel ab dem ersten erfolgreichen täglichen Stand nach dem Update. Dadurch kann die angezeigte Zahl auch ohne neu entdeckte CVEs steigen. Ältere Tage bleiben unverändert. Automatische Benachrichtigungen, Zusammenfassungen, Eskalationen und öffentliche Badges behalten ihre bisherigen Regeln."
         },
         {
           "id": "dashboard-risk-acceptance-scope",

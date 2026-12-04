@@ -330,7 +330,7 @@ async def list_cves_by_image(
             RiskAcceptance.status.in_([RiskStatus.requested, RiskStatus.approved]),
         )
     )
-    always_show = threshold_bypass_ids(always_show, {row[0] for row in ra_result}, signals)
+    always_show = threshold_bypass_ids(always_show, {row[0] for row in ra_result})
 
     candidates = await fetch_filtered_cves(
         current_user,
@@ -437,7 +437,7 @@ async def list_cves_for_image(
             RiskAcceptance.status.in_([RiskStatus.requested, RiskStatus.approved]),
         )
     )
-    always_show = threshold_bypass_ids(always_show, {row[0] for row in ra_result}, signals)
+    always_show = threshold_bypass_ids(always_show, {row[0] for row in ra_result})
 
     image_namespaces = await sx.get_image_namespaces(sx_db, image_id)
     if not image_namespaces:

@@ -45,8 +45,9 @@ Status values: `Accepted` (in force) or `Superseded` (replaced or retired by the
 | 0003 | [Separate application state from StackRox data](records/0003-separate-application-state-from-stackrox-data.md) | 2026-12-04 | Accepted | |
 | 0004 | [Derive authorization from namespace and cluster scope](records/0004-derive-authorization-from-namespace-and-cluster-scope.md) | 2026-12-04 | Accepted | |
 | 0005 | [Centralize StackRox schema compatibility in shared queries](records/0005-centralize-stackrox-schema-compatibility-in-shared-queries.md) | 2026-12-04 | Accepted | |
-| 0006 | [Centralize CVE visibility and filtering policy](records/0006-centralize-cve-visibility-and-filtering-policy.md) | 2026-12-04 | Accepted | |
+| 0006 | [Centralize CVE visibility and filtering policy](records/0006-centralize-cve-visibility-and-filtering-policy.md) | 2026-12-04 | Superseded | [0011](records/0011-use-threat-signals-as-labels-only.md) |
 | 0007 | [Use scope-independent effective CVE scores](records/0007-use-scope-independent-effective-cve-scores.md) | 2026-12-04 | Accepted | |
-| 0008 | [Isolate threat signals from score and notification policies](records/0008-isolate-threat-signals-from-score-and-notification-policies.md) | 2026-12-04 | Accepted | |
+| 0008 | [Isolate threat signals from score and notification policies](records/0008-isolate-threat-signals-from-score-and-notification-policies.md) | 2026-12-04 | Superseded | [0011](records/0011-use-threat-signals-as-labels-only.md) |
 | 0009 | [Run scheduled jobs in a single dedicated worker](records/0009-run-scheduled-jobs-in-a-single-dedicated-worker.md) | 2026-12-04 | Accepted | |
 | 0010 | [Expose MCP through a stateless authenticated sidecar](records/0010-expose-mcp-through-a-stateless-authenticated-sidecar.md) | 2026-12-04 | Accepted | |
+| 0011 | [Use threat signals as labels only](records/0011-use-threat-signals-as-labels-only.md) | 2026-12-04 | Accepted | |
