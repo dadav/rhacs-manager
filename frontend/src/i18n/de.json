@@ -860,7 +860,9 @@
       "suppression_rule": "Unterdrückungsregel",
       "global_settings": "Einstellungen",
       "settings": "Einstellungen",
-      "cve": "CVE"
+      "cve": "CVE",
+      "escalation": "Eskalation",
+      "user": "Benutzer"
     },
     "actions": {
       "cve_aliases_updated": "CVE-Aliase aktualisiert",
@@ -890,7 +892,10 @@
       "suppression_rule_updated": "Unterdrückungsregel aktualisiert",
       "suppression_rule_deleted": "Unterdrückungsregel gelöscht",
       "cve_subscribed": "CVE abonniert",
-      "cve_unsubscribed": "CVE-Abonnement beendet"
+      "cve_unsubscribed": "CVE-Abonnement beendet",
+      "escalation_comment_created": "Eskalationskommentar hinzugefügt",
+      "escalation_comment_deleted": "Eskalationskommentar gelöscht",
+      "notification_preferences_updated": "Benachrichtigungseinstellungen aktualisiert"
     }
   },
   "onboarding": {

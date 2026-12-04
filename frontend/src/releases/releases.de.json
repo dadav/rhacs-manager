@@ -48,6 +48,11 @@
           "id": "mcp-threat-signals",
           "kind": "feature",
           "text": "MCP-Clients können CVE-Suchen, Image-Gruppen und Behebungsempfehlungen nach CISA KEV und bekannten Ransomware-Kampagnen filtern. CVE-Antworten enthalten beide Merkmale, und die Sicherheitsübersicht liefert die neuen Zähler. Die Hinweise für angebundene KI-Assistenten folgen der aktualisierten Reihenfolge von \"Was zuerst beheben?\" im Dashboard."
+        },
+        {
+          "id": "audit-log-labels",
+          "kind": "fix",
+          "text": "Das Audit-Log zeigt jetzt verständliche Bezeichnungen für Eskalationskommentare und geänderte Benachrichtigungseinstellungen statt interner Aktionsnamen. Der Excel-Export des Audit-Logs benennt zusätzlich Änderungen an CVE-Aliasen und CVE-Abonnements."
         }
       ]
     },

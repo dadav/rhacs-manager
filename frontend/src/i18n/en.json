@@ -860,7 +860,9 @@
       "suppression_rule": "Suppression rule",
       "global_settings": "Settings",
       "settings": "Settings",
-      "cve": "CVE"
+      "cve": "CVE",
+      "escalation": "Escalation",
+      "user": "User"
     },
     "actions": {
       "cve_aliases_updated": "CVE aliases updated",
@@ -890,7 +892,10 @@
       "suppression_rule_updated": "Suppression rule updated",
       "suppression_rule_deleted": "Suppression rule deleted",
       "cve_subscribed": "CVE subscribed",
-      "cve_unsubscribed": "CVE unsubscribed"
+      "cve_unsubscribed": "CVE unsubscribed",
+      "escalation_comment_created": "Escalation comment added",
+      "escalation_comment_deleted": "Escalation comment deleted",
+      "notification_preferences_updated": "Notification preferences updated"
     }
   },
   "onboarding": {

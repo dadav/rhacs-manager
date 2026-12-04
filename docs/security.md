@@ -149,6 +149,49 @@ Some CVEs remain visible even if they do not meet the active thresholds.
 | Active risk acceptance exists (`requested` or `approved`) | Yes |
 | Below thresholds with no priority and no active risk acceptance | No, unless the user opts out with `ignore_thresholds=true` |
 
+## Audit Log
+
+The audit log (`audit_log` table in the app DB) records who changed what. Only `sec_team` can read it (`/audit-log` page, `GET /api/audit-log`, Excel export). Each entry stores the acting user, an `action`, an `entity_type`, an `entity_id`, a JSON `details` object, and a UTC timestamp.
+
+### Actions that write an entry
+
+Every entry is written in the same transaction as the change itself, so a failed request leaves no entry. `details` never contains comment bodies, remediation notes, or risk acceptance justifications; the only free text it can hold is a remediation `wont_fix_reason`. User references in `details` are stable user ids (`*_id` keys), resolved to the current display name on read.
+
+| Action | Entity type | Trigger | `details` |
+|--------|-------------|---------|-----------|
+| `priority_created` | `cve_priority` | Sec team sets a manual CVE priority | none |
+| `priority_updated` | `cve_priority` | Sec team changes a priority | none |
+| `priority_deleted` | `cve_priority` | Sec team removes a priority | none |
+| `risk_acceptance_created` | `risk_acceptance` | A user requests a risk acceptance | none |
+| `risk_acceptance_updated` | `risk_acceptance` | The creator edits a risk acceptance | none |
+| `risk_acceptance_auto_approved` | `risk_acceptance` | Additionally on create, update, or import when the scope covers a single namespace | none |
+| `risk_acceptance_imported` | `risk_acceptance` | A confirmed Excel import creates a risk acceptance (one entry per record) | none |
+| `risk_acceptance_reviewed` | `risk_acceptance` | Sec team approves or rejects | `status` |
+| `risk_acceptance_assigned` | `risk_acceptance` | Sec team assigns a reviewer | `assigned_to_id` |
+| `risk_acceptance_deleted` | `risk_acceptance` | Creator or sec team deletes a risk acceptance | none |
+| `remediation_created` | `remediation` | A remediation is created (one entry per namespace) | `cve_id`, `namespace`, `cluster_name`, `assigned_to_id` |
+| `remediation_updated` | `remediation` | Status, assignee, target date, or notes change; an update that changes nothing writes no entry | only the changed parts: `old_status`/`new_status`, `wont_fix_reason`, `assigned_to_id`, `old_target_date`/`target_date`, `notes_changed` (flag only) |
+| `remediation_auto_resolved` | `remediation` | Scheduler: StackRox no longer reports the CVE in that namespace. The entry has no user | `old_status`, `new_status` |
+| `remediation_deleted` | `remediation` | Creator or sec team deletes a remediation | none |
+| `suppression_rule_created` | `suppression_rule` | A user requests a suppression rule | none |
+| `suppression_rule_updated` | `suppression_rule` | The creator (while `requested`) or sec team edits a suppression rule | none |
+| `suppression_rule_reviewed` | `suppression_rule` | Sec team approves or rejects | `status` |
+| `suppression_rule_deleted` | `suppression_rule` | The creator (while `requested`) or sec team deletes a suppression rule | none |
+| `escalation_comment_created` | `escalation` | Sec team comments in the escalation workspace | `cve_id`, `comment_id`, `cluster_name`, `namespace`, `level` |
+| `escalation_comment_deleted` | `escalation` | A comment linked to an escalation is deleted | `cve_id`, `comment_id`, `cluster_name`, `namespace` |
+| `cve_aliases_updated` | `cve` | Sec team changes the aliases of a CVE; saving unchanged aliases writes no entry | `aliases` |
+| `cve_subscribed` | `cve` | A user subscribes to a CVE | none |
+| `cve_unsubscribed` | `cve` | A user ends an existing subscription | none |
+| `settings_updated` | `global_settings` | Sec team saves the global settings | `min_cvss`, `min_epss` |
+| `digest_manual_send` | `settings` | Sec team sends the weekly digest manually | `triggered_by_id` |
+| `notification_preferences_updated` | `user` | A user saves their notification preferences | `categories` |
+
+Not audited: read access, ordinary CVE and risk acceptance comments, badges, namespace contacts, notifications and emails, automatic escalations, risk acceptance expiry, and sign-ins. Older entries can carry action names that the app no longer writes; the UI shows them as plain text.
+
+### Retention
+
+Audit entries are kept indefinitely. No scheduled job deletes or archives them, and the UI and API offer no delete operation. They are part of the app DB and therefore of its [backups](deployment/backup.md), which follow the backup retention window. Removing old entries is a manual database operation.
+
 ## Frontend Pod Network Boundary
 
 Only oauth-proxy authenticates requests. The other listeners in the frontend pod trust the `X-Forwarded-*` identity headers they receive: nginx (`8080`) also attaches the spoke API key, auth-header-injector (`8081`) trusts `X-Forwarded-User`, and the MCP sidecar (`8001`) trusts all forwarded identity headers. A client that reached one of these ports directly could act as any user, including `sec_team` or wildcard namespace access.

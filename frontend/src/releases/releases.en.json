@@ -48,6 +48,11 @@
           "id": "mcp-threat-signals",
           "kind": "feature",
           "text": "MCP clients can filter CVE searches, image groups and fix recommendations by CISA KEV and known ransomware campaigns. CVE responses include both signals, and the security overview includes the new counts. Guidance for connected AI assistants follows the dashboard's updated \"What to fix first\" order."
+        },
+        {
+          "id": "audit-log-labels",
+          "kind": "fix",
+          "text": "The audit log now shows readable labels for escalation comments and changed notification preferences instead of internal action names. The audit log Excel export also labels changes to CVE aliases and CVE subscriptions."
         }
       ]
     },
