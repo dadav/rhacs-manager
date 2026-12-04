@@ -36,7 +36,7 @@ from ..services.cve_filter_service import (
 )
 from ..services.escalation_preview import compute_upcoming_escalations
 from ..services.escalation_workspace import count_active_workspace
-from ..services.risk_acceptance_service import user_can_access_ra
+from ..services.risk_acceptance_service import get_scope_namespaces, user_can_access_ra
 from ..stackrox import queries as sx
 from ..stackrox.threat_signals import ThreatSignals
 from ._scope import narrow_namespaces
@@ -463,10 +463,19 @@ async def dashboard(
     prio_result = await app_db.execute(select(CvePriority))
     priorities = {p.cve_id: p for p in prio_result.scalars().all()}
 
-    # Get active risk acceptances
+    # Apply acceptances only where their scope overlaps the selected namespaces.
     ra_query = select(RiskAcceptance).where(RiskAcceptance.status.in_([RiskStatus.requested, RiskStatus.approved]))
     ra_result = await app_db.execute(ra_query)
-    acceptances = {ra.cve_id: ra for ra in ra_result.scalars().all()}
+    acceptances = {}
+    for ra in ra_result.scalars().all():
+        scope_ns = get_scope_namespaces(ra.scope)
+        if (
+            scope_ns
+            and not (current_user.can_see_all_namespaces and not has_scope)
+            and not scope_ns.intersection(namespaces)
+        ):
+            continue
+        acceptances[ra.cve_id] = ra
 
     # One snapshot for the whole request: the KEV threshold bypass below feeds the
     # stat cards and every chart query, and the same snapshot labels the CVE lists.

@@ -1,11 +1,12 @@
 """Route-level tests for GET /api/dashboard."""
 
 from datetime import date
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import httpx
 import pytest
 
+from app.models.risk_acceptance import RiskAcceptance, RiskStatus
 from app.routers.dashboard import bucket_trend_weekly
 
 DASHBOARD_EXPECTED_KEYS = {
@@ -225,6 +226,50 @@ async def test_dashboard_fix_first_includes_actionable_cve(sec_team_client: http
     data = resp.json()
     assert isinstance(data["fix_first_cves"], list)
     assert [c["cve_id"] for c in data["fix_first_cves"]] == ["CVE-2024-0001"]
+
+
+@pytest.mark.parametrize("client_name", ["team_member_client", "sec_team_client"])
+@pytest.mark.parametrize("status", [RiskStatus.requested, RiskStatus.approved])
+@pytest.mark.parametrize(
+    "scope, expected_accepted",
+    [
+        ({"mode": "namespace", "targets": [{"namespace": "frontend", "cluster_name": "cluster-b"}]}, False),
+        ({"mode": "namespace", "targets": [{"namespace": "foreign", "cluster_name": "cluster-a"}]}, False),
+        ({"mode": "namespace", "targets": [{"namespace": "payments", "cluster_name": "cluster-b"}]}, False),
+        ({"mode": "namespace", "targets": [{"namespace": "payments", "cluster_name": "cluster-a"}]}, True),
+        ({"mode": "all", "targets": []}, True),
+        ({}, True),
+    ],
+    ids=["other-visible-namespace", "foreign-namespace", "other-cluster", "matching", "global", "legacy-global"],
+)
+async def test_dashboard_risk_acceptance_respects_selected_scope(
+    request, client_name, status, scope, expected_accepted, mock_app_db, sx_mock
+):
+    acceptance = RiskAcceptance(
+        cve_id="CVE-2024-0001",
+        status=status,
+        scope=scope,
+        created_by="test-user-1",
+    )
+    empty_result = mock_app_db.execute.return_value
+    ra_result = MagicMock()
+    ra_result.scalars.return_value.all.return_value = [acceptance]
+    ra_result.scalar.return_value = 0
+    mock_app_db.execute.side_effect = lambda stmt: (
+        ra_result if stmt.column_descriptions[0].get("entity") is RiskAcceptance else empty_result
+    )
+
+    sx_mock.list_namespaces.return_value = [{"namespace": "payments", "cluster_name": "cluster-a"}]
+    client = request.getfixturevalue(client_name)
+    response = await client.get("/api/dashboard?cluster=cluster-a&namespace=payments")
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["stat_total_cves"] == 1
+    assert [c["cve_id"] for c in data["fix_first_cves"]] == ([] if expected_accepted else ["CVE-2024-0001"])
+    assert data["high_epss_cves"][0]["has_risk_acceptance"] is expected_accepted
+    always_show = sx_mock.get_cves_for_namespaces.call_args.args[4]
+    assert ("CVE-2024-0001" in always_show) is expected_accepted
 
 
 async def test_dashboard_fix_first_has_plain_cve_rows(team_member_client: httpx.AsyncClient, sx_mock):

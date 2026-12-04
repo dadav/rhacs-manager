@@ -25,6 +25,11 @@
           "text": "CISA-KEV-CVEs umgehen in interaktiven Ansichten und Exporten die konfigurierten CVSS- und EPSS-Standardschwellenwerte. Explizite Score-Filter, Namespace-Zugriffsrechte und Unterdrückungsregeln gelten weiterhin. Der Dashboard-Verlauf verwendet diese Regel ab dem ersten erfolgreichen täglichen Stand nach dem Update. Dadurch kann die angezeigte Zahl auch ohne neu entdeckte CVEs steigen. Ältere Tage bleiben unverändert. Automatische Benachrichtigungen, Zusammenfassungen, Eskalationen und öffentliche Badges behalten ihre bisherigen Regeln."
         },
         {
+          "id": "dashboard-risk-acceptance-scope",
+          "kind": "fix",
+          "text": "Risikoakzeptanzen für andere Namespaces oder Cluster entfernen CVEs nicht mehr aus der Dashboard-Liste \"Was zuerst beheben?\". Das Dashboard berücksichtigt nur Risikoakzeptanzen, die für den ausgewählten Bereich gelten."
+        },
+        {
           "id": "image-cve-visibility",
           "kind": "fix",
           "text": "Image-Ansichten und Image-Details verwenden jetzt im gewählten Bereich dieselben Sichtbarkeitsregeln für Unterdrückungen und Behebungen wie die CVE-Liste. Vollständig unterdrückte oder behobene CVEs bleiben nicht mehr in den CVE-Listen und Zusammenfassungszahlen der Images enthalten, wenn die CVE-Liste sie ausblendet."
