@@ -341,6 +341,9 @@ import { getErrorMessage } from '../utils/errors'
 - Tag pushes (`v*`) create GitHub releases and publish images and Helm artifacts.
 - CI includes Trivy image scans for backend, spoke frontend, and auth-header-injector.
 - Keep release workflow changes conservative; the release pipeline is tightly coupled to image naming and tag formats.
+- Every user-relevant change (anything users see or do differently in the UI, API, exports, emails, or notifications) adds a German and an English item to the next unreleased version in `releases.de.json`/`releases.en.json` in the same change. Purely internal changes (refactoring, tests, CI, docs, agent instructions) need no item; the hand-off report states the classification and why.
+- The next version is derived from the last published release (newest `v*` tag) by the highest level any included change requires: bug fix = patch, new functionality = minor, incompatible change = major from 1.0 and minor before 1.0. Lower parts reset to 0 (`0.51.0` plus a feature is `0.52.0`, `1.4.2` plus an incompatible change is `2.0.0`). The item `kind` alone never decides the level. Re-check the level whenever an item is added.
+- Published entries are never edited. If the required level rises, rename the unreleased entry's version in both files together. `frontend/package.json` and `Chart.yaml` versions change only through `just release` (checklist in `docs/development.md` "Releasing").
 
 ## Verification Before Hand-off
 

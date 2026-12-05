@@ -380,13 +380,29 @@ go build -o /dev/null .
 
 Every release needs user-facing notes for the in-app **What's new?** modal in `frontend/src/releases/releases.de.json` and `releases.en.json` (newest first, plain text, identical version, date, item ids and kinds in both files).
 
-1. Add the entry for the new version to both files.
-2. Run `cd frontend && bun run test` (validates both files).
-3. Commit the notes; `just release` refuses a dirty working tree.
-4. Run `just release vX.Y.Z`. It refuses to tag a version without notes in both files.
-5. Push the release commit and the tag.
+1. Assess every change since the last published release (newest `v*` tag) for user relevance. A change is user-relevant when users see or do something differently in the UI, API, exports, emails, or notifications. Purely internal changes (refactoring, tests, CI, docs, agent instructions) need no item.
+2. Add one item per user-relevant change to the unreleased entry in both files, in the same change as the code. Create the entry if none exists. Keep the existing format: plain text, formal "Sie" in German, matching item ids and kinds.
+3. Check the version of the unreleased entry against all included changes (see [Versioning](#versioning)). If a later change requires a higher level, rename the version in both files together.
+4. Run `cd frontend && bun run test` (validates both files).
+5. Commit the notes; `just release` refuses a dirty working tree.
+6. Run `just release vX.Y.Z`. It refuses to tag a version without notes in both files. It also updates `frontend/package.json` and `Chart.yaml`; never bump those by hand.
+7. Push the release commit and the tag.
 
-Notes for a version newer than the running build are hidden, so committing them on `main` before the release is safe.
+Notes for a version newer than the running build are hidden, so committing them on `main` before the release is safe. Entries of published versions are never edited.
+
+### Versioning
+
+The next version starts from the last published release. Each included change requires a level, and the highest one wins:
+
+| Change | Before 1.0 | From 1.0 |
+| --- | --- | --- |
+| Bug fix only | patch | patch |
+| New functionality | minor | minor |
+| Incompatible change | minor | major |
+
+Lower parts reset to 0. Examples from `0.51.0`: fixes only give `0.51.1`; fixes plus one feature give `0.52.0`; an incompatible change also gives `0.52.0`. From `1.4.2`, an incompatible change gives `2.0.0`. Internal-only changes do not raise the level on their own.
+
+The item `kind` (`feature`, `improvement`, `fix`, `security`) describes the item for readers and never decides the level by itself: an `improvement` or `security` item can be a patch or a minor change depending on what it changes.
 
 ## PatternFly 6 Notes
 
