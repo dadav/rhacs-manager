@@ -30,6 +30,11 @@
           "text": "Risikoakzeptanzen für andere Namespaces oder Cluster entfernen CVEs nicht mehr aus der Dashboard-Liste \"Was zuerst beheben?\". Das Dashboard berücksichtigt nur Risikoakzeptanzen, die für den ausgewählten Bereich gelten."
         },
         {
+          "id": "risk-acceptance-scope-visibility",
+          "kind": "fix",
+          "text": "Eine Risikoakzeptanz für einen anderen Namespace oder Cluster macht CVEs unter den globalen Schwellenwerten in Ihrem Bereich nicht mehr sichtbar und kennzeichnet sie dort nicht mehr als akzeptiert. CVE-Liste, Exporte, Image-Ansichten, die CISA-KEV-Zahl im Dashboard und die wöchentliche Team-Zusammenfassung zeigen dadurch wieder dieselben CVEs."
+        },
+        {
           "id": "fix-first-severity-before-epss",
           "kind": "fix",
           "text": "\"Was zuerst beheben?\" stellt kritische CVEs nicht mehr hinter CVEs mit niedrigerem Schweregrad, nur weil diese eine minimal höhere EPSS-Wahrscheinlichkeit haben: Der Schweregrad wird jetzt vor EPSS sortiert. Außerdem gelten für diese Liste immer die globalen CVSS- und EPSS-Schwellenwerte, auch wenn \"Alle CVEs anzeigen\" aktiv ist."

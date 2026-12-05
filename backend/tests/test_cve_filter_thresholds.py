@@ -33,7 +33,7 @@ def _app_db_with_calls(settings):
     """app_db whose execute() returns, in order: settings, priorities, RAs,
     suppression rules (none), subscriptions (none), remediations (none)."""
     priority = SimpleNamespace(cve_id="CVE-PRIO-1")
-    ra = SimpleNamespace(cve_id="CVE-RA-1", status=RiskStatus.approved)
+    ra = SimpleNamespace(cve_id="CVE-RA-1", status=RiskStatus.approved, scope={})
     db = AsyncMock()
     db.execute.side_effect = [
         _result(scalar_one=settings),  # GlobalSettings

@@ -30,6 +30,11 @@
           "text": "Risk acceptances for other namespaces or clusters no longer remove CVEs from the dashboard's \"What to fix first\" list. The dashboard only applies risk acceptances that match the selected scope."
         },
         {
+          "id": "risk-acceptance-scope-visibility",
+          "kind": "fix",
+          "text": "A risk acceptance for another namespace or cluster no longer makes CVEs below the global thresholds visible in your scope or marks them as accepted there. The CVE list, exports, image views, the dashboard's CISA KEV count and the weekly team digest now show the same CVEs again."
+        },
+        {
           "id": "fix-first-severity-before-epss",
           "kind": "fix",
           "text": "\"What to fix first\" no longer ranks critical CVEs below less severe CVEs just because those have a slightly higher EPSS probability: severity now ranks before EPSS. The list also always applies the global CVSS and EPSS thresholds, even when \"Show all CVEs\" is enabled."

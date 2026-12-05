@@ -28,6 +28,7 @@ from ..stackrox.vuln_origin import origin_names
 from .cve_access import fixed_remediation_cve_ids
 from .cve_alias_service import enrich_aliases, matches_cve_search
 from .cve_subscription_service import subscribed_cve_ids
+from .risk_acceptance_service import get_scope_namespaces
 
 logger = logging.getLogger(__name__)
 
@@ -88,6 +89,35 @@ def threshold_bypass_ids(
     This only skips the noise floor; scoped SQL still decides membership.
     """
     return set(priority_cve_ids) | set(risk_acceptance_cve_ids)
+
+
+async def load_applicable_acceptances(
+    app_db: AsyncSession,
+    pairs: list[tuple[str, str]] | None,
+) -> dict[str, RiskAcceptance]:
+    """Active (requested/approved) risk acceptances that apply to a resolved view scope.
+
+    ``pairs`` is the already authorized and narrowed (namespace, cluster) scope.
+    ``None`` means an unrestricted all-namespace view and keeps every active RA;
+    an empty list means no scope and returns nothing. Otherwise an RA applies when
+    its scope is global (``mode=all`` or legacy empty scope) or overlaps a pair.
+    The creator never widens applicability. The result feeds the threshold bypass
+    and the per-CVE risk status, so foreign RAs never change membership or labels.
+    With several applicable RAs for one CVE the last loaded one wins.
+    """
+    if pairs is not None and not pairs:
+        return {}
+    wanted = None if pairs is None else set(pairs)
+    result = await app_db.execute(
+        select(RiskAcceptance).where(RiskAcceptance.status.in_([RiskStatus.requested, RiskStatus.approved]))
+    )
+    acceptances: dict[str, RiskAcceptance] = {}
+    for ra in result.scalars().all():
+        scope_pairs = get_scope_namespaces(ra.scope)
+        if wanted is not None and scope_pairs and not scope_pairs & wanted:
+            continue
+        acceptances[ra.cve_id] = ra
+    return acceptances
 
 
 def _matches_component_rule(rule: SuppressionRule, components: list[tuple[str, str]]) -> bool:
@@ -594,13 +624,9 @@ async def fetch_filtered_cves(
     prio_result = await app_db.execute(select(CvePriority))
     priorities = {p.cve_id: p for p in prio_result.scalars().all()}
 
-    ra_query = select(RiskAcceptance).where(RiskAcceptance.status.in_([RiskStatus.requested, RiskStatus.approved]))
-    ra_result = await app_db.execute(ra_query)
-    acceptances = {ra.cve_id: ra for ra in ra_result.scalars().all()}
-
-    always_show = threshold_bypass_ids(priorities.keys(), acceptances.keys())
-
-    ns_for_components: list[tuple[str, str]] = []
+    # Resolve the authorized scope first: risk acceptances only count where they
+    # apply to it. ``ns_for_components`` is always concrete (even for an unscoped
+    # all-namespace view); ``ra_pairs`` is None only for that unrestricted view.
     if restrict_namespaces is not None:
         if current_user.can_see_all_namespaces:
             allowed = restrict_namespaces
@@ -612,25 +638,28 @@ async def fetch_filtered_cves(
         ns_for_components = narrow_namespaces(allowed, cluster, namespace)
         if not ns_for_components:
             return []
-        cves = await sx.get_cves_for_namespaces(sx_db, ns_for_components, min_cvss, min_epss, always_show)
+        ra_pairs: list[tuple[str, str]] | None = ns_for_components
     elif current_user.can_see_all_namespaces:
+        all_ns = await sx.list_namespaces(sx_db)
+        all_pairs = [(r["namespace"], r["cluster_name"]) for r in all_ns]
         if has_scope:
-            all_ns = await sx.list_namespaces(sx_db)
-            scoped_ns = narrow_namespaces(
-                [(r["namespace"], r["cluster_name"]) for r in all_ns],
-                cluster,
-                namespace,
-            )
-            ns_for_components = scoped_ns
-            cves = await sx.get_cves_for_namespaces(sx_db, scoped_ns, min_cvss, min_epss, always_show)
+            ns_for_components = narrow_namespaces(all_pairs, cluster, namespace)
+            ra_pairs = ns_for_components
         else:
-            all_ns = await sx.list_namespaces(sx_db)
-            ns_for_components = [(r["namespace"], r["cluster_name"]) for r in all_ns]
-            cves = await sx.get_all_cves(sx_db, min_cvss, min_epss, always_show)
+            ns_for_components = all_pairs
+            ra_pairs = None
     else:
         if not current_user.has_namespaces:
             return []
         ns_for_components = narrow_namespaces(current_user.namespaces, cluster, namespace)
+        ra_pairs = ns_for_components
+
+    acceptances = await load_applicable_acceptances(app_db, ra_pairs)
+    always_show = threshold_bypass_ids(priorities.keys(), acceptances.keys())
+
+    if ra_pairs is None:
+        cves = await sx.get_all_cves(sx_db, min_cvss, min_epss, always_show)
+    else:
         cves = await sx.get_cves_for_namespaces(sx_db, ns_for_components, min_cvss, min_epss, always_show)
 
     # Batch fetch component names for all CVEs

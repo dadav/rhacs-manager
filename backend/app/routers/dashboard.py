@@ -31,13 +31,14 @@ from ..services.cve_alias_service import enrich_aliases
 from ..services.cve_filter_service import (
     compute_remediation_status,
     compute_suppression_sets,
+    load_applicable_acceptances,
     require_threat_signals,
     resolve_view_thresholds,
     threshold_bypass_ids,
 )
 from ..services.escalation_preview import compute_upcoming_escalations
 from ..services.escalation_workspace import count_active_workspace
-from ..services.risk_acceptance_service import get_scope_namespaces, user_can_access_ra
+from ..services.risk_acceptance_service import user_can_access_ra
 from ..stackrox import queries as sx
 from ..stackrox.threat_signals import ThreatSignals
 from ._scope import narrow_namespaces
@@ -499,18 +500,8 @@ async def dashboard(
     priorities = {p.cve_id: p for p in prio_result.scalars().all()}
 
     # Apply acceptances only where their scope overlaps the selected namespaces.
-    ra_query = select(RiskAcceptance).where(RiskAcceptance.status.in_([RiskStatus.requested, RiskStatus.approved]))
-    ra_result = await app_db.execute(ra_query)
-    acceptances = {}
-    for ra in ra_result.scalars().all():
-        scope_ns = get_scope_namespaces(ra.scope)
-        if (
-            scope_ns
-            and not (current_user.can_see_all_namespaces and not has_scope)
-            and not scope_ns.intersection(namespaces)
-        ):
-            continue
-        acceptances[ra.cve_id] = ra
+    ra_pairs = None if current_user.can_see_all_namespaces and not has_scope else namespaces
+    acceptances = await load_applicable_acceptances(app_db, ra_pairs)
 
     # One snapshot for the whole request labels the CVE lists and the KEV/ransomware
     # stat cards. Threat signals never bypass the CVSS/EPSS floor.
