@@ -404,6 +404,16 @@ Lower parts reset to 0. Examples from `0.51.0`: fixes only give `0.51.1`; fixes 
 
 The item `kind` (`feature`, `improvement`, `fix`, `security`) describes the item for readers and never decides the level by itself: an `improvement` or `security` item can be a patch or a minor change depending on what it changes.
 
+## Task Planning
+
+Open work is tracked in `todo.md` at the repository root; plans for larger tasks live in `plans/`. Both are git-ignored local working files and are not published with the repository.
+
+- Split larger tasks into small, separately verifiable subtasks in `todo.md`.
+- Store a plan as `plans/<descriptive-name>.md` and reference it from its todo item. Small tasks need no plan.
+- Mark an item done only after its checks pass, and keep open questions and follow-up tasks visible in `todo.md`.
+
+The detailed rules for coding agents are in [`CLAUDE.md`](https://github.com/dadav/rhacs-manager/blob/main/CLAUDE.md) (section "Task Planning").
+
 ## PatternFly 6 Notes
 
 When working with the frontend, keep these PatternFly 6 constraints in mind:

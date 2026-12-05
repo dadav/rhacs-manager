@@ -97,6 +97,15 @@ Notes:
 - A replacement ADR fully supersedes its predecessors: it lists them under `Supersedes`, explains the change, and restates any retained part of the old decision. Mark the predecessor `Superseded` in the overview and link the replacement there; the predecessor file stays byte-for-byte unchanged.
 - This file, `docs/`, and the code describe current behavior. When they conflict with an accepted ADR, investigate instead of treating the implementation as permission to override the ADR. An architectural change needs a new ADR plus consistent updates to this file and the docs in the same change.
 
+## Task Planning
+
+`todo.md` (repository root) is the central task index; plans live in `plans/`. Both are git-ignored local working files, so never link them from `docs/` or committed files.
+
+- Before implementing a larger task, split it into small subtasks in `todo.md` that can each be verified separately, so no single step needs an oversized context.
+- Store a plan for a larger task as `plans/<descriptive-name>.md` and reference it from its todo item. A plan states the goal, the verified starting point and invariants, the implementation steps, and the acceptance checks. Small tasks need no plan.
+- Create a plan when its task is worked on, never as an empty placeholder, and never reference a plan file that does not exist.
+- Tick a todo item only after its acceptance checks pass, and note the actual result briefly. Keep open questions, pending decisions, and follow-up tasks visible as items in `todo.md`.
+
 ## Hard Invariants
 
 ### StackRox query rules
