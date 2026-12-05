@@ -89,22 +89,101 @@ Prompts seed the conversation with a tool sequence. The LLM calls the tools afte
 | `investigate_cve` | `cve_id` | CVE detail and blast radius → image layers → risk acceptances and remediations → CVE-specific suppression rules. |
 | `weekly_security_review` | None | Dashboard → paginated upcoming escalations → pending risk-acceptance reviews → remediation work in flight. |
 
-## Local Development
+## Developer Access
 
-Start the backend and MCP server together:
+Developers connect their own MCP client to the deployed endpoint with their own OpenShift identity. The server only speaks streamable HTTP at `/mcp`; there is no stdio entry point. Every call runs with the same visibility and permissions the developer has in the web UI, because the backend enforces them, not the MCP server.
+
+### Deployment Requirements
+
+An administrator has to prepare the deployment once:
+
+- Enable MCP for the deployment that serves the developer's UI (`mcp.enabled` on the hub, `spoke.mcp.enabled` on a spoke; see [Helm Deployment](#helm-deployment)).
+- Enable bearer-token login. The chart adds `--openshift-delegate-urls` and `--pass-user-bearer-token` to oauth-proxy only when [`plainHttp.enabled`](#plain-http) is `true` (`mcp.plainHttp.enabled` or `spoke.mcp.plainHttp.enabled`). With `mcp.enabled=true` alone, oauth-proxy does not accept bearer tokens and treats an MCP client as an unauthenticated browser session. The flags apply to the whole oauth-proxy container, so bearer tokens are then also accepted on the HTTPS port 8443 behind the existing frontend Route. Tradeoff: the same switch opens the plain HTTP Service port and sets `--cookie-secure=false` for the whole container, so the browser session cookie loses its `Secure` flag on the HTTPS Route as well. The administrator has to accept this before enabling it.
+- Decide whether AI-driven changes are allowed. [Readonly mode](#readonly-mode) (`mcp.readonly` / `spoke.mcp.readonly`) is a server-side setting; developers cannot turn it off from the client.
+
+Developers always use the existing HTTPS Route: `https://<frontend-route-host>/mcp`. The plain HTTP Service port is meant for in-cluster clients such as OpenShift Lightspeed; never expose it through a Route or an external load balancer without TLS.
+
+Developers need:
+
+- An OpenShift account on the cluster that runs this frontend (the hub cluster for the hub UI, the spoke cluster for a spoke UI) and the `oc` CLI.
+- The same namespace access they have in the web UI. The auth-header-injector resolves namespace annotations from a cache refreshed every `CACHE_TTL_SECONDS` (fail-closed after three missed refreshes), so annotation changes take effect after the next refresh; sec-team membership comes from the configured group.
+
+Never use the backend API key (`MCP_API_KEY`, `SPOKE_API_KEYS`), a service account token, or hand-written `X-Forwarded-*` headers as developer credentials. The proxy chain sets the identity headers; the API key is an infrastructure secret.
+
+### Connect Claude Code
+
+Replace the example API and frontend hostnames below with your cluster's addresses. Log in with your own account and keep the token in an environment variable:
 
 ```bash
-# Terminal 1: start the backend
-just dev
-
-# Terminal 2: start the MCP server
-just dev-mcp
-
-# Or in readonly mode
-just dev-mcp-readonly
+oc login https://api.cluster.example.com:6443
+export RHACS_MCP_TOKEN="$(oc whoami -t)"
 ```
 
-The MCP server will be available at `http://localhost:8001/mcp`.
+Register the server for your current project only (`--scope local` stores it in `~/.claude.json` under the project path, not in version control):
+
+```bash
+claude mcp add --transport http --scope local rhacs-manager \
+  https://rhacs-manager.apps.cluster.example.com/mcp \
+  --header 'Authorization: Bearer ${RHACS_MCP_TOKEN}'
+```
+
+The single quotes are required: they store the literal placeholder `${RHACS_MCP_TOKEN}`, which Claude Code expands from the environment, instead of the token value. Use a variable name of your own as shown; Claude Code never expands some credential variables (for example `ANTHROPIC_API_KEY` or `HTTPS_PROXY`) toward remote servers. `claude mcp list` warns when the variable is not set.
+
+Token renewal: OpenShift session tokens expire. The server does not support OAuth discovery or automatic token refresh, so after expiry run `oc login` again, re-export `RHACS_MCP_TOKEN`, and restart Claude Code.
+
+Certificate trust: if the Route certificate is signed by a company CA that is not in your system trust store, point Claude Code at the CA before starting it. Never disable TLS verification.
+
+```bash
+export NODE_EXTRA_CA_CERTS=/path/to/company-ca.pem
+```
+
+### Smoke Test
+
+1. Check the connection with `claude mcp list` or `/mcp` inside a session. The server must show as connected and list its tools.
+2. Ask Claude Code to call `get_my_info`. Compare `username`, `role` (`team_member` or `sec_team`), `has_all_namespaces`, and the `namespaces` list (`namespace`, `cluster_name`) with what you see in the web UI.
+3. Ask for a small `search_cves` call scoped to one of your namespaces, for example `cluster="cluster-a"`, `namespace="payments"`, `page_size=5`. The result contains only CVEs from namespaces you can see. For non-sec-team users it is also filtered by the global CVSS/EPSS thresholds unless `ignore_thresholds=true` is passed.
+
+A namespace outside your scope returns no CVEs; it never widens visibility. In readonly mode only the read-only tools from [Available Tools](#available-tools) appear. The [Prompts](#prompts) (`triage_namespace`, `investigate_cve`, `weekly_security_review`) work the same for developers.
+
+### Troubleshooting
+
+| Symptom | Cause and fix |
+| --- | --- |
+| Login page or redirect to the OpenShift login instead of an MCP response | Bearer-token login is not enabled (see [Deployment Requirements](#deployment-requirements)), or the `Authorization` header is missing. Check `claude mcp list` for a missing-variable warning. |
+| HTTP 401 or 403 | A token may be expired, revoked, or issued by a different cluster than the one serving the Route. Run `oc login` again, re-export the token, and restart Claude Code. A backend tool returning 403 can also indicate insufficient permissions for that action; compare the role and scope from `get_my_info` with the tool's requirements. |
+| Tool error `No X-Forwarded-User header found` | The request reached the MCP sidecar without the proxy chain, for example through a direct port. Use the HTTPS Route. Locally, see [Local Development](#local-development). |
+| Empty results | The namespace or cluster is outside your scope (compare with `get_my_info`), the cluster name is misspelled, or, for non-sec-team users, the CVEs are below the global thresholds (`ignore_thresholds=true` for this view only). |
+| TLS or certificate errors | Company CA not trusted; set `NODE_EXTRA_CA_CERTS` as shown above. Do not disable verification. |
+| Write tools missing | The server runs in [readonly mode](#readonly-mode). Ask an administrator; backend permissions still apply when write tools are enabled. |
+
+## Local Development
+
+Local development uses the dev-mode backend and is only meant for working on the MCP server itself. It proves nothing about production authorization.
+
+Prerequisites: dependencies installed with `just install` and the local databases from the `justfile` defaults (`rhacs_manager` app DB, `central_active` StackRox DB) running.
+
+```bash
+# Terminal 1: backend only, as a regular dev user with one namespace
+just dev-backend user payments:cluster-a
+
+# Terminal 2: MCP server in readonly mode
+just dev-mcp-readonly
+
+# Or with write tools
+just dev-mcp
+```
+
+The MCP server listens on `http://localhost:8001/mcp`. It requires a non-empty `X-Forwarded-User` header on every tool call, so a local client has to send a synthetic one:
+
+```bash
+claude mcp add --transport http --scope local rhacs-manager-local \
+  http://localhost:8001/mcp \
+  --header 'X-Forwarded-User: dev-user'
+```
+
+The dev-mode backend (`DEV_MODE=true`) ignores forwarded headers and always uses the `DEV_USER_*` identity set by `just dev-backend`. Changing the header changes neither identity nor scope; restart the backend with other arguments instead (for example `just dev-backend sec` for the sec team).
+
+The server binds to `0.0.0.0` and trusts the header without authentication. Run it only on an isolated machine or network that others cannot reach, and never use synthetic headers against a deployed instance.
 
 ## Helm Deployment
 
@@ -225,7 +304,7 @@ spoke:
       port: 8082  # default
 ```
 
-Traffic on the plain HTTP port still flows through the full oauth-proxy authentication chain, so `X-Forwarded-*` headers are set correctly. The only difference is that TLS is not used on the Service port itself.
+Traffic on the plain HTTP port still flows through the full oauth-proxy authentication chain, so `X-Forwarded-*` headers are set correctly. TLS is not used on the Service port itself, and oauth-proxy runs with `--cookie-secure=false`, which also drops the `Secure` flag from the session cookie issued on the HTTPS port.
 
 Enabling `plainHttp` also configures `--openshift-delegate-urls` on oauth-proxy, which allows bearer token authentication in addition to the cookie-based OAuth flow. This is required for service-to-service clients like OpenShift Lightspeed, which forward the end user's bearer token with each request. The delegate URL performs a SubjectAccessReview checking that the user can create `selfsubjectaccessreviews`; a permission every authenticated OpenShift user has by default.
 
