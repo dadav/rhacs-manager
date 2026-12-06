@@ -93,6 +93,7 @@ nav:
   - API:
       - Overview: api/index.md
       - Endpoints: api/endpoints.md
+      - CI/CD with ACS: api/pipelines.md
   - MCP Server: mcp-server.md
   - Development: development.md
   - Troubleshooting: troubleshooting.md

@@ -46,3 +46,5 @@ RHACS CVE Manager exposes a REST API under `/api`.
 - OpenAPI JSON: `/openapi.json`
 
 See [Endpoints](endpoints.md) for full contract details.
+
+RHACS Manager is not a CI/CD security gate. See [CI/CD with ACS](pipelines.md) for pipeline checks with the ACS-native `roxctl` CLI.
