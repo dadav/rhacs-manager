@@ -1,15 +1,9 @@
-import { Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts'
+import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts'
 import { useTranslation } from 'react-i18next'
 import { Severity } from '../../types'
-import { chartTooltipStyle, chartTooltipWrapperStyle } from '../../tokens'
-
-const COLORS: Record<number, string> = {
-  [Severity.CRITICAL]: '#c9190b',
-  [Severity.IMPORTANT]: '#ec7a08',
-  [Severity.MODERATE]: '#f0ab00',
-  [Severity.LOW]: '#0066cc',
-  [Severity.UNKNOWN]: '#8a8d90',
-}
+import { CHART_SEVERITY_COLORS, chartTooltipStyle, chartTooltipWrapperStyle } from '../../tokens'
+import { formatCount } from '../../utils/format'
+import { ChartLegend } from './ChartLegend'
 
 interface Props {
   data: { severity: Severity; count: number }[]
@@ -17,7 +11,7 @@ interface Props {
 }
 
 export function SeverityDonut({ data, onSegmentClick }: Props) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
 
   const labels: Record<number, string> = {
     [Severity.CRITICAL]: t('severity.4'),
@@ -29,28 +23,31 @@ export function SeverityDonut({ data, onSegmentClick }: Props) {
 
   const chartData = data
     .filter(d => d.count > 0)
+    .sort((a, b) => b.severity - a.severity)
     .map(d => ({
       name: labels[d.severity] ?? t('severity.0'),
       value: d.count,
-      color: COLORS[d.severity] ?? '#8a8d90',
+      color: CHART_SEVERITY_COLORS[d.severity] ?? CHART_SEVERITY_COLORS[Severity.UNKNOWN],
       severity: d.severity,
     }))
 
   if (!chartData.length) {
     return (
-      <div style={{ height: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#6a6e73' }}>
+      <div style={{ height: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--pf-t--global--text--color--subtle)' }}>
         {t('common.noData')}
       </div>
     )
   }
 
-  const summary = chartData.map(d => `${d.value} ${d.name}`).join(', ')
+  const summary = chartData.map(d => `${formatCount(d.value, i18n.language)} ${d.name}`).join(', ')
 
   return (
+    <div>
     <div role="img" aria-label={`${t('dashboard.severityDistribution')}: ${summary}`}>
-    <ResponsiveContainer width="100%" height={220}>
-      <PieChart>
+    <ResponsiveContainer width="100%" height={200}>
+      <PieChart accessibilityLayer={false}>
         <Pie
+          rootTabIndex={-1}
           data={chartData}
           cx="50%"
           cy="50%"
@@ -68,13 +65,23 @@ export function SeverityDonut({ data, onSegmentClick }: Props) {
           ))}
         </Pie>
         <Tooltip
-          formatter={(val, name) => [val, name]}
+          formatter={(val, name) => [formatCount(Number(val), i18n.language), name]}
           contentStyle={chartTooltipStyle}
           wrapperStyle={chartTooltipWrapperStyle}
         />
-        <Legend wrapperStyle={{ color: 'inherit' }} />
       </PieChart>
     </ResponsiveContainer>
+    </div>
+    <ChartLegend
+      ariaLabel={t('dashboard.severityDistribution')}
+      items={chartData.map(d => ({
+        key: String(d.severity),
+        label: d.name,
+        color: d.color,
+        count: d.value,
+        onSelect: onSegmentClick ? () => onSegmentClick(d.severity) : undefined,
+      }))}
+    />
     </div>
   )
 }

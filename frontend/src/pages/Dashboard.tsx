@@ -18,11 +18,11 @@ import { Link, useNavigate } from "react-router";
 import { useDashboard } from "../api/dashboard";
 import { useAuth } from "../hooks/useAuth";
 import { useScope, buildScopedTo } from "../hooks/useScope";
-import { EpssRiskMatrix } from "../components/charts/EpssRiskMatrix";
+import { CVSS_ZONE_THRESHOLD, EPSS_ZONE_THRESHOLD, EpssRiskMatrix } from "../components/charts/EpssRiskMatrix";
 import { SeverityDonut } from "../components/charts/SeverityDonut";
 import { NewCvesBarChart } from "../components/charts/NewCvesBarChart";
 import { TrendLine } from "../components/charts/TrendLine";
-import { STATUS_COLORS } from "../tokens";
+import { STAT_TEXT_COLORS, STATUS_COLORS } from "../tokens";
 
 import { StatCard } from "../components/dashboard/StatCard";
 import { ChartCardTitle } from "../components/dashboard/ChartCardTitle";
@@ -134,7 +134,7 @@ export function Dashboard() {
           )}
 
           {/* Stat cards */}
-          <GridItem span={4} md={6} sm={12}>
+          <GridItem span={6} xl={3}>
             <Link to={scopedLink("/vulnerabilities")} style={statLinkStyle}>
               <StatCard
                 label={t("dashboard.totalCves")}
@@ -143,7 +143,7 @@ export function Dashboard() {
               />
             </Link>
           </GridItem>
-          <GridItem span={4} md={6} sm={12}>
+          <GridItem span={6} xl={3}>
             <Link
               to={scopedLink("/vulnerabilities?severity=4&fixable=true")}
               style={statLinkStyle}
@@ -151,17 +151,17 @@ export function Dashboard() {
               <StatCard
                 label={t("dashboard.fixableCriticalCves")}
                 value={data.stat_fixable_critical_cves}
-                color="#c9190b"
+                color={STAT_TEXT_COLORS.danger}
                 accentClass="stat-card--danger"
               />
             </Link>
           </GridItem>
-          <GridItem span={4} md={6} sm={12}>
+          <GridItem span={6} xl={3}>
             <Link to={scopedLink("/escalations")} style={statLinkStyle}>
               <StatCard
                 label={t("dashboard.escalations")}
                 value={data.stat_escalations}
-                color={data.stat_escalations > 0 ? "#ec7a08" : undefined}
+                color={data.stat_escalations > 0 ? STAT_TEXT_COLORS.warning : undefined}
                 subtitle={
                   data.stat_upcoming_escalations > 0
                     ? `${data.stat_upcoming_escalations} ${t("dashboard.upcoming")}`
@@ -171,7 +171,7 @@ export function Dashboard() {
               />
             </Link>
           </GridItem>
-          <GridItem span={4} md={6} sm={12}>
+          <GridItem span={6} xl={3}>
             <Link
               to={scopedLink("/risk-acceptances?status=requested")}
               style={statLinkStyle}
@@ -180,13 +180,13 @@ export function Dashboard() {
                 label={t("dashboard.openRiskAcceptances")}
                 value={data.stat_open_risk_acceptances}
                 color={
-                  data.stat_open_risk_acceptances > 0 ? "#ec7a08" : undefined
+                  data.stat_open_risk_acceptances > 0 ? STAT_TEXT_COLORS.warning : undefined
                 }
                 accentClass="stat-card--warning"
               />
             </Link>
           </GridItem>
-          <GridItem span={4} md={6} sm={12}>
+          <GridItem span={6} xl={3}>
             <Link
               to={scopedLink("/vulnerabilities?fix_overdue=true")}
               style={statLinkStyle}
@@ -196,12 +196,12 @@ export function Dashboard() {
                   days: data.fix_overdue_threshold_days,
                 })}
                 value={data.stat_fix_overdue_cves}
-                color={data.stat_fix_overdue_cves > 0 ? "#c9190b" : undefined}
+                color={data.stat_fix_overdue_cves > 0 ? STAT_TEXT_COLORS.danger : undefined}
                 accentClass="stat-card--danger"
               />
             </Link>
           </GridItem>
-          <GridItem span={4} md={6} sm={12}>
+          <GridItem span={6} xl={3}>
             <Link
               to={scopedLink("/vulnerabilities?remediation_status=in_progress")}
               style={statLinkStyle}
@@ -209,12 +209,12 @@ export function Dashboard() {
               <StatCard
                 label={t("dashboard.inRemediation")}
                 value={data.stat_in_remediation}
-                color={data.stat_in_remediation > 0 ? "#0066cc" : undefined}
+                color={data.stat_in_remediation > 0 ? STAT_TEXT_COLORS.info : undefined}
                 accentClass="stat-card--info"
               />
             </Link>
           </GridItem>
-          <GridItem span={4} md={6} sm={12}>
+          <GridItem span={6} xl={3}>
             <Link
               to={scopedLink("/vulnerabilities?kev_only=1")}
               style={statLinkStyle}
@@ -222,12 +222,12 @@ export function Dashboard() {
               <StatCard
                 label={t("dashboard.kevCves")}
                 value={data.stat_kev_cves}
-                color={data.stat_kev_cves > 0 ? "#c9190b" : undefined}
+                color={data.stat_kev_cves > 0 ? STAT_TEXT_COLORS.danger : undefined}
                 accentClass="stat-card--danger"
               />
             </Link>
           </GridItem>
-          <GridItem span={4} md={6} sm={12}>
+          <GridItem span={6} xl={3}>
             <Link
               to={scopedLink("/vulnerabilities?ransomware_only=1")}
               style={statLinkStyle}
@@ -235,7 +235,7 @@ export function Dashboard() {
               <StatCard
                 label={t("dashboard.ransomwareCves")}
                 value={data.stat_ransomware_cves}
-                color={data.stat_ransomware_cves > 0 ? "#c9190b" : undefined}
+                color={data.stat_ransomware_cves > 0 ? STAT_TEXT_COLORS.danger : undefined}
                 accentClass="stat-card--danger"
               />
             </Link>
@@ -255,7 +255,7 @@ export function Dashboard() {
 
           {/* EPSS Risk Matrix */}
           {data.epss_matrix.length > 0 && (
-            <GridItem span={isSecTeam ? 8 : 12}>
+            <GridItem span={12} xl={isSecTeam ? 8 : 12}>
               <Card>
                 <ChartCardTitle
                   title={t("dashboard.epssMatrix")}
@@ -267,6 +267,10 @@ export function Dashboard() {
                     onDotClick={(cveId) =>
                       navigate(scopedLink(`/vulnerabilities/${cveId}`))
                     }
+                    criticalZoneHref={scopedLink(
+                      `/vulnerabilities?cvss_min=${CVSS_ZONE_THRESHOLD}&epss_min=${EPSS_ZONE_THRESHOLD}&sort_by=epss_probability&sort_desc=1`,
+                    )}
+                    allCvesHref={scopedLink("/vulnerabilities?sort_by=epss_probability&sort_desc=1")}
                   />
                 </CardBody>
               </Card>
@@ -275,7 +279,7 @@ export function Dashboard() {
 
           {/* Risk Acceptance Pipeline (sec team only) */}
           {isSecTeam && (
-            <GridItem span={4}>
+            <GridItem span={12} xl={4}>
               <Card style={{ height: "100%" }}>
                 <ChartCardTitle
                   title={t("dashboard.pipeline")}
@@ -329,7 +333,7 @@ export function Dashboard() {
           )}
 
           {/* Severity Distribution */}
-          <GridItem span={6}>
+          <GridItem span={12} md={6}>
             <Card style={{ height: "100%", overflow: "visible" }}>
               <ChartCardTitle
                 title={t("dashboard.severityDistribution")}
@@ -349,7 +353,7 @@ export function Dashboard() {
           {/* Fixability Donut */}
           {(data.fixability_breakdown.fixable > 0 ||
             data.fixability_breakdown.unfixable > 0) && (
-            <GridItem span={6}>
+            <GridItem span={12} md={6}>
               <FixabilityDonut
                 data={data.fixability_breakdown}
                 onSegmentClick={(fixable) =>
@@ -368,6 +372,9 @@ export function Dashboard() {
                   navigate(
                     scopedLink(`/vulnerabilities?ns=${encodeURIComponent(namespace)}&severity=${severity}`),
                   )
+                }
+                namespaceHref={(namespace) =>
+                  scopedLink(`/vulnerabilities?ns=${encodeURIComponent(namespace)}`)
                 }
               />
             </GridItem>
@@ -394,7 +401,7 @@ export function Dashboard() {
 
           {/* CVE Aging Distribution */}
           {data.aging_distribution.some((b) => b.count > 0) && (
-            <GridItem span={isSecTeam ? 6 : 12}>
+            <GridItem span={12} lg={isSecTeam ? 6 : 12}>
               <AgingDistribution
                 data={data.aging_distribution}
                 onBucketClick={(ageMin, ageMax) => {
@@ -410,7 +417,7 @@ export function Dashboard() {
 
           {/* MTTR by Severity (sec-team audit KPI only) */}
           {isSecTeam && (
-            <GridItem span={6}>
+            <GridItem span={12} lg={6}>
               <MttrChart data={data.mttr_by_severity} />
             </GridItem>
           )}

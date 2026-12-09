@@ -18,6 +18,7 @@ import {
   chartTooltipStyle,
   chartTooltipWrapperStyle,
 } from "../../tokens";
+import { formatCount } from "../../utils/format";
 import { ChartCardTitle } from "./ChartCardTitle";
 
 interface MttrChartProps {
@@ -25,7 +26,7 @@ interface MttrChartProps {
 }
 
 export function MttrChart({ data }: MttrChartProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   const severityLabels = [
     t("severity.0"),
@@ -34,14 +35,6 @@ export function MttrChart({ data }: MttrChartProps) {
     t("severity.3"),
     t("severity.4"),
   ];
-
-  const severityColorMap: Record<number, string> = {
-    0: "#8a8d90",
-    1: "#2b9af3",
-    2: "#ec7a08",
-    3: "#c9190b",
-    4: "#7d1007",
-  };
 
   const formatMttr = (days: number): string => {
     if (days >= 1) return `${Math.round(days)} ${t("dashboard.mttrDays")}`;
@@ -52,11 +45,14 @@ export function MttrChart({ data }: MttrChartProps) {
 
   const hasData = data.some((m) => m.count > 0);
 
-  const mttrData = data.map((m) => ({
-    ...m,
-    label: severityLabels[m.severity] || severityLabels[0],
-    fill: severityColorMap[m.severity] || severityColorMap[0],
-  }));
+  // Critical first, like every other dashboard severity chart.
+  const mttrData = [...data]
+    .sort((a, b) => b.severity - a.severity)
+    .map((m) => ({
+      ...m,
+      label: severityLabels[m.severity] || severityLabels[0],
+      fill: CHART_SEVERITY_COLORS[m.severity] ?? CHART_SEVERITY_COLORS[0],
+    }));
 
   return (
     <Card style={{ overflow: "visible", height: "100%" }}>
@@ -90,7 +86,7 @@ export function MttrChart({ data }: MttrChartProps) {
               contentStyle={chartTooltipStyle}
               wrapperStyle={chartTooltipWrapperStyle}
               formatter={(value, _name, props) => [
-                `${formatMttr(value as number)} (${(props.payload as { count: number }).count} ${t("dashboard.mttrCount")})`,
+                `${formatMttr(value as number)} (${formatCount((props.payload as { count: number }).count, i18n.language)} ${t("dashboard.mttrCount")})`,
                 (props.payload as { label: string }).label,
               ]}
             />

@@ -37,6 +37,28 @@
   position: relative;
 }
 
+/* Masthead action row: wraps instead of widening the page on narrow screens. */
+.app-masthead-actions {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px 16px;
+  padding-right: 16px;
+}
+
+@media (max-width: 47.99rem) {
+  .app-masthead-actions {
+    column-gap: 4px;
+    padding-right: 0;
+  }
+
+  .app-masthead-username {
+    display: none;
+  }
+}
+
 /* ── Page sidebar: dark nav panel, like OpenShift Console ────────────── */
 .pf-v6-c-page__sidebar {
   background-color: #1b1d21;
@@ -271,7 +293,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .pf-v6-c-page__main-section,
-  .pf-v6-l-grid > * {
+  .pf-v6-l-grid > *,
+  .skeleton-card,
+  .skeleton-chart {
     animation: none;
   }
 }
@@ -350,6 +374,109 @@
 
 :root.pf-v6-theme-dark .stat-card-label {
   color: var(--pf-t--global--text--color--regular);
+}
+
+/* Accent text for stat numbers and subtitles. The accent hues (DESIGN.md) are
+   too light or too dark as text on one of the themes; these keep >= 4.5:1 on
+   the card background in both. Borders and fills keep the original hues. */
+:root {
+  --app-text-color-danger: #c9190b;
+  --app-text-color-warning: #9e4a06; /* PF orange-60; Ember Orange is 2.9:1 on white */
+  --app-text-color-info: #0066cc;
+  --app-text-color-epss: #96640f; /* PF yellow-60; EPSS Gold is 2.0:1 on white */
+}
+
+:root.pf-v6-theme-dark {
+  --app-text-color-danger: #f56e6e; /* PF red-40 */
+  --app-text-color-warning: #f5921b; /* PF orange-40 */
+  --app-text-color-info: #4394e5; /* PF blue-40 */
+  --app-text-color-epss: #f0ab00;
+}
+
+.chart-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.chart-legend.chart-legend--top {
+  justify-content: flex-start;
+  margin: 0 0 8px;
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 12px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  color: var(--pf-t--global--text--color--regular);
+}
+
+.chart-legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+button.chart-legend__item {
+  cursor: pointer;
+}
+
+button.chart-legend__item:hover {
+  background: var(--pf-t--global--background--color--secondary--hover);
+}
+
+button.chart-legend__item:focus-visible,
+.chart-axis-link:focus-visible {
+  outline: 2px solid var(--pf-t--global--border--color--clicked);
+  outline-offset: 2px;
+}
+
+.chart-legend__swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.chart-tooltip {
+  display: grid;
+  gap: 2px;
+  padding: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-tooltip__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chart-legend__count {
+  font-variant-numeric: tabular-nums;
+  color: var(--pf-t--global--text--color--subtle);
+}
+
+.chart-axis-link {
+  cursor: pointer;
+}
+
+.chart-axis-link:hover text {
+  text-decoration: underline;
 }
 
 

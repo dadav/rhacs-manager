@@ -474,7 +474,11 @@ async def compute_remediation_status(
     for rem in all_remediations:
         rem_by_cve.setdefault(rem.cve_id, []).append((rem.cluster_name, rem.namespace, rem.status))
 
-    cve_ns_map = await sx.get_cve_namespace_cluster_map(sx_db, cve_ids, ns_for_queries or None)
+    # A CVE without remediations is "unremediated" whatever its affected pairs
+    # are, so StackRox is asked only about CVEs that have remediations.
+    cve_ns_map: dict[str, set[tuple[str, str]]] = {}
+    if rem_by_cve:
+        cve_ns_map = await sx.get_cve_namespace_cluster_map(sx_db, sorted(rem_by_cve), ns_for_queries or None)
 
     statuses: dict[str, str] = {}
     for cve_id in cve_ids:

@@ -14,6 +14,7 @@ import { useTranslation } from "react-i18next";
 import type { CveListItem, FixFirstExcluded } from "../../types";
 import { SeverityBadge } from "../common/SeverityBadge";
 import { EpssBadge } from "../common/EpssBadge";
+import { formatCount } from "../../utils/format";
 import { ChartCardTitle } from "./ChartCardTitle";
 
 interface FixFirstListProps {
@@ -49,7 +50,7 @@ function FixFirstEmpty({ excluded }: { excluded: FixFirstExcluded }) {
 
 export function FixFirstList({ data, excluded }: FixFirstListProps) {
   const scopedLink = useScopedLink();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   if (data.length === 0) {
     return (
@@ -77,18 +78,18 @@ export function FixFirstList({ data, excluded }: FixFirstListProps) {
             <Thead>
               <Tr>
                 <Th>CVE</Th>
-                <Th>{t("dashboard.fixFirstSeverity")}</Th>
+                <Th modifier="wrap">{t("dashboard.fixFirstSeverity")}</Th>
                 <Th>EPSS</Th>
-                <Th style={{ textAlign: "right" }}>
+                <Th modifier="wrap" style={{ textAlign: "right" }}>
                   {t("dashboard.fixFirstDeployments")}
                 </Th>
-                <Th>{t("dashboard.fixFirstFix")}</Th>
+                <Th modifier="wrap">{t("dashboard.fixFirstFix")}</Th>
               </Tr>
             </Thead>
             <Tbody>
               {data.map((cve) => (
                 <Tr key={cve.cve_id}>
-                  <Td>
+                  <Td dataLabel="CVE">
                     <Link
                       to={scopedLink(`/vulnerabilities/${cve.cve_id}`)}
                       style={{ fontWeight: 700 }}
@@ -102,16 +103,19 @@ export function FixFirstList({ data, excluded }: FixFirstListProps) {
                       </span>
                     )}
                   </Td>
-                  <Td>
+                  <Td dataLabel={t("dashboard.fixFirstSeverity")}>
                     <SeverityBadge severity={cve.severity} />
                   </Td>
-                  <Td>
+                  <Td dataLabel="EPSS">
                     <EpssBadge value={cve.epss_probability} />
                   </Td>
-                  <Td style={{ textAlign: "right" }}>
-                    {cve.affected_deployments}
+                  <Td
+                    dataLabel={t("dashboard.fixFirstDeployments")}
+                    style={{ textAlign: "right" }}
+                  >
+                    {formatCount(cve.affected_deployments, i18n.language)}
                   </Td>
-                  <Td>
+                  <Td dataLabel={t("dashboard.fixFirstFix")}>
                     {cve.fixable ? (
                       <Label color="green" isCompact>
                         {t("dashboard.fixFirstFixAvailable")}

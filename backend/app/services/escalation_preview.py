@@ -121,11 +121,8 @@ async def compute_upcoming_escalations(
             continue
         existing_escalations.setdefault(cve_id, set()).add(level)
 
-    # Get CVEs from StackRox (filtered by thresholds)
-    if namespaces is not None:
-        cves = await sx.get_cves_for_namespaces(sx_db, namespaces, min_cvss, min_epss, always_show)
-    else:
-        cves = await sx.get_all_cves(sx_db, min_cvss, min_epss, always_show)
+    # CVEs visible in scope under the global thresholds (None = org-wide).
+    cves = await sx.get_cve_escalation_inputs(sx_db, namespaces, min_cvss, min_epss, always_show)
 
     # Mirror the scheduler: a CVE is upcoming only if at least one location in
     # scope survives escalation_candidate_rows, and its deadline anchors come from
@@ -139,7 +136,10 @@ async def compute_upcoming_escalations(
             if namespaces is not None
             else [(r["namespace"], r["cluster_name"]) for r in await sx.list_namespaces(sx_db)]
         )
-        location_rows = await sx.get_cves_by_namespace_detail(sx_db, scope_pairs, min_cvss, min_epss, always_show)
+        # Only CVEs in `cves` can become upcoming, so locations of other CVEs are skipped.
+        location_rows = await sx.get_cves_by_namespace_detail(
+            sx_db, scope_pairs, min_cvss, min_epss, always_show, cve_ids=[cve["cve_id"] for cve in cves]
+        )
         anchors = _anchors_by_cve(escalation_candidate_rows(location_rows, accepted_ids, cve_rules, component_rules))
         cves = [{**cve, **anchors[cve["cve_id"]]} for cve in cves if cve["cve_id"] in anchors]
 

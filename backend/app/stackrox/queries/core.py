@@ -5,7 +5,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..component_source import OS_SOURCE_CODE, embedded_in, source_name
 from ..effective_scores import effective_score_params, feed_score
-from ._common import CVE_ROWS_CTE, FIXED_BY_CANDIDATES_SQL, ORIGINS_SQL, _namespace_filter, _row_with_fixed_by
+from ._common import (
+    CVE_ROWS_CTE,
+    EFFECTIVE_THRESHOLD_PRUNE,
+    FIXED_BY_CANDIDATES_SQL,
+    ORIGINS_SQL,
+    _namespace_filter,
+    _row_with_fixed_by,
+)
 
 
 async def get_cves_for_namespaces(
@@ -379,6 +386,8 @@ async def get_all_cves(
 ) -> list[dict]:
     """All CVEs across all namespaces — for sec team."""
     always_show = list(always_show_cve_ids or [])
+    # Without a positive threshold the prune cannot drop a row and only costs time.
+    prune_clause = f"WHERE {EFFECTIVE_THRESHOLD_PRUNE}" if min_cvss > 0 or min_epss > 0 else ""
 
     sql = text(f"""
         WITH {CVE_ROWS_CTE}
@@ -400,6 +409,7 @@ async def get_all_cves(
         FROM deployments d
         JOIN cve_rows ic ON ic.deployments_id = d.id
         LEFT JOIN image_component_v2 comp ON comp.id = ic.componentid
+        {prune_clause}
         GROUP BY ic.cvebaseinfo_cve
         HAVING (
             (

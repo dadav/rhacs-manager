@@ -63,6 +63,31 @@
           "id": "audit-risk-acceptance-expiry",
           "kind": "improvement",
           "text": "The automatic expiry of an approved risk acceptance now appears in the audit log (action \"Risk acceptance expired\", without a user)."
+        },
+        {
+          "id": "dashboard-responsive-layout",
+          "kind": "improvement",
+          "text": "The dashboard now adapts to narrow screens: key figures show in two columns on phones and four on wide screens, charts stack on narrow screens, and the \"What to fix first\" and cluster heatmap tables label each value with its column on phones. The header wraps on narrow screens instead of widening the page."
+        },
+        {
+          "id": "dashboard-accessible-charts",
+          "kind": "improvement",
+          "text": "Easier-to-use dashboard: the legends of the \"CVEs by severity\" and \"Fixability Breakdown\" charts now show the count per category and can be activated with the keyboard to open the filtered CVE list. Namespace names in the \"Top 10 affected namespaces\" chart are links. Colored figures and legends are easier to read in light and dark mode, and large numbers have thousands separators."
+        },
+        {
+          "id": "epss-matrix-layout",
+          "kind": "improvement",
+          "text": "The EPSS Risk Matrix is easier to read: the EPSS axis spreads out the crowded range below 10%, zone labels no longer overlap, and a legend shows the count per severity. Two links below the matrix lead by keyboard to the CVEs in the critical risk zone and to the vulnerability list sorted by EPSS."
+        },
+        {
+          "id": "dashboard-chart-consistency",
+          "kind": "improvement",
+          "text": "More consistent dashboard charts: \"Top 10 affected namespaces\" and \"Mean Time to Remediate by Severity\" now use the same severity colors and order as the other charts, starting with Critical, so Critical and High are easy to tell apart. Axes and tooltips show numbers with thousands separators, and the \"CVE totals over time\" tooltip appears in your selected language. \"CVEs by severity\" and \"Fixability Breakdown\" appear faster. If you have enabled reduced motion in your operating system, the dashboard skips animations."
+        },
+        {
+          "id": "dashboard-faster-loading",
+          "kind": "improvement",
+          "text": "The dashboard loads much faster, especially with many CVEs. The \"Vulnerabilities\" page also loads faster for large numbers of CVEs."
         }
       ]
     },

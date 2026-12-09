@@ -349,6 +349,28 @@ async def test_threshold_preview_matches_list(sx_session):
     assert preview["visible_cves"] == len(all_cves)
 
 
+@pytest.mark.parametrize(
+    ("min_cvss", "min_epss", "always_show"),
+    [(0.0, 0.0, set()), (7.0, 0.1, set()), (7.0, 0.1, {"CVE-EPSS", "CVE-DOWN"}), (0.0, 0.6, set())],
+)
+async def test_org_wide_list_threshold_prune_matches_union_of_scopes(sx_session, min_cvss, min_epss, always_show):
+    # get_all_cves prunes rows by effective score before grouping; membership must
+    # equal the union of the scoped queries, which never prune.
+    union = {
+        cve_id
+        for scope in (TEAM_A, TEAM_B)
+        for cve_id in _by_id(await sx.get_cves_for_namespaces(sx_session, scope, min_cvss, min_epss, always_show))
+    }
+    org = _by_id(await sx.get_all_cves(sx_session, min_cvss, min_epss, always_show))
+    assert org.keys() == union
+    if (min_cvss, min_epss) == (7.0, 0.1):
+        # Stale raw 8.1 must not keep CVE-DOWN (effective 5.0); stale raw 0.0 must not drop CVE-STALE (8.1).
+        assert ("CVE-DOWN" in org) == ("CVE-DOWN" in always_show)
+        assert "CVE-STALE" in org
+        # No map entry: raw scores decide, the prune never drops these.
+        assert {"CVE-NULL", "CVE-LEGACY"} <= org.keys()
+
+
 async def test_without_loaded_map_queries_use_raw_scores(sx_session):
     effective_scores.set_effective_scores([])
     cves = _by_id(await sx.get_cves_for_namespaces(sx_session, TEAM_A, 0.0, 0.0, set()))

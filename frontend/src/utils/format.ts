@@ -1,4 +1,4 @@
-// Shared date/CVSS/EPSS formatting helpers.
+// Shared date/count/CVSS/EPSS formatting helpers.
 // `lang` is the active i18n language (e.g. i18n.language); only 'de' vs anything else matters.
 
 export function formatDate(iso: string | null | undefined, lang: string): string {
@@ -17,4 +17,16 @@ export function formatCvss(score: number): string {
 
 export function formatEpssPercent(score: number): string {
   return `${(score * 100).toFixed(1)}%`
+}
+
+// Compact chart axis date ("dd.mm."), taking a plain YYYY-MM-DD day in local time.
+export function formatDayMonth(isoDay: string, lang: string): string {
+  const parts = new Intl.DateTimeFormat(lang, { day: '2-digit', month: '2-digit' }).formatToParts(
+    new Date(`${isoDay}T00:00:00`),
+  )
+  return `${parts.find(part => part.type === 'day')?.value}.${parts.find(part => part.type === 'month')?.value}.`
+}
+
+export function formatCount(value: number, lang: string): string {
+  return value.toLocaleString(lang === 'de' ? 'de-DE' : 'en-US')
 }

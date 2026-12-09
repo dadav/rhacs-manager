@@ -46,11 +46,12 @@ def _cve(cve_id):
 
 
 def _patch(monkeypatch, *, cve_rules, component_rules, captured):
-    async def get_cves_for_namespaces(sx_db, ns, min_cvss, min_epss, always_show):
+    async def get_cve_escalation_inputs(sx_db, ns, min_cvss, min_epss, always_show):
         return [_cve("CVE-COVERED"), _cve("CVE-PARTIAL"), _cve("CVE-FREE")]
 
-    async def get_cves_by_namespace_detail(sx_db, ns, min_cvss, min_epss, always_show):
+    async def get_cves_by_namespace_detail(sx_db, ns, min_cvss, min_epss, always_show, *, cve_ids=None):
         captured["detail_namespaces"] = list(ns)
+        captured["detail_cve_ids"] = cve_ids
         return [
             {**_cve(cve_id), "namespace": namespace, "cluster_name": cluster, "components": []}
             for cve_id in ("CVE-COVERED", "CVE-PARTIAL", "CVE-FREE")
@@ -60,7 +61,7 @@ def _patch(monkeypatch, *, cve_rules, component_rules, captured):
     async def load_approved_suppression_rules(app_db):
         return cve_rules, component_rules
 
-    monkeypatch.setattr(svc.sx, "get_cves_for_namespaces", get_cves_for_namespaces)
+    monkeypatch.setattr(svc.sx, "get_cve_escalation_inputs", get_cve_escalation_inputs)
     monkeypatch.setattr(svc.sx, "get_cves_by_namespace_detail", get_cves_by_namespace_detail)
     monkeypatch.setattr(svc, "load_approved_suppression_rules", load_approved_suppression_rules)
 
@@ -80,6 +81,8 @@ async def test_fully_covered_cve_is_not_upcoming_but_partly_covered_is(monkeypat
 
     assert sorted(u.cve_id for u in upcoming) == ["CVE-FREE", "CVE-PARTIAL"]
     assert captured["detail_namespaces"] == TEAM
+    # Locations are read only for CVEs the CVE-level query returned.
+    assert captured["detail_cve_ids"] == ["CVE-COVERED", "CVE-PARTIAL", "CVE-FREE"]
 
 
 @pytest.mark.asyncio
@@ -99,10 +102,10 @@ async def test_deadline_comes_from_unsuppressed_locations_only(monkeypatch):
     window); unsuppressed b@c1 is 5 days old, so level 1 is due in ~5 days."""
     now = datetime.utcnow()
 
-    async def get_cves_for_namespaces(sx_db, ns, min_cvss, min_epss, always_show):
+    async def get_cve_escalation_inputs(sx_db, ns, min_cvss, min_epss, always_show):
         return [{**_cve("CVE-MIXED"), "first_seen": now - timedelta(days=12)}]
 
-    async def get_cves_by_namespace_detail(sx_db, ns, min_cvss, min_epss, always_show):
+    async def get_cves_by_namespace_detail(sx_db, ns, min_cvss, min_epss, always_show, *, cve_ids=None):
         return [
             {
                 "cve_id": "CVE-MIXED",
@@ -125,7 +128,7 @@ async def test_deadline_comes_from_unsuppressed_locations_only(monkeypatch):
     async def load_approved_suppression_rules(app_db):
         return [_scoped_rule("CVE-MIXED", [("a", "c1")])], []
 
-    monkeypatch.setattr(svc.sx, "get_cves_for_namespaces", get_cves_for_namespaces)
+    monkeypatch.setattr(svc.sx, "get_cve_escalation_inputs", get_cve_escalation_inputs)
     monkeypatch.setattr(svc.sx, "get_cves_by_namespace_detail", get_cves_by_namespace_detail)
     monkeypatch.setattr(svc, "load_approved_suppression_rules", load_approved_suppression_rules)
 

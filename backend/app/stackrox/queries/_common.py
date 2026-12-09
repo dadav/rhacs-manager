@@ -99,6 +99,28 @@ CVE_ROWS_CTE = (
 )
 
 
+# Row-level WHERE pruning for org-wide queries that GROUP BY CVE and filter with
+# the threshold HAVING (MAX cvss >= :min_cvss AND MAX epss >= :min_epss, OR
+# always_show). It drops only rows of CVEs whose effective cvss and epss are both
+# known and fail the thresholds: cve_rows puts the same per-CVE effective value on
+# every row of such a CVE, so all its groups fail the HAVING anyway. CVEs without
+# effective scores (raw per-row values) are never pruned, and the HAVING stays
+# authoritative. Needs :min_cvss, :min_epss and :always_show bound.
+# Org-wide only: with a namespace filter the planner evaluates it before the
+# namespace join and scans every image_cves_v2 row (measured ~2x slower on a
+# 15-namespace scope).
+EFFECTIVE_THRESHOLD_PRUNE = """(
+            ic.cvebaseinfo_cve = ANY(:always_show)
+            OR NOT EXISTS (
+                SELECT 1 FROM effective_scores es_prune
+                WHERE es_prune.cve = ic.cvebaseinfo_cve
+                  AND es_prune.cvss IS NOT NULL
+                  AND es_prune.epss IS NOT NULL
+                  AND NOT (es_prune.cvss >= :min_cvss AND es_prune.epss >= :min_epss)
+            )
+        )"""
+
+
 def _namespace_filter(namespaces: list[tuple[str, str]], prefix: str = "ns") -> tuple[str, dict[str, str]]:
     """Build a parameterized SQL fragment for namespace filtering.
 

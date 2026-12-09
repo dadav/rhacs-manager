@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { CSSProperties } from "react";
 import type { ClusterHeatmapRow } from "../../types";
 import { HEATMAP_RGB, HEATMAP_SEVERITY_INDEX } from "../../tokens";
+import { formatCount } from "../../utils/format";
 import { ChartCardTitle } from "./ChartCardTitle";
 
 const HEATMAP_COLS = [
@@ -37,7 +38,7 @@ export function ClusterHeatmap({
   onClusterClick,
   onCellClick,
 }: ClusterHeatmapProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const severityLabels = [
     t("severity.0"),
     t("severity.1"),
@@ -59,7 +60,7 @@ export function ClusterHeatmap({
               <Tr>
                 <Th>{t("common.cluster")}</Th>
                 {severityLabels.map((l) => (
-                  <Th key={l} style={{ textAlign: "right" }}>
+                  <Th key={l} modifier="wrap" style={{ textAlign: "right" }}>
                     {l}
                   </Th>
                 ))}
@@ -71,7 +72,10 @@ export function ClusterHeatmap({
             <Tbody>
               {data.map((row) => (
                 <Tr key={row.cluster}>
-                  <Td style={{ fontFamily: "monospace", padding: 0 }}>
+                  <Td
+                    dataLabel={t("common.cluster")}
+                    style={{ fontFamily: "monospace", padding: 0 }}
+                  >
                     <button
                       type="button"
                       onClick={() => onClusterClick(row.cluster)}
@@ -95,6 +99,7 @@ export function ClusterHeatmap({
                     return (
                       <Td
                         key={col}
+                        dataLabel={severityLabels[severityIndex]}
                         style={{
                           textAlign: "right",
                           padding: val > 0 ? 0 : undefined,
@@ -121,7 +126,7 @@ export function ClusterHeatmap({
                               textAlign: "right",
                             }}
                           >
-                            {val}
+                            {formatCount(val, i18n.language)}
                           </button>
                         ) : (
                           "–"
@@ -130,6 +135,7 @@ export function ClusterHeatmap({
                     );
                   })}
                   <Td
+                    dataLabel={t("common.total")}
                     style={{
                       textAlign: "right",
                       fontWeight: 700,
@@ -148,7 +154,7 @@ export function ClusterHeatmap({
                         fontWeight: 700,
                       }}
                     >
-                      {row.total}
+                      {formatCount(row.total, i18n.language)}
                     </button>
                   </Td>
                 </Tr>

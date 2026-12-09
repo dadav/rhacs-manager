@@ -56,8 +56,17 @@ vi.mock('../components/charts/SeverityDonut', () => ({
   ),
 }))
 vi.mock('../components/dashboard/NamespaceBreakdown', () => ({
-  NamespaceBreakdown: ({ onBarClick }: { onBarClick: (namespace: string, severity: number) => void }) => (
-    <button onClick={() => onBarClick('payments', 3)}>namespace-drilldown</button>
+  NamespaceBreakdown: ({
+    onBarClick,
+    namespaceHref,
+  }: {
+    onBarClick: (namespace: string, severity: number) => void
+    namespaceHref: (namespace: string) => string
+  }) => (
+    <>
+      <button onClick={() => onBarClick('payments', 3)}>namespace-drilldown</button>
+      <span data-testid="namespace-href">{namespaceHref('payments')}</span>
+    </>
   ),
 }))
 vi.mock('../components/charts/NewCvesBarChart', () => ({ NewCvesBarChart: () => null }))
@@ -268,6 +277,14 @@ describe('scope-preserving navigation', () => {
     fireEvent.click(screen.getByText('namespace-drilldown'))
 
     expect(currentLocation()).toBe('/vulnerabilities?ns=payments&severity=3&ignore_thresholds=1')
+  })
+
+  it('dashboard: namespace label link keeps the scope and overrides the sidebar namespace', () => {
+    renderAt('/dashboard?ns=billing&ignore_thresholds=1', <Dashboard />)
+
+    expect(screen.getByTestId('namespace-href')).toHaveTextContent(
+      '/vulnerabilities?ns=payments&ignore_thresholds=1',
+    )
   })
 })
 

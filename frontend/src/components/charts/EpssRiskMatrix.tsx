@@ -10,23 +10,40 @@ import {
   Tooltip,
   XAxis,
   YAxis,
+  ZAxis,
 } from 'recharts'
+import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { formatCvss, formatEpssPercent } from '../../utils/format'
+import { CHART_SEVERITY_COLORS, STAT_TEXT_COLORS } from '../../tokens'
 import { Severity } from '../../types'
 import type { EpssMatrixPoint } from '../../types'
+import { ChartLegend } from './ChartLegend'
 
-const DOT_COLORS: Record<number, string> = {
-  [Severity.CRITICAL]: '#c9190b',
-  [Severity.IMPORTANT]: '#ec7a08',
-  [Severity.MODERATE]: '#f0ab00',
-  [Severity.LOW]: '#0066cc',
-  [Severity.UNKNOWN]: '#8a8d90',
-}
+// Zone boundaries. The drilldown links rely on the CVE list's inclusive
+// `cvss_min` / `epss_min` filters, so a point on a boundary belongs to the
+// upper zone here as well.
+export const EPSS_ZONE_THRESHOLD = 0.1
+export const CVSS_ZONE_THRESHOLD = 7
+
+// EPSS piles up near 0; a square-root axis gives the low range room while
+// keeping 0 and 100 % at the ends. Ticks include the zone threshold.
+const EPSS_TICKS = [0, 0.01, EPSS_ZONE_THRESHOLD, 0.25, 0.5, 1]
+const CVSS_TICKS = [0, 2, 4, CVSS_ZONE_THRESHOLD, 10]
+
+const SEVERITY_ORDER = [Severity.CRITICAL, Severity.IMPORTANT, Severity.MODERATE, Severity.LOW, Severity.UNKNOWN]
+
+const AXIS_COLOR = 'var(--pf-t--global--text--color--subtle, #8a8d90)'
+const GRID_COLOR = 'var(--pf-t--global--border--color--default, #444548)'
+const LABEL_HALO = { stroke: 'var(--pf-t--global--background--color--primary--default, #fff)', strokeWidth: 3 }
 
 interface Props {
   data: EpssMatrixPoint[]
   onDotClick?: (cveId: string) => void
+  // CVE list targets for the keyboard path to the plotted CVEs. The caller
+  // builds them so the sidebar scope and threshold opt-out carry over.
+  criticalZoneHref?: string
+  allCvesHref?: string
 }
 
 interface TooltipPayload {
@@ -55,16 +72,22 @@ export function EpssMatrixTooltip({ active, payload }: { active?: boolean; paylo
   )
 }
 
-export function EpssRiskMatrix({ data, onDotClick }: Props) {
+export function isCriticalZone(point: Pick<EpssMatrixPoint, 'cvss' | 'epss'>): boolean {
+  return point.cvss >= CVSS_ZONE_THRESHOLD && point.epss >= EPSS_ZONE_THRESHOLD
+}
+
+export function EpssRiskMatrix({ data, onDotClick, criticalZoneHref, allCvesHref }: Props) {
   const { t } = useTranslation()
 
-  const severityLabels = [t('severity.0'), t('severity.1'), t('severity.2'), t('severity.3'), t('severity.4')]
-
+  // Only the critical zone is tinted: the dots already carry severity color,
+  // and large tinted fields hid same-hued dots (gold on gold, blue on blue).
+  // The other zones are named by their label color: severity orange for high
+  // CVSS, EPSS gold for high likelihood (DESIGN.md "Gold Is Not Orange").
   const zones = [
-    { x1: 0,   x2: 0.1, y1: 0, y2: 7,  fill: '#1e8f19', label: t('epssMatrix.lowRisk'),      labelFill: '#1e8f19' },
-    { x1: 0,   x2: 0.1, y1: 7, y2: 10, fill: '#ec7a08', label: t('epssMatrix.severe'),        labelFill: '#ec7a08' },
-    { x1: 0.1, x2: 1,   y1: 0, y2: 7,  fill: '#0066cc', label: t('epssMatrix.highLikelihood'), labelFill: '#0066cc' },
-    { x1: 0.1, x2: 1,   y1: 7, y2: 10, fill: '#c9190b', label: t('epssMatrix.criticalRisk'),  labelFill: '#c9190b' },
+    { x1: 0, x2: EPSS_ZONE_THRESHOLD, y1: 0, y2: CVSS_ZONE_THRESHOLD, label: t('epssMatrix.lowRisk'), labelColor: AXIS_COLOR },
+    { x1: 0, x2: EPSS_ZONE_THRESHOLD, y1: CVSS_ZONE_THRESHOLD, y2: 10, label: t('epssMatrix.severe'), labelColor: STAT_TEXT_COLORS.warning },
+    { x1: EPSS_ZONE_THRESHOLD, x2: 1, y1: 0, y2: CVSS_ZONE_THRESHOLD, label: t('epssMatrix.highLikelihood'), labelColor: STAT_TEXT_COLORS.epss },
+    { x1: EPSS_ZONE_THRESHOLD, x2: 1, y1: CVSS_ZONE_THRESHOLD, y2: 10, label: t('epssMatrix.criticalRisk'), labelColor: STAT_TEXT_COLORS.danger, fill: CHART_SEVERITY_COLORS[4] },
   ]
 
   const bySeverity = data.reduce<Record<number, EpssMatrixPoint[]>>((acc, p) => {
@@ -73,67 +96,94 @@ export function EpssRiskMatrix({ data, onDotClick }: Props) {
     return acc
   }, {})
 
-  const axisColor = 'var(--pf-t--global--text--color--subtle, #8a8d90)'
-  const gridColor = 'var(--pf-t--global--border--color--default, #444548)'
+  const criticalCount = data.filter(isCriticalZone).length
+
+  const legendItems = SEVERITY_ORDER
+    .filter(sev => bySeverity[sev]?.length)
+    .map(sev => ({
+      key: String(sev),
+      label: t(`severity.${sev}`),
+      color: CHART_SEVERITY_COLORS[sev],
+      count: bySeverity[sev].length,
+    }))
 
   return (
-    <div role="img" aria-label={`${t('dashboard.epssMatrix')}: ${t('dashboard.epssMatrixDescription')}`}>
-      <div style={{ fontSize: 11, color: 'var(--pf-t--global--text--color--subtle, #8a8d90)', marginBottom: 8, display: 'flex', gap: 16, flexWrap: 'wrap' }} aria-hidden="true">
-        {Object.entries(DOT_COLORS).map(([sev, color]) => (
-          <span key={sev} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-            <span style={{ width: 10, height: 10, borderRadius: '50%', background: color, display: 'inline-block' }} />
-            <span style={{ color: 'var(--pf-t--global--text--color--regular, inherit)' }}>
-              {severityLabels[Number(sev)]}
-            </span>
-          </span>
-        ))}
+    <div>
+      <ChartLegend items={legendItems} ariaLabel={t('epssMatrix.legend')} placement="top" />
+      <div role="img" aria-label={`${t('dashboard.epssMatrix')}: ${t('dashboard.epssMatrixDescription')}`}>
+        <ResponsiveContainer width="100%" height={300}>
+          <ScatterChart accessibilityLayer={false} margin={{ top: 12, right: 16, bottom: 20, left: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke={GRID_COLOR} />
+            <XAxis
+              type="number"
+              dataKey="epss"
+              name="EPSS"
+              scale="sqrt"
+              domain={[0, 1]}
+              ticks={EPSS_TICKS}
+              interval={0}
+              tickFormatter={v => `${Math.round(v * 100)}%`}
+              tick={{ fill: AXIS_COLOR, fontSize: 11 }}
+              label={{ value: 'EPSS', position: 'insideBottom', offset: -12, fontSize: 11, fill: AXIS_COLOR }}
+            />
+            <YAxis
+              type="number"
+              dataKey="cvss"
+              name="CVSS"
+              domain={[0, 10]}
+              ticks={CVSS_TICKS}
+              interval={0}
+              width={44}
+              tick={{ fill: AXIS_COLOR, fontSize: 11 }}
+              label={{ value: 'CVSS', angle: -90, position: 'insideLeft', offset: 8, fontSize: 11, fill: AXIS_COLOR }}
+            />
+            <ZAxis range={[36, 36]} />
+            <Tooltip content={<EpssMatrixTooltip />} />
+            {zones.map(z => (
+              <ReferenceArea
+                key={z.label}
+                x1={z.x1} x2={z.x2} y1={z.y1} y2={z.y2}
+                fill={z.fill ?? 'none'}
+                fillOpacity={z.fill ? 0.08 : 0}
+                label={{ value: z.label, fontSize: 11, fontWeight: 600, fill: z.labelColor, position: 'insideTopRight', halo: LABEL_HALO }}
+              />
+            ))}
+            <ReferenceLine x={EPSS_ZONE_THRESHOLD} stroke={STAT_TEXT_COLORS.epss} strokeDasharray="4 4" />
+            <ReferenceLine y={CVSS_ZONE_THRESHOLD} stroke={STAT_TEXT_COLORS.warning} strokeDasharray="4 4" />
+            {SEVERITY_ORDER.slice().reverse().filter(sev => bySeverity[sev]).map(sev => (
+              <Scatter
+                key={sev}
+                data={bySeverity[sev]}
+                fill={CHART_SEVERITY_COLORS[sev]}
+                fillOpacity={0.75}
+                // Thousands of points: an entry animation re-renders every dot per
+                // frame and blocks the main thread long enough to stall the other charts.
+                isAnimationActive={false}
+                style={onDotClick ? { cursor: 'pointer' } : undefined}
+                onClick={onDotClick ? (point) => {
+                  onDotClick((point as unknown as EpssMatrixPoint).cve_id)
+                } : undefined}
+              />
+            ))}
+          </ScatterChart>
+        </ResponsiveContainer>
       </div>
-      <ResponsiveContainer width="100%" height={280}>
-        <ScatterChart margin={{ top: 8, right: 20, bottom: 20, left: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
-          <XAxis
-            type="number"
-            dataKey="epss"
-            name="EPSS"
-            domain={[0, 1]}
-            tickFormatter={v => `${(v * 100).toFixed(0)}%`}
-            tick={{ fill: axisColor, fontSize: 11 }}
-            label={{ value: 'EPSS', position: 'insideBottom', offset: -10, fontSize: 11, fill: axisColor }}
-          />
-          <YAxis
-            type="number"
-            dataKey="cvss"
-            name="CVSS"
-            domain={[0, 10]}
-            tick={{ fill: axisColor, fontSize: 11 }}
-            label={{ value: 'CVSS', angle: -90, position: 'insideLeft', fontSize: 11, fill: axisColor }}
-          />
-          <Tooltip content={<EpssMatrixTooltip />} />
-          {zones.map(z => (
-            <ReferenceArea
-              key={z.label}
-              x1={z.x1} x2={z.x2} y1={z.y1} y2={z.y2}
-              fill={z.fill}
-              fillOpacity={0.12}
-              label={{ value: z.label, fontSize: 9, fill: z.labelFill, position: 'insideTopLeft', fontWeight: 600 }}
-            />
-          ))}
-          <ReferenceLine x={0.1} stroke="#ec7a08" strokeDasharray="4 4" label={{ value: 'EPSS 10%', fontSize: 10, fill: '#ec7a08' }} />
-          <ReferenceLine y={7}   stroke="#c9190b" strokeDasharray="4 4" label={{ value: 'CVSS 7',   fontSize: 10, fill: '#c9190b' }} />
-          {Object.entries(bySeverity).map(([sev, points]) => (
-            <Scatter
-              key={sev}
-              data={points}
-              fill={DOT_COLORS[Number(sev)] ?? '#8a8d90'}
-              fillOpacity={0.85}
-              style={onDotClick ? { cursor: 'pointer' } : undefined}
-              onClick={onDotClick ? (point) => {
-                onDotClick((point as unknown as EpssMatrixPoint).cve_id)
-              } : undefined}
-            />
-          ))}
-        </ScatterChart>
-      </ResponsiveContainer>
+      {(criticalZoneHref || allCvesHref) && (
+        <ul className="chart-links" aria-label={t('epssMatrix.cveLinks')}>
+          {criticalZoneHref && criticalCount > 0 && (
+            <li>
+              <Link to={criticalZoneHref}>
+                {t('epssMatrix.showCriticalZone')}
+              </Link>
+            </li>
+          )}
+          {allCvesHref && (
+            <li>
+              <Link to={allCvesHref}>{t('epssMatrix.showAllByEpss')}</Link>
+            </li>
+          )}
+        </ul>
+      )}
     </div>
   )
 }

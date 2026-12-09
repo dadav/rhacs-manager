@@ -15,14 +15,14 @@ export function DashboardSkeleton() {
       <PageSection>
         <Grid hasGutter>
           {[0, 1, 2, 3].map((i) => (
-            <GridItem span={3} key={i}>
+            <GridItem span={6} xl={3} key={i}>
               <Skeleton className="skeleton-card" />
             </GridItem>
           ))}
-          <GridItem span={6}>
+          <GridItem span={12} md={6}>
             <Skeleton className="skeleton-chart" />
           </GridItem>
-          <GridItem span={6}>
+          <GridItem span={12} md={6}>
             <Skeleton className="skeleton-chart" />
           </GridItem>
         </Grid>

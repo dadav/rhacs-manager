@@ -91,6 +91,14 @@ export const REMEDIATION_LABEL_COLORS: Record<
 };
 
 // Fixability colors
+// Theme-aware text colors for stat numbers (defined in openshift-theme.css).
+export const STAT_TEXT_COLORS = {
+  danger: "var(--app-text-color-danger)",
+  warning: "var(--app-text-color-warning)",
+  info: "var(--app-text-color-info)",
+  epss: "var(--app-text-color-epss)",
+} as const;
+
 export const FIXABLE_COLOR = "#1e8f19";
 export const UNFIXABLE_COLOR = "#c9190b";
 

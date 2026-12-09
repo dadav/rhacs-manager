@@ -19,6 +19,7 @@ import {
   chartTooltipStyle,
   chartTooltipWrapperStyle,
 } from "../../tokens";
+import { formatCount } from "../../utils/format";
 import { ChartCardTitle } from "./ChartCardTitle";
 
 const BUCKET_RANGES: Record<string, [number, number | undefined]> = {
@@ -38,7 +39,7 @@ export function AgingDistribution({
   data,
   onBucketClick,
 }: AgingDistributionProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   const agingData = data.map((b) => ({
     ...b,
@@ -59,10 +60,14 @@ export function AgingDistribution({
               dataKey="bucketLabel"
               tick={{ fontSize: 10, fill: CHART_TICK_FILL }}
             />
-            <YAxis tick={{ fontSize: 10, fill: CHART_TICK_FILL }} />
+            <YAxis
+              tick={{ fontSize: 10, fill: CHART_TICK_FILL }}
+              tickFormatter={(value: number) => formatCount(value, i18n.language)}
+            />
             <Tooltip
               contentStyle={chartTooltipStyle}
               wrapperStyle={chartTooltipWrapperStyle}
+              formatter={(value) => formatCount(Number(value), i18n.language)}
             />
             <Bar
               dataKey="count"

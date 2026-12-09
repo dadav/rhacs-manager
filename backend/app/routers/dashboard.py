@@ -43,8 +43,15 @@ from ..stackrox import queries as sx
 from ..stackrox.threat_signals import ThreatSignals
 from ._scope import narrow_namespaces
 
-# Limit concurrent StackRox DB sessions per request to avoid exhausting
-# Central DB's max_connections (100 shared with StackRox itself).
+# Limit concurrent StackRox DB sessions to avoid exhausting Central DB's
+# max_connections (100, shared with StackRox itself). The semaphore is per
+# process and shared by all dashboard requests of that process: a process holds
+# at most 3 guarded sessions plus, per running dashboard request, the unguarded
+# initial CVE-list session and the short MTTR severity lookup.
+# Measured 2026-12-09 (sec team, org-wide, 4-core local DB): limits 2-7 all took
+# ~30 s because the chart queries saturate the DB CPU; only 1 was slower. A
+# higher limit costs Central connections (and nears the engine pool's 3+5)
+# without gaining speed.
 _stackrox_semaphore = asyncio.Semaphore(3)
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
@@ -495,108 +502,121 @@ async def dashboard(
             )
         namespaces = narrow_namespaces(current_user.namespaces, cluster, namespace)
 
-    # Get prioritized CVEs (always shown)
-    prio_result = await app_db.execute(select(CvePriority))
-    priorities = {p.cve_id: p for p in prio_result.scalars().all()}
-
-    # Apply acceptances only where their scope overlaps the selected namespaces.
-    ra_pairs = None if current_user.can_see_all_namespaces and not has_scope else namespaces
-    acceptances = await load_applicable_acceptances(app_db, ra_pairs)
-
-    # One snapshot for the whole request labels the CVE lists and the KEV/ransomware
-    # stat cards. Threat signals never bypass the CVSS/EPSS floor.
-    signals = await require_threat_signals()
-    always_show = threshold_bypass_ids(priorities.keys(), acceptances.keys())
-
-    # Open a dedicated StackRox session for the initial CVE query and release
-    # it before the parallel phase so we don't hold an idle connection during
-    # asyncio.gather (which opens its own sessions via the semaphore).
-    async with StackRoxSessionLocal() as sx_db:
-        if current_user.can_see_all_namespaces and not has_scope:
-            cves = await sx.get_all_cves(sx_db, min_cvss, min_epss, always_show)
-            ns_list_for_queries = None
-        else:
-            cves = await sx.get_cves_for_namespaces(sx_db, namespaces, min_cvss, min_epss, always_show)
-            ns_list_for_queries = namespaces
-
-        # Drop CVEs fully covered by approved suppression rules so dashboard panels
-        # match the default /cves list (show_suppressed=False). The same set is fed
-        # into every chart query below to keep all panels internally consistent.
-        suppressed_cve_ids, _ = await compute_suppression_sets(
-            app_db,
-            sx_db,
-            current_user,
-            [c["cve_id"] for c in cves],
-            ns_list_for_queries,
-        )
-        if suppressed_cve_ids:
-            cves = [c for c in cves if c["cve_id"] not in suppressed_cve_ids]
-
-        # Remediation progress (scoped to the user's visible namespaces). This does
-        # NOT alter stat_total_cves or the chart datasets; it powers progress cards
-        # so a team member sees work move forward without changing the totals.
-        rem_status = await compute_remediation_status(app_db, sx_db, [c["cve_id"] for c in cves], ns_list_for_queries)
-
-    enriched = _enrich_cves(cves, priorities, acceptances, signals)
-    stat_kev_cves, stat_ransomware_cves = count_flagged([c["cve_id"] for c in cves], signals, rem_status)
-
-    # Stat cards
-    total = len(cves)
-    stat_in_remediation = sum(1 for v in rem_status.values() if v == "in_progress")
-    fixable_critical = sum(1 for c in cves if c.get("severity") == 4 and c.get("fixable"))
-
-    fix_overdue_threshold_days = settings.fix_overdue_threshold_days if settings else 30
-    fix_overdue_cutoff = datetime.now(UTC) - timedelta(days=fix_overdue_threshold_days)
-    fix_overdue = sum(1 for c in cves if _is_fix_overdue(c.get("fix_available_since"), fix_overdue_cutoff))
-
-    # Escalation count: current highest-level cases per (cve_id, cluster, namespace),
-    # scope-narrowed. Matches the /escalations/active/search workspace semantics.
-    escalations = await count_active_workspace(
-        app_db,
-        can_see_all=current_user.can_see_all_namespaces,
-        namespaces=namespaces,
-        cluster=cluster,
-        namespace=namespace,
-    )
-
-    # Open risk acceptances: sec team sees the global count; regular users only
-    # count RAs they can actually see in the /risk-acceptances list.
-    if current_user.is_sec_team:
-        open_ra_result = await app_db.execute(
-            select(func.count(RiskAcceptance.id)).where(RiskAcceptance.status == RiskStatus.requested)
-        )
-        open_ra = open_ra_result.scalar() or 0
-    else:
-        open_ra_rows = await app_db.execute(select(RiskAcceptance).where(RiskAcceptance.status == RiskStatus.requested))
-        open_ra = sum(1 for ra in open_ra_rows.scalars().all() if user_can_access_ra(current_user, ra))
-
-    # Run all chart queries + upcoming escalations + RA pipeline concurrently
+    org_wide = current_user.can_see_all_namespaces and not has_scope
+    ns_list_for_queries = None if org_wide else namespaces
     upcoming_ns = namespaces if (has_scope or not current_user.can_see_all_namespaces) else None
-    (
-        sev_dist,
-        ns_counts,
-        trend,
-        matrix_rows,
-        heatmap_rows,
-        aging_rows,
-        fixability_data,
-        cve_history_data,
-        upcoming_escalations,
-        risk_acceptance_pipeline,
-        mttr_data,
-    ) = await asyncio.gather(
-        _sx_severity_distribution(ns_list_for_queries, min_cvss, min_epss, always_show, suppressed_cve_ids),
-        _sx_cves_per_namespace(ns_list_for_queries, min_cvss, min_epss, always_show, suppressed_cve_ids),
-        _sx_cve_trend(ns_list_for_queries, min_cvss, min_epss, always_show, suppressed_cve_ids),
-        _sx_epss_risk_matrix(ns_list_for_queries, min_cvss, min_epss, always_show, suppressed_cve_ids),
-        _sx_cluster_heatmap(ns_list_for_queries, min_cvss, min_epss, always_show, suppressed_cve_ids),
-        _sx_cve_aging(ns_list_for_queries, min_cvss, min_epss, always_show, suppressed_cve_ids),
-        _sx_fixability_breakdown(ns_list_for_queries, min_cvss, min_epss, always_show, suppressed_cve_ids),
+
+    # These panels need neither the CVE list nor suppression or remediation
+    # status, so they run alongside the serial CVE-list phase below. Each opens
+    # its own sessions and never touches the request's app_db.
+    independent_panels = asyncio.gather(
         _cve_history(ns_list_for_queries, use_visible_counts=not (current_user.is_sec_team or ignore_thresholds)),
         _upcoming_escalations(upcoming_ns, settings),
         _ra_pipeline(current_user),
         _mttr_by_severity(ns_list_for_queries) if current_user.is_sec_team else _empty_mttr(),
     )
+    try:
+        # Get prioritized CVEs (always shown)
+        prio_result = await app_db.execute(select(CvePriority))
+        priorities = {p.cve_id: p for p in prio_result.scalars().all()}
+
+        # Apply acceptances only where their scope overlaps the selected namespaces.
+        ra_pairs = None if org_wide else namespaces
+        acceptances = await load_applicable_acceptances(app_db, ra_pairs)
+
+        # One snapshot for the whole request labels the CVE lists and the KEV/ransomware
+        # stat cards. Threat signals never bypass the CVSS/EPSS floor.
+        signals = await require_threat_signals()
+        always_show = threshold_bypass_ids(priorities.keys(), acceptances.keys())
+
+        # Open a dedicated StackRox session for the initial CVE query and release
+        # it before the parallel phase so we don't hold an idle connection during
+        # asyncio.gather (which opens its own sessions via the semaphore).
+        async with StackRoxSessionLocal() as sx_db:
+            if org_wide:
+                cves = await sx.get_all_cves(sx_db, min_cvss, min_epss, always_show)
+            else:
+                cves = await sx.get_cves_for_namespaces(sx_db, namespaces, min_cvss, min_epss, always_show)
+
+            # Drop CVEs fully covered by approved suppression rules so dashboard panels
+            # match the default /cves list (show_suppressed=False). The same set is fed
+            # into every chart query below to keep all panels internally consistent.
+            suppressed_cve_ids, _ = await compute_suppression_sets(
+                app_db,
+                sx_db,
+                current_user,
+                [c["cve_id"] for c in cves],
+                ns_list_for_queries,
+            )
+            if suppressed_cve_ids:
+                cves = [c for c in cves if c["cve_id"] not in suppressed_cve_ids]
+
+            # Remediation progress (scoped to the user's visible namespaces). This does
+            # NOT alter stat_total_cves or the chart datasets; it powers progress cards
+            # so a team member sees work move forward without changing the totals.
+            rem_status = await compute_remediation_status(
+                app_db, sx_db, [c["cve_id"] for c in cves], ns_list_for_queries
+            )
+
+        enriched = _enrich_cves(cves, priorities, acceptances, signals)
+        stat_kev_cves, stat_ransomware_cves = count_flagged([c["cve_id"] for c in cves], signals, rem_status)
+
+        # Stat cards
+        total = len(cves)
+        stat_in_remediation = sum(1 for v in rem_status.values() if v == "in_progress")
+        fixable_critical = sum(1 for c in cves if c.get("severity") == 4 and c.get("fixable"))
+
+        fix_overdue_threshold_days = settings.fix_overdue_threshold_days if settings else 30
+        fix_overdue_cutoff = datetime.now(UTC) - timedelta(days=fix_overdue_threshold_days)
+        fix_overdue = sum(1 for c in cves if _is_fix_overdue(c.get("fix_available_since"), fix_overdue_cutoff))
+
+        # Escalation count: current highest-level cases per (cve_id, cluster, namespace),
+        # scope-narrowed. Matches the /escalations/active/search workspace semantics.
+        escalations = await count_active_workspace(
+            app_db,
+            can_see_all=current_user.can_see_all_namespaces,
+            namespaces=namespaces,
+            cluster=cluster,
+            namespace=namespace,
+        )
+
+        # Open risk acceptances: sec team sees the global count; regular users only
+        # count RAs they can actually see in the /risk-acceptances list.
+        if current_user.is_sec_team:
+            open_ra_result = await app_db.execute(
+                select(func.count(RiskAcceptance.id)).where(RiskAcceptance.status == RiskStatus.requested)
+            )
+            open_ra = open_ra_result.scalar() or 0
+        else:
+            open_ra_rows = await app_db.execute(
+                select(RiskAcceptance).where(RiskAcceptance.status == RiskStatus.requested)
+            )
+            open_ra = sum(1 for ra in open_ra_rows.scalars().all() if user_can_access_ra(current_user, ra))
+
+        # Run all chart queries concurrently
+        (
+            sev_dist,
+            ns_counts,
+            trend,
+            matrix_rows,
+            heatmap_rows,
+            aging_rows,
+            fixability_data,
+        ) = await asyncio.gather(
+            _sx_severity_distribution(ns_list_for_queries, min_cvss, min_epss, always_show, suppressed_cve_ids),
+            _sx_cves_per_namespace(ns_list_for_queries, min_cvss, min_epss, always_show, suppressed_cve_ids),
+            _sx_cve_trend(ns_list_for_queries, min_cvss, min_epss, always_show, suppressed_cve_ids),
+            _sx_epss_risk_matrix(ns_list_for_queries, min_cvss, min_epss, always_show, suppressed_cve_ids),
+            _sx_cluster_heatmap(ns_list_for_queries, min_cvss, min_epss, always_show, suppressed_cve_ids),
+            _sx_cve_aging(ns_list_for_queries, min_cvss, min_epss, always_show, suppressed_cve_ids),
+            _sx_fixability_breakdown(ns_list_for_queries, min_cvss, min_epss, always_show, suppressed_cve_ids),
+        )
+    except BaseException:
+        # Stop the panels and wait for them, so no session outlives the request.
+        independent_panels.cancel()
+        await asyncio.gather(independent_panels, return_exceptions=True)
+        raise
+    cve_history_data, upcoming_escalations, risk_acceptance_pipeline, mttr_data = await independent_panels
 
     epss_matrix = [
         EpssMatrixPoint(

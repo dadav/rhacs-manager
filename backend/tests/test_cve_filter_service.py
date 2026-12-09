@@ -414,6 +414,21 @@ class TestComputeRemediationStatus:
         result = await _status(rems, {"CVE-1": {("c1", "ns1"), ("c1", "ns2")}}, ["CVE-1"])
         assert result == {"CVE-1": "in_progress"}
 
+    async def test_stackrox_map_only_for_cves_with_remediations(self):
+        rems = [_rem("CVE-2", "c1", "ns1", RemediationStatus.open)]
+        cve_map = AsyncMock(return_value={"CVE-2": {("c1", "ns1")}})
+        with patch("app.services.cve_filter_service.sx.get_cve_namespace_cluster_map", cve_map):
+            result = await compute_remediation_status(_app_db_with(rems), AsyncMock(), ["CVE-1", "CVE-2"], None)
+        assert result == {"CVE-1": "unremediated", "CVE-2": "in_progress"}
+        assert cve_map.await_args.args[1] == ["CVE-2"]
+
+    async def test_no_remediations_skips_stackrox(self):
+        cve_map = AsyncMock(return_value={})
+        with patch("app.services.cve_filter_service.sx.get_cve_namespace_cluster_map", cve_map):
+            result = await compute_remediation_status(_app_db_with([]), AsyncMock(), ["CVE-1"], None)
+        assert result == {"CVE-1": "unremediated"}
+        cve_map.assert_not_awaited()
+
 
 @pytest.fixture
 async def fixed_cve_context(monkeypatch):

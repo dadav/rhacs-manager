@@ -968,7 +968,11 @@
     "lowRisk": "Niedriges Risiko",
     "severe": "Schwerwiegend",
     "highLikelihood": "Hohe Ausnutzungswahrscheinlichkeit",
-    "criticalRisk": "Kritisches Risiko"
+    "criticalRisk": "Kritisches Risiko",
+    "legend": "Schweregrade in der EPSS-Risikomatrix",
+    "cveLinks": "CVEs aus der EPSS-Risikomatrix",
+    "showCriticalZone": "CVEs im Bereich Kritisches Risiko anzeigen",
+    "showAllByEpss": "Alle CVEs nach EPSS sortiert anzeigen"
   },
   "suppressionRules": {
     "title": "Unterdrückungsregeln (False Positives)",

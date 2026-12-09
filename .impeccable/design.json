@@ -1,0 +1,513 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-08T22:14:33.534913+00:00",
+  "title": "Design System: RHACS CVE Manager",
+  "extensions": {
+    "colorMeta": {
+      "brand-blue": {
+        "role": "primary",
+        "displayName": "Console Blue",
+        "tonalRamp": [
+          "#10263c",
+          "#134272",
+          "#0f5eae",
+          "#037af2",
+          "#3f99f3",
+          "#83b8ec",
+          "#bed6ee",
+          "#ecf2f8"
+        ]
+      },
+      "nav-accent-blue": {
+        "role": "primary",
+        "displayName": "Signal Blue",
+        "tonalRamp": [
+          "#12283a",
+          "#18476c",
+          "#1766a5",
+          "#1086e5",
+          "#49a2e9",
+          "#89bde7",
+          "#c1d9ec",
+          "#edf3f7"
+        ]
+      },
+      "severity-critical": {
+        "role": "secondary",
+        "displayName": "Oxide Red",
+        "tonalRamp": [
+          "#3c1010",
+          "#721313",
+          "#ae0f0f",
+          "#f20303",
+          "#f33f3f",
+          "#ec8383",
+          "#eebebe",
+          "#f8ecec"
+        ]
+      },
+      "severity-important": {
+        "role": "secondary",
+        "displayName": "Alarm Red",
+        "tonalRamp": [
+          "#3a1512",
+          "#6d1e18",
+          "#a62117",
+          "#e51f0f",
+          "#e95449",
+          "#e78f89",
+          "#ecc4c1",
+          "#f8eeed"
+        ]
+      },
+      "severity-moderate": {
+        "role": "secondary",
+        "displayName": "Ember Orange",
+        "tonalRamp": [
+          "#3b2612",
+          "#6e4216",
+          "#a95e14",
+          "#ea7a0b",
+          "#ed9945",
+          "#e9b886",
+          "#edd6c0",
+          "#f8f2ed"
+        ]
+      },
+      "severity-low": {
+        "role": "secondary",
+        "displayName": "Console Blue (low severity)",
+        "tonalRamp": [
+          "#10263c",
+          "#134272",
+          "#0f5eae",
+          "#037af2",
+          "#3f99f3",
+          "#83b8ec",
+          "#bed6ee",
+          "#ecf2f8"
+        ]
+      },
+      "severity-unknown": {
+        "role": "secondary",
+        "displayName": "Unknown Gray",
+        "tonalRamp": [
+          "#262627",
+          "#414244",
+          "#5c5e60",
+          "#777a7e",
+          "#97999b",
+          "#b6b8b9",
+          "#d6d6d7",
+          "#f2f2f2"
+        ]
+      },
+      "epss-gold": {
+        "role": "secondary",
+        "displayName": "EPSS Gold",
+        "tonalRamp": [
+          "#3c3010",
+          "#725613",
+          "#ae800f",
+          "#f2ad03",
+          "#f3bf3f",
+          "#ecce83",
+          "#eee0be",
+          "#f8f5ec"
+        ]
+      },
+      "fixable-green": {
+        "role": "secondary",
+        "displayName": "Fix Green",
+        "tonalRamp": [
+          "#183617",
+          "#246321",
+          "#2b9626",
+          "#2ece26",
+          "#5fd85a",
+          "#96dd93",
+          "#c7e7c5",
+          "#eef6ee"
+        ]
+      },
+      "escalation-deep": {
+        "role": "secondary",
+        "displayName": "Escalation Maroon",
+        "tonalRamp": [
+          "#3a1512",
+          "#6c1f18",
+          "#a62217",
+          "#e52010",
+          "#e95549",
+          "#e79089",
+          "#ecc4c1",
+          "#f7eeed"
+        ]
+      },
+      "console-ink": {
+        "role": "neutral",
+        "displayName": "Console Ink",
+        "tonalRamp": [
+          "#242628",
+          "#3e4147",
+          "#565c66",
+          "#6e7686",
+          "#9096a2",
+          "#b2b6bd",
+          "#d4d5d9",
+          "#f2f2f3"
+        ]
+      },
+      "console-rule": {
+        "role": "neutral",
+        "displayName": "Console Rule",
+        "tonalRamp": [
+          "#252627",
+          "#404245",
+          "#5b5e62",
+          "#757a80",
+          "#95999d",
+          "#b5b8ba",
+          "#d5d6d7",
+          "#f2f2f3"
+        ]
+      },
+      "canvas-gray": {
+        "role": "neutral",
+        "displayName": "Canvas Gray",
+        "tonalRamp": [
+          "#262626",
+          "#424242",
+          "#5e5e5e",
+          "#7a7a7a",
+          "#999999",
+          "#b8b8b8",
+          "#d6d6d6",
+          "#f2f2f2"
+        ]
+      },
+      "surface-white": {
+        "role": "neutral",
+        "displayName": "Sheet White",
+        "tonalRamp": [
+          "#262626",
+          "#424242",
+          "#5e5e5e",
+          "#7a7a7a",
+          "#999999",
+          "#b8b8b8",
+          "#d6d6d6",
+          "#f2f2f2"
+        ]
+      },
+      "rule-light": {
+        "role": "neutral",
+        "displayName": "Light Rule",
+        "tonalRamp": [
+          "#262626",
+          "#424242",
+          "#5e5e5e",
+          "#7a7a7a",
+          "#999999",
+          "#b8b8b8",
+          "#d6d6d6",
+          "#f2f2f2"
+        ]
+      },
+      "text-strong": {
+        "role": "neutral",
+        "displayName": "Ink Text",
+        "tonalRamp": [
+          "#262626",
+          "#424242",
+          "#5e5e5e",
+          "#7a7a7a",
+          "#999999",
+          "#b8b8b8",
+          "#d6d6d6",
+          "#f2f2f2"
+        ]
+      },
+      "text-nav-light": {
+        "role": "neutral",
+        "displayName": "Nav Gray",
+        "tonalRamp": [
+          "#252627",
+          "#414244",
+          "#5b5e61",
+          "#767a7f",
+          "#96999c",
+          "#b6b8ba",
+          "#d5d6d7",
+          "#f2f2f2"
+        ]
+      },
+      "text-nav-dark": {
+        "role": "neutral",
+        "displayName": "Nav Silver",
+        "tonalRamp": [
+          "#262626",
+          "#424242",
+          "#5e5e5e",
+          "#7a7a7a",
+          "#999999",
+          "#b8b8b8",
+          "#d6d6d6",
+          "#f2f2f2"
+        ]
+      },
+      "text-section-title-light": {
+        "role": "neutral",
+        "displayName": "Section Gray",
+        "tonalRamp": [
+          "#252627",
+          "#404244",
+          "#5b5e62",
+          "#767a7f",
+          "#95999d",
+          "#b5b7ba",
+          "#d5d6d7",
+          "#f2f2f2"
+        ]
+      },
+      "terminal-black": {
+        "role": "tertiary",
+        "displayName": "Terminal Black",
+        "tonalRamp": [
+          "#262626",
+          "#424242",
+          "#5e5e5e",
+          "#7a7a7a",
+          "#999999",
+          "#b8b8b8",
+          "#d6d6d6",
+          "#f2f2f2"
+        ]
+      },
+      "terminal-green": {
+        "role": "tertiary",
+        "displayName": "Phosphor Green",
+        "tonalRamp": [
+          "#173622",
+          "#226339",
+          "#27954f",
+          "#28cd64",
+          "#5bd788",
+          "#93dcae",
+          "#c5e7d2",
+          "#eef6f1"
+        ]
+      },
+      "terminal-bright": {
+        "role": "tertiary",
+        "displayName": "Bright Phosphor",
+        "tonalRamp": [
+          "#153722",
+          "#1e6638",
+          "#219b4d",
+          "#1fd661",
+          "#54de86",
+          "#8fe0ac",
+          "#c4e9d1",
+          "#eef7f1"
+        ]
+      },
+      "terminal-muted": {
+        "role": "tertiary",
+        "displayName": "Dim Phosphor",
+        "tonalRamp": [
+          "#222b25",
+          "#394c3f",
+          "#4f6e58",
+          "#639271",
+          "#87ab92",
+          "#adc2b3",
+          "#d1dbd4",
+          "#f1f3f2"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Page titles."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Card titles."
+      },
+      "stat": {
+        "displayName": "Stat",
+        "purpose": "Stat card numbers."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Tables, descriptions, forms."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Severity/EPSS labels, captions."
+      },
+      "nav-section": {
+        "displayName": "Nav Section",
+        "purpose": "Uppercase sidebar group titles."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "Digests, dense CVE ids, activity console."
+      }
+    },
+    "shadows": [
+      {
+        "name": "card-rest",
+        "value": "0 1px 4px rgba(0, 0, 0, 0.10)",
+        "purpose": "Every PatternFly card at rest."
+      },
+      {
+        "name": "card-hover",
+        "value": "0 4px 12px rgba(0, 0, 0, 0.12)",
+        "purpose": "Card pointer hover, motion-allowed only."
+      }
+    ],
+    "motion": [
+      {
+        "name": "section-enter",
+        "value": "fadeSlideIn 0.25s ease-out",
+        "purpose": "Page sections on mount."
+      },
+      {
+        "name": "grid-stagger",
+        "value": "fadeSlideIn 0.3s ease-out, +30ms per child up to 9",
+        "purpose": "Grid children on mount."
+      },
+      {
+        "name": "card-hover",
+        "value": "box-shadow 0.15s ease, transform 0.15s ease",
+        "purpose": "Card hover lift."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "content-center",
+        "value": "1600px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "PatternFly primary action; used sparingly.",
+      "html": "<button class=\"ds-btn-primary\">Risikoakzeptanz beantragen</button>",
+      "css": ".ds-btn-primary{font-family: \"Red Hat Text\", Helvetica, Arial, sans-serif;font-size:0.875rem;background:var(--pf-t--global--color--brand--default,#0066cc);color:#fff;border:none;border-radius:999px;padding:0.5rem 1rem;cursor:pointer;transition:background .15s}.ds-btn-primary:hover{background:#004d99}.ds-btn-primary:focus-visible{outline:2px solid #0066cc;outline-offset:2px}"
+    },
+    {
+      "name": "Masthead",
+      "kind": "nav",
+      "refersTo": "masthead",
+      "description": "Console Ink header in both themes with plain icon buttons.",
+      "html": "<header class=\"ds-masthead\"><span class=\"ds-mh-brand\"><svg width=\"20\" height=\"22\" viewBox=\"0 0 20 22\"><path d=\"M10 0L20 4v7c0 6-4.3 9.7-10 11C4.3 20.7 0 17 0 11V4z\" fill=\"#ee0000\"/><path d=\"M5.5 11l3 3 6-6\" stroke=\"#fff\" stroke-width=\"2\" fill=\"none\"/></svg>RHACS CVE Manager</span><button class=\"ds-mh-btn\" aria-label=\"Benachrichtigungen\">&#128276;</button></header>",
+      "css": ".ds-masthead{font-family: \"Red Hat Text\", Helvetica, Arial, sans-serif;display:flex;align-items:center;justify-content:space-between;background:#1b1d21;color:#fff;border-bottom:1px solid #3c3f42;padding:0 1rem;height:64px}.ds-mh-brand{display:flex;gap:.5rem;align-items:center;font-weight:700;font-size:1rem}.ds-mh-btn{background:none;border:none;color:#e0e0e0;padding:.5rem;border-radius:6px;cursor:pointer}.ds-mh-btn:hover{color:#fff;background:rgba(255,255,255,.1)}.ds-mh-btn:focus-visible{outline:2px solid #2b9af3}"
+    },
+    {
+      "name": "Sidebar Nav",
+      "kind": "nav",
+      "refersTo": "nav-link-light",
+      "description": "Section titles plus links; current item gets the Console left blue bar.",
+      "html": "<nav class=\"ds-nav\"><div class=\"ds-nav-sec\">Allgemein</div><a class=\"ds-nav-link is-current\" href=\"#\">Dashboard</a><a class=\"ds-nav-link\" href=\"#\">Schwachstellen</a><a class=\"ds-nav-link\" href=\"#\">Risikoakzeptanzen</a></nav>",
+      "css": ".ds-nav{font-family: \"Red Hat Text\", Helvetica, Arial, sans-serif;background:#f0f0f0;border-right:1px solid #d2d2d2;padding:1rem .5rem;width:240px}.ds-nav-sec{color:#6a6e73;text-transform:uppercase;font-size:11px;font-weight:600;letter-spacing:.05em;padding:.5rem 1rem}.ds-nav-link{display:block;color:#4f5255;text-decoration:none;font-size:.875rem;padding:.5rem 1rem;border-radius:6px}.ds-nav-link:hover{color:#151515;background:rgba(0,0,0,.06)}.ds-nav-link.is-current{color:#151515;font-weight:600;background:rgba(43,154,243,.22);border-left:3px solid #2b9af3;padding-left:calc(1rem - 3px)}.ds-nav-link:focus-visible{outline:2px solid #0066cc}"
+    },
+    {
+      "name": "Stat Card",
+      "kind": "card",
+      "refersTo": "stat-card",
+      "description": "Drilldown count with a 4px risk accent on the left edge.",
+      "html": "<a class=\"ds-stat ds-stat--danger\" href=\"#\"><span class=\"ds-stat-val\">162</span><span class=\"ds-stat-lbl\">Behebbare kritische CVEs</span></a>",
+      "css": ".ds-stat{font-family: \"Red Hat Text\", Helvetica, Arial, sans-serif;display:flex;flex-direction:column;justify-content:center;text-decoration:none;background:#fff;border-radius:16px;box-shadow:0 1px 4px rgba(0,0,0,.10);padding:1rem;border-left:4px solid #c9190b;min-width:220px;transition:box-shadow .15s}.ds-stat:hover{box-shadow:0 4px 12px rgba(0,0,0,.12)}.ds-stat:focus-visible{outline:2px solid #0066cc;outline-offset:2px}.ds-stat-val{font-size:28px;font-weight:700;line-height:1.2;color:#c9190b}.ds-stat-lbl{font-size:13px;margin-top:4px;color:#4d4d4d}"
+    },
+    {
+      "name": "Severity Labels",
+      "kind": "chip",
+      "refersTo": "severity-label",
+      "description": "Compact PF labels: color always paired with text.",
+      "html": "<span class=\"ds-lbl ds-lbl--red\">Kritisch</span> <span class=\"ds-lbl ds-lbl--orange\">Hoch</span> <span class=\"ds-lbl ds-lbl--yellow\">Mittel</span> <span class=\"ds-lbl ds-lbl--blue\">Gering</span> <span class=\"ds-lbl ds-lbl--grey\">Unbekannt</span>",
+      "css": ".ds-lbl{font-family: \"Red Hat Text\", Helvetica, Arial, sans-serif;display:inline-block;font-size:.75rem;border-radius:999px;padding:0 .5rem;line-height:1.5}.ds-lbl--red{background:#fbc5c5;color:#7d1007}.ds-lbl--orange{background:#ffcc8c;color:#73480b}.ds-lbl--yellow{background:#ffe072;color:#54330b}.ds-lbl--blue{background:#b9dafc;color:#003366}.ds-lbl--grey{background:#e0e0e0;color:#4d4d4d}"
+    },
+    {
+      "name": "Priority Alert Card",
+      "kind": "custom",
+      "refersTo": "prio-tag",
+      "description": "Urgency card with orange edge, PRIO tag, and CVE chips.",
+      "html": "<section class=\"ds-alert\"><strong class=\"ds-alert-t\">&#9888; Priorisierte CVEs</strong><p class=\"ds-alert-d\">Diese CVEs wurden vom Security-Team priorisiert und sollten zuerst bearbeitet werden.</p><span class=\"ds-chip\"><b>CVE-2024-45337</b><span class=\"ds-prio\">Prio</span><span class=\"ds-lbl-r\">Kritisch</span><span class=\"ds-lbl-y\">33.3%</span></span></section>",
+      "css": ".ds-alert{font-family: \"Red Hat Text\", Helvetica, Arial, sans-serif;background:#fff;border-radius:16px;box-shadow:0 1px 4px rgba(0,0,0,.10);border-left:4px solid #ec7a08;padding:1rem 1.5rem;font-size:.875rem}.ds-alert-t{display:block;margin-bottom:.25rem}.ds-alert-d{margin:0 0 .5rem}.ds-chip{display:inline-flex;gap:.375rem;align-items:center;border:1px solid #ec7a08;border-radius:6px;padding:.25rem .625rem}.ds-prio{font-size:10px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;background:rgba(236,122,8,.2);color:#ec7a08;border:1px solid rgba(236,122,8,.5);padding:2px 8px;border-radius:3px}.ds-lbl-r,.ds-lbl-y{font-size:.75rem;border-radius:999px;padding:0 .5rem}.ds-lbl-r{background:#fbc5c5;color:#7d1007}.ds-lbl-y{background:#ffe072;color:#54330b}"
+    },
+    {
+      "name": "Activity Console Row",
+      "kind": "custom",
+      "refersTo": "activity-console",
+      "description": "Sanctioned terminal signature, confined to the right drawer.",
+      "html": "<div class=\"ds-term\"><div class=\"ds-term-row\"><span class=\"ds-term-t\">22:03:40</span><span>&#9656; Risikoakzeptanz genehmigt CVE-2024-45337</span></div><div class=\"ds-term-row\"><span class=\"ds-term-t\">22:03:31</span><span>&#9656; Kommentar hinzugefügt</span></div><button class=\"ds-term-jump\">Zum neuesten</button></div>",
+      "css": ".ds-term{background:#000;color:#4ade80;font-family:\"Red Hat Mono\",Consolas,monospace;font-size:12px;padding:.5rem;width:420px}.ds-term-row{display:flex;gap:1rem;padding:2px 4px}.ds-term-row:hover{background:#071a0d}.ds-term-t{color:#7da88a}.ds-term-jump{margin-top:.5rem;font:inherit;background:#86efac;color:#000;border:none;border-radius:999px;padding:.25rem .75rem;cursor:pointer}.ds-term-jump:focus-visible{outline:2px solid #86efac;outline-offset:2px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Triage Desk",
+    "overview": "A work surface sorted by urgency. Everything on it is quiet by default: neutral canvas, white sheets, dark Console chrome, PatternFly's own type and controls. Color is the one thing that is not quiet, and it is spent almost entirely on risk. A user lands, looks for red and orange, and knows what to do next without reading a paragraph.\n\nThe desk sits beside the OpenShift Console, not on top of it. The masthead is the Console's deep ink, the active nav item carries the Console's left blue bar, and every control is stock PatternFly 6. Someone who lives in the Console should never feel they changed tools; the only things that feel new are the severity signal and the black-and-green activity terminal docked on the right, which is the sanctioned signature of the product.\n\nDensity is operational, not editorial: tables and stat grids first, prose only where a rule needs explaining. Both light and dark themes are first-class; every override in the theme is written for both.",
+    "keyCharacteristics": [
+      "Stock PatternFly 6 components, skinned toward the OpenShift Console, never replaced.",
+      "Color reserved for risk: severity, EPSS, fixability, escalation level, and workflow status.",
+      "Urgency surfaces carry a 4px left-border accent; nothing else gets decorative edges.",
+      "Dark Console masthead in both themes; sidebar follows the theme.",
+      "One deliberate departure: the black/green activity terminal, confined to its drawer."
+    ],
+    "rules": [
+      {
+        "name": "The Risk Owns Color Rule",
+        "body": "Saturated color means risk or workflow state. A new element that is colored but not about severity, EPSS, fixability, escalation, or status is wrong.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tokens First Rule",
+        "body": "New work uses PatternFly `--pf-t--global--*` tokens (or a PF `Label` color) wherever one exists. The hex values above document what ships today; treat them as legacy to migrate, not as a palette to extend. Never add a new hard-coded hex.",
+        "section": "colors"
+      },
+      {
+        "name": "The Gold Is Not Orange Rule",
+        "body": "EPSS Gold and Ember Orange stay distinct: gold signals exploit likelihood, orange signals severity or priority. Don't swap them for variety.",
+        "section": "colors"
+      },
+      {
+        "name": "The CVE Id Rule",
+        "body": "A CVE id is always set in bold body or mono, never truncated mid-id, and never colored by severity; the adjacent label carries the color.",
+        "section": "typography"
+      },
+      {
+        "name": "The Urgency First Rule",
+        "body": "On any overview, the thing that needs action (priority CVEs, high-EPSS CVEs, fixable criticals) sits above the counts that describe the situation.",
+        "section": "layout"
+      },
+      {
+        "name": "The No Floating Panels Rule",
+        "body": "Depth never exceeds card hover. Modals and menus use PatternFly's own elevation; nothing custom floats.",
+        "section": "elevation & depth"
+      }
+    ],
+    "dos": [
+      "**Do** start from a stock PatternFly 6 component and the OpenShift Console's conventions before writing any CSS.",
+      "**Do** use `--pf-t--global--*` tokens or PF `Label` colors for new work; reach for `tokens.ts` constants only where PF has no equivalent.",
+      "**Do** write every theme override for both `:root:not(.pf-v6-theme-dark)` and `.pf-v6-theme-dark`, and check both.",
+      "**Do** pair every severity color with text or an icon (the `sr-only` cue pattern exists for this) so meaning survives without color.",
+      "**Do** put the actionable item above the descriptive count on overview surfaces.",
+      "**Do** keep motion inside `prefers-reduced-motion: no-preference`."
+    ],
+    "donts": [
+      "**Don't** add new hard-coded hex values; migrate existing ones to PF tokens when touching them.",
+      "**Don't** use severity reds, orange, or EPSS gold for anything that is not risk or workflow state.",
+      "**Don't** spread the terminal palette or mono-everywhere styling outside the activity console.",
+      "**Don't** add left-border accents to cards that are not urgency or stat cards.",
+      "**Don't** replace PatternFly components with custom look-alikes, or override PF focus rings.",
+      "**Don't** use `PageSectionVariants.light`, `isSmall`, or a `gold` label color; PatternFly 6 does not have them."
+    ]
+  }
+}

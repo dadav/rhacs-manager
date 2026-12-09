@@ -201,17 +201,9 @@ export function App() {
         </MastheadBrand>
       </MastheadMain>
       <MastheadContent>
-        <div
-          style={{
-            marginLeft: "auto",
-            display: "flex",
-            alignItems: "center",
-            gap: 16,
-            paddingRight: 16,
-          }}
-        >
+        <div className="app-masthead-actions">
           <span style={{ fontSize: 13, color: "rgba(255,255,255,0.8)" }}>
-            {user.display_name}
+            <span className="app-masthead-username">{user.display_name}</span>
             {isSecTeam && (
               <Tooltip content={t("app.secTeamRole")} position="bottom">
                 <span

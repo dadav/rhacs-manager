@@ -1,7 +1,8 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
-import { EpssMatrixTooltip } from '../components/charts/EpssRiskMatrix'
+import { MemoryRouter } from 'react-router'
+import { EpssMatrixTooltip, EpssRiskMatrix, isCriticalZone } from '../components/charts/EpssRiskMatrix'
 import { Severity } from '../types'
 import type { EpssMatrixPoint } from '../types'
 
@@ -44,5 +45,31 @@ describe('EpssMatrixTooltip', () => {
   it('renders nothing when inactive', () => {
     const { container } = render(<EpssMatrixTooltip active={false} payload={[{ payload: point(true) }]} />)
     expect(container).toBeEmptyDOMElement()
+  })
+})
+
+describe('EpssRiskMatrix keyboard path', () => {
+  it('offers CVE list links instead of tab stops on dots', () => {
+    render(
+      <MemoryRouter>
+        <EpssRiskMatrix data={[point(true)]} criticalZoneHref="/vulnerabilities?cvss_min=7" allCvesHref="/vulnerabilities" />
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole('link', { name: 'epssMatrix.showCriticalZone' })).toHaveAttribute('href', '/vulnerabilities?cvss_min=7')
+    expect(screen.getByRole('link', { name: 'epssMatrix.showAllByEpss' })).toHaveAttribute('href', '/vulnerabilities')
+  })
+
+  it('hides the critical zone link when no point is in that zone', () => {
+    render(
+      <MemoryRouter>
+        <EpssRiskMatrix data={[{ ...point(true), epss: 0.01 }]} criticalZoneHref="/x" allCvesHref="/y" />
+      </MemoryRouter>,
+    )
+    expect(screen.queryByRole('link', { name: 'epssMatrix.showCriticalZone' })).not.toBeInTheDocument()
+  })
+
+  it('puts boundary points in the critical zone like the inclusive list filters', () => {
+    expect(isCriticalZone({ cvss: 7, epss: 0.1 })).toBe(true)
+    expect(isCriticalZone({ cvss: 6.9, epss: 0.5 })).toBe(false)
   })
 })

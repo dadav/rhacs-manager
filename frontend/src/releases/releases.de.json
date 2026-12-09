@@ -63,6 +63,31 @@
           "id": "audit-risk-acceptance-expiry",
           "kind": "improvement",
           "text": "Das automatische Ablaufen einer genehmigten Risikoakzeptanz erscheint jetzt im Audit-Log (Aktion \"Risikoakzeptanz abgelaufen\", ohne Benutzer)."
+        },
+        {
+          "id": "dashboard-responsive-layout",
+          "kind": "improvement",
+          "text": "Das Dashboard passt sich jetzt an schmale Bildschirme an: Kennzahlen stehen auf Smartphones in zwei Spalten und auf breiten Bildschirmen in vier, Diagramme liegen auf schmalen Bildschirmen untereinander, und die Tabellen \"Was zuerst beheben?\" und Cluster-Heatmap zeigen auf Smartphones zu jedem Wert die Spaltenbezeichnung. Die Kopfzeile bricht auf schmalen Bildschirmen um, statt die Seite zu verbreitern."
+        },
+        {
+          "id": "dashboard-accessible-charts",
+          "kind": "improvement",
+          "text": "Dashboard besser bedienbar: Die Legenden der Diagramme \"CVEs nach Schweregrad\" und \"Behebbarkeitsanalyse\" zeigen jetzt die Anzahl je Kategorie und lassen sich auch per Tastatur anklicken, um die gefilterte CVE-Liste zu öffnen. Namespace-Namen im Diagramm \"Top 10 betroffene Namespaces\" sind Links. Farbige Kennzahlen und Legenden sind im hellen und dunklen Design besser lesbar, und große Zahlen haben Tausendertrennzeichen."
+        },
+        {
+          "id": "epss-matrix-layout",
+          "kind": "improvement",
+          "text": "Die EPSS-Risikomatrix ist besser lesbar: Die EPSS-Achse spreizt den dicht belegten Bereich unter 10 %, Bereichsbeschriftungen überlappen sich nicht mehr, und eine Legende zeigt die Anzahl je Schweregrad. Unter der Matrix führen zwei Links per Tastatur zu den CVEs im Bereich Kritisches Risiko und zur nach EPSS sortierten Schwachstellenliste."
+        },
+        {
+          "id": "dashboard-chart-consistency",
+          "kind": "improvement",
+          "text": "Einheitlichere Dashboard-Diagramme: \"Top 10 betroffene Namespaces\" und \"Mittlere Behebungszeit nach Schweregrad\" verwenden jetzt dieselben Schweregrad-Farben und dieselbe Reihenfolge wie die übrigen Diagramme, beginnend mit Kritisch. Kritisch und Hoch sind dadurch klar zu unterscheiden. Achsen und Tooltips zeigen Zahlen mit Tausendertrennzeichen, und der Tooltip von \"CVE-Bestand über Zeit\" erscheint in der gewählten Sprache. \"CVEs nach Schweregrad\" und \"Behebbarkeitsanalyse\" erscheinen schneller. Wenn Sie in Ihrem Betriebssystem reduzierte Bewegung eingestellt haben, verzichtet das Dashboard auf Animationen."
+        },
+        {
+          "id": "dashboard-faster-loading",
+          "kind": "improvement",
+          "text": "Das Dashboard lädt deutlich schneller, besonders bei vielen CVEs. Auch die Seite \"Schwachstellen\" lädt bei großen Mengen von CVEs schneller."
         }
       ]
     },

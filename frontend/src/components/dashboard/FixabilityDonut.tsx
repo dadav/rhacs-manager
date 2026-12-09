@@ -1,7 +1,6 @@
 import { Card, CardBody } from "@patternfly/react-core";
 import {
   Cell,
-  Legend,
   Pie,
   PieChart,
   ResponsiveContainer,
@@ -15,6 +14,8 @@ import {
   chartTooltipStyle,
   chartTooltipWrapperStyle,
 } from "../../tokens";
+import { formatCount } from "../../utils/format";
+import { ChartLegend } from "../charts/ChartLegend";
 import { ChartCardTitle } from "./ChartCardTitle";
 
 interface FixabilityDonutProps {
@@ -23,18 +24,20 @@ interface FixabilityDonutProps {
 }
 
 export function FixabilityDonut({ data, onSegmentClick }: FixabilityDonutProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   const pieData = [
     {
       name: t("dashboard.fixable"),
       value: data.fixable,
       fixable: true,
+      color: FIXABLE_COLOR,
     },
     {
       name: t("dashboard.unfixable"),
       value: data.unfixable,
       fixable: false,
+      color: UNFIXABLE_COLOR,
     },
   ];
 
@@ -45,27 +48,47 @@ export function FixabilityDonut({ data, onSegmentClick }: FixabilityDonutProps) 
         helpKey="dashboard.help.fixabilityBreakdown"
       />
       <CardBody>
-        <ResponsiveContainer width="100%" height={220}>
-          <PieChart>
+        <div
+          role="img"
+          aria-label={`${t("dashboard.fixabilityBreakdown")}: ${pieData
+            .map((d) => `${formatCount(d.value, i18n.language)} ${d.name}`)
+            .join(", ")}`}
+        >
+        <ResponsiveContainer width="100%" height={200}>
+          <PieChart accessibilityLayer={false}>
             <Pie
+              rootTabIndex={-1}
               data={pieData}
               innerRadius={60}
               outerRadius={90}
+              paddingAngle={2}
               dataKey="value"
               nameKey="name"
               style={{ cursor: "pointer" }}
               onClick={(_, index) => onSegmentClick(index === 0)}
             >
-              <Cell fill={FIXABLE_COLOR} />
-              <Cell fill={UNFIXABLE_COLOR} />
+              {pieData.map((d) => (
+                <Cell key={d.name} fill={d.color} />
+              ))}
             </Pie>
             <Tooltip
               contentStyle={chartTooltipStyle}
               wrapperStyle={chartTooltipWrapperStyle}
+              formatter={(value) => formatCount(Number(value), i18n.language)}
             />
-            <Legend wrapperStyle={{ color: "inherit" }} />
           </PieChart>
         </ResponsiveContainer>
+        </div>
+        <ChartLegend
+          ariaLabel={t("dashboard.fixabilityBreakdown")}
+          items={pieData.map((d) => ({
+            key: d.name,
+            label: d.name,
+            color: d.color,
+            count: d.value,
+            onSelect: () => onSegmentClick(d.fixable),
+          }))}
+        />
       </CardBody>
     </Card>
   );

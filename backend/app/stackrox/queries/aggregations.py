@@ -4,7 +4,12 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..effective_scores import effective_score_params
-from ._common import CVE_ROWS_CTE, EFFECTIVE_SCORES_CTE, VISIBILITY_HAVING, _namespace_filter
+from ._common import (
+    CVE_ROWS_CTE,
+    EFFECTIVE_SCORES_CTE,
+    VISIBILITY_HAVING,
+    _namespace_filter,
+)
 
 
 async def get_severity_distribution(
@@ -95,9 +100,16 @@ async def get_cves_per_namespace(
             {VISIBILITY_HAVING}
         ),
         deduped AS (
-            SELECT DISTINCT namespace, cve_id, MAX(severity) AS severity
+            SELECT namespace, cve_id, MAX(severity) AS severity
             FROM visible_by_ns_cluster
             GROUP BY namespace, cve_id
+        ),
+        -- Grouped once and joined; a correlated subquery here rescans the
+        -- materialized CTE once per namespace (measured 7 s for 190 namespaces).
+        cluster_counts AS (
+            SELECT namespace, COUNT(DISTINCT cluster) AS cluster_count
+            FROM visible_by_ns_cluster
+            GROUP BY namespace
         )
         SELECT
             d.namespace,
@@ -107,9 +119,9 @@ async def get_cves_per_namespace(
             COUNT(*) FILTER (WHERE d.severity = 2) AS moderate,
             COUNT(*) FILTER (WHERE d.severity = 1) AS low,
             COUNT(*) FILTER (WHERE d.severity = 0 OR d.severity IS NULL) AS unknown,
-            (SELECT COUNT(DISTINCT cluster) FROM visible_by_ns_cluster vc
-                WHERE vc.namespace = d.namespace) AS cluster_count
+            MAX(cc.cluster_count) AS cluster_count
         FROM deduped d
+        JOIN cluster_counts cc ON cc.namespace = d.namespace
         GROUP BY d.namespace
         ORDER BY count DESC
     """)
@@ -133,6 +145,8 @@ async def get_cves_by_namespace_detail(
     min_cvss: float = 0.0,
     min_epss: float = 0.0,
     always_show_cve_ids: set[str] | None = None,
+    *,
+    cve_ids: list[str] | None = None,
 ) -> list[dict]:
     """CVEs grouped by (cve_id, namespace, cluster) — for escalation scheduler.
 
@@ -143,13 +157,18 @@ async def get_cves_by_namespace_detail(
     Suppression is NOT applied here: each row carries ``components``
     (``[[name, version], ...]``) so callers evaluate approved suppression rules
     per location (``escalation_candidate_rows``).
+
+    ``cve_ids`` restricts the rows to those CVEs (None = no restriction). Each
+    group is one (CVE, location), so the restriction never changes a returned row.
     """
-    if not namespaces:
+    if not namespaces or (cve_ids is not None and not cve_ids):
         return []
 
     always_show = list(always_show_cve_ids or [])
 
     ns_fragment, ns_params = _namespace_filter(namespaces)
+    cve_fragment = "AND ic.cvebaseinfo_cve = ANY(:cve_ids)" if cve_ids is not None else ""
+    cve_params = {"cve_ids": list(cve_ids)} if cve_ids is not None else {}
 
     sql = text(f"""
         WITH {CVE_ROWS_CTE}
@@ -171,7 +190,68 @@ async def get_cves_by_namespace_detail(
         JOIN cve_rows ic ON ic.deployments_id = d.id
         LEFT JOIN image_component_v2 comp ON comp.id = ic.componentid
         WHERE {ns_fragment}
+          {cve_fragment}
         GROUP BY ic.cvebaseinfo_cve, d.namespace, d.clustername
+        HAVING (
+            (
+                MAX(COALESCE(ic.cvss, 0)) >= :min_cvss
+                AND MAX(COALESCE(ic.cvebaseinfo_epss_epssprobability, 0)) >= :min_epss
+            )
+            OR ic.cvebaseinfo_cve = ANY(:always_show)
+        )
+    """)
+
+    result = await session.execute(
+        sql,
+        {
+            "min_cvss": min_cvss,
+            "min_epss": min_epss,
+            "always_show": always_show,
+            **ns_params,
+            **cve_params,
+            **await effective_score_params(),
+        },
+    )
+    return [dict(row._mapping) for row in result]
+
+
+async def get_cve_escalation_inputs(
+    session: AsyncSession,
+    namespaces: list[tuple[str, str]] | None,
+    min_cvss: float = 0.0,
+    min_epss: float = 0.0,
+    always_show_cve_ids: set[str] | None = None,
+) -> list[dict]:
+    """Per-CVE escalation inputs for the upcoming-escalation preview.
+
+    Same row set as ``get_cves_for_namespaces`` (or ``get_all_cves`` when
+    ``namespaces`` is None): identical scope, grouping and threshold HAVING, but
+    only the columns the preview reads. Skips the component join, fix-version
+    and count aggregates (measured 9.1 s -> 1.5 s org-wide on the local dump).
+    An empty ``namespaces`` list returns nothing, never org-wide.
+    """
+    if namespaces is not None and not namespaces:
+        return []
+
+    always_show = list(always_show_cve_ids or [])
+    ns_params: dict[str, str] = {}
+    where_clause = ""
+    if namespaces is not None:
+        ns_fragment, ns_params = _namespace_filter(namespaces)
+        where_clause = f"WHERE {ns_fragment}"
+
+    sql = text(f"""
+        WITH {CVE_ROWS_CTE}
+        SELECT
+            ic.cvebaseinfo_cve              AS cve_id,
+            MAX(ic.severity)                AS severity,
+            MAX(COALESCE(ic.cvebaseinfo_epss_epssprobability, 0)) AS epss_probability,
+            MIN(ic.firstimageoccurrence)    AS first_seen,
+            MIN(ic.fixavailabletimestamp)   AS fix_available_since
+        FROM deployments d
+        JOIN cve_rows ic ON ic.deployments_id = d.id
+        {where_clause}
+        GROUP BY ic.cvebaseinfo_cve
         HAVING (
             (
                 MAX(COALESCE(ic.cvss, 0)) >= :min_cvss
@@ -342,26 +422,38 @@ async def get_cluster_heatmap(
 
     sql = text(f"""
         WITH {CVE_ROWS_CTE},
+        -- cve_rows is read once: one row per (cluster, CVE) in scope. Reading it
+        -- twice made PostgreSQL materialize all CVE rows on disk (~800 MB).
+        -- Column names match cve_rows so VISIBILITY_HAVING applies unchanged;
+        -- the MAX of per-cluster MAX values equals the MAX over the whole scope.
+        scoped AS (
+            SELECT
+                d.clustername AS cluster,
+                ic.cvebaseinfo_cve,
+                MAX(ic.severity) AS severity,
+                MAX(ic.cvss) AS cvss,
+                MAX(ic.cvebaseinfo_epss_epssprobability) AS cvebaseinfo_epss_epssprobability
+            FROM deployments d
+            JOIN cve_rows ic ON ic.deployments_id = d.id
+            {where_clause}
+            GROUP BY d.clustername, ic.cvebaseinfo_cve
+        ),
         visible_cves AS (
             SELECT
                 ic.cvebaseinfo_cve AS cve_id,
                 MAX(ic.severity) AS severity
-            FROM deployments d
-            JOIN cve_rows ic ON ic.deployments_id = d.id
-            {where_clause}
+            FROM scoped ic
             GROUP BY ic.cvebaseinfo_cve
             {VISIBILITY_HAVING}
         )
         SELECT
-            d.clustername AS cluster,
+            s.cluster,
             vc.severity,
-            COUNT(DISTINCT vc.cve_id) AS count
+            COUNT(*) AS count
         FROM visible_cves vc
-        JOIN cve_rows ic ON ic.cvebaseinfo_cve = vc.cve_id
-        JOIN deployments d ON d.id = ic.deployments_id
-        {where_clause}
-        GROUP BY d.clustername, vc.severity
-        ORDER BY d.clustername, vc.severity
+        JOIN scoped s ON s.cvebaseinfo_cve = vc.cve_id
+        GROUP BY s.cluster, vc.severity
+        ORDER BY s.cluster, vc.severity
     """)
     result = await session.execute(
         sql,

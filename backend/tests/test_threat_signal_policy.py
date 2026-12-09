@@ -522,11 +522,11 @@ async def test_escalation_preview_ignores_kev(monkeypatch, signals, forbid_signa
 
     captured: dict = {}
 
-    async def get_cves_for_namespaces(_sx, _ns, _min_cvss, _min_epss, always_show):
+    async def get_cve_escalation_inputs(_sx, _ns, _min_cvss, _min_epss, always_show):
         captured["always_show"] = set(always_show)
         return []
 
-    monkeypatch.setattr(escalation_preview.sx, "get_cves_for_namespaces", get_cves_for_namespaces)
+    monkeypatch.setattr(escalation_preview.sx, "get_cve_escalation_inputs", get_cve_escalation_inputs)
     settings = SimpleNamespace(
         escalation_rules=[{"severity_min": 0, "days_to_level1": 5}],
         escalation_warning_days=3,

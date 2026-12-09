@@ -456,3 +456,34 @@ async def test_dashboard_answers_503_without_threat_signals(team_member_client, 
 
     assert resp.status_code == 503
     assert "KEV" in resp.json()["detail"]
+
+
+async def test_dashboard_cancels_independent_panels_when_cve_phase_fails(team_member_client, sx_mock):
+    import asyncio
+
+    from app.i18n import ApiError
+
+    started = asyncio.Event()
+    cancelled = asyncio.Event()
+
+    async def slow_upcoming(*_args, **_kwargs):
+        started.set()
+        try:
+            await asyncio.sleep(60)
+        except asyncio.CancelledError:
+            cancelled.set()
+            raise
+        return []
+
+    async def failing_signals():
+        await started.wait()
+        raise ApiError(503, "threat_signals_unavailable")
+
+    with (
+        patch("app.routers.dashboard._upcoming_escalations", slow_upcoming),
+        patch("app.routers.dashboard.require_threat_signals", failing_signals),
+    ):
+        resp = await asyncio.wait_for(team_member_client.get("/api/dashboard"), timeout=5)
+
+    assert resp.status_code == 503
+    assert cancelled.is_set()

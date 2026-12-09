@@ -45,19 +45,14 @@ def _app_db():
 
 
 def _patch_stackrox(monkeypatch, calls):
-    async def get_all_cves(sx_db, min_cvss, min_epss, always_show):
-        calls.append("all")
-        return [ORG_CVE]
-
-    async def get_cves_for_namespaces(sx_db, ns, min_cvss, min_epss, always_show):
-        calls.append(("scoped", list(ns)))
+    async def get_cve_escalation_inputs(sx_db, ns, min_cvss, min_epss, always_show):
+        calls.append("all" if ns is None else ("scoped", list(ns)))
         return [ORG_CVE]
 
     async def load_approved_suppression_rules(app_db):
         return [], []
 
-    monkeypatch.setattr(svc.sx, "get_all_cves", get_all_cves)
-    monkeypatch.setattr(svc.sx, "get_cves_for_namespaces", get_cves_for_namespaces)
+    monkeypatch.setattr(svc.sx, "get_cve_escalation_inputs", get_cve_escalation_inputs)
     monkeypatch.setattr(svc, "load_approved_suppression_rules", load_approved_suppression_rules)
 
 

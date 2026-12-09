@@ -38,8 +38,8 @@ describe('NewCvesBarChart', () => {
     expect(await screen.findByText('dashboard.trendWeekOf 02.11.')).toBeInTheDocument()
     expect(screen.getByText('dashboard.trendTotal: 14')).toBeInTheDocument()
     expect(screen.getByText('09.11.')).toBeInTheDocument()
-    const labels = [...container.querySelectorAll('.recharts-legend-wrapper span')]
-      .map(node => node.textContent).filter(Boolean)
+    const labels = [...screen.getByRole('list', { name: 'dashboard.trend' }).querySelectorAll('li')]
+      .map(node => node.textContent)
     expect(labels).toEqual(['severity.4', 'severity.3', 'severity.2', 'severity.1'])
   })
 })

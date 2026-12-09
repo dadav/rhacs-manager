@@ -1,4 +1,7 @@
 import { Card, CardBody } from "@patternfly/react-core";
+import { useTranslation } from "react-i18next";
+import { STAT_TEXT_COLORS } from "../../tokens";
+import { formatCount } from "../../utils/format";
 
 interface StatCardProps {
   label: string;
@@ -15,6 +18,9 @@ export function StatCard({
   subtitle,
   accentClass,
 }: StatCardProps) {
+  const { i18n } = useTranslation();
+  const displayValue =
+    typeof value === "number" ? formatCount(value, i18n.language) : value;
   return (
     <Card isCompact style={{ height: "100%" }} className={accentClass}>
       <CardBody
@@ -32,7 +38,7 @@ export function StatCard({
             lineHeight: 1.2,
           }}
         >
-          {value}
+          {displayValue}
         </div>
         <div
           className="stat-card-label"
@@ -44,7 +50,13 @@ export function StatCard({
           {label}
         </div>
         {subtitle && (
-          <div style={{ fontSize: 11, color: "#ec7a08", marginTop: 4 }}>
+          <div
+            style={{
+              fontSize: 11,
+              color: STAT_TEXT_COLORS.warning,
+              marginTop: 4,
+            }}
+          >
             {subtitle}
           </div>
         )}

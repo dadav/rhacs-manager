@@ -968,7 +968,11 @@
     "lowRisk": "Low risk",
     "severe": "Severe",
     "highLikelihood": "Likely to be exploited",
-    "criticalRisk": "Critical risk"
+    "criticalRisk": "Critical risk",
+    "legend": "Severities in the EPSS Risk Matrix",
+    "cveLinks": "CVEs from the EPSS Risk Matrix",
+    "showCriticalZone": "Show CVEs in the critical risk zone",
+    "showAllByEpss": "Show all CVEs sorted by EPSS"
   },
   "suppressionRules": {
     "title": "Suppression Rules (False Positives)",
