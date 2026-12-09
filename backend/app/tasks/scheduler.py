@@ -1,6 +1,7 @@
 """APScheduler background jobs: escalation checks, expiry checks, weekly digest."""
 
 import logging
+import time
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
@@ -13,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..config import settings as app_settings
 from ..database import AppSessionLocal, StackRoxSessionLocal
 from ..mail import service as mail_svc
-from ..metrics import instrument_job
+from ..metrics import BUSINESS_COLLECTOR, instrument_job
 from ..models.cve_priority import CvePriority
 from ..models.escalation import ESCALATION_UNIQUE_CONSTRAINT, Escalation, EscalationWarning
 from ..models.global_settings import GlobalSettings
@@ -21,7 +22,7 @@ from ..models.namespace_contact import NamespaceContact
 from ..models.remediation import Remediation, RemediationStatus, overdue_remediation_filters
 from ..models.risk_acceptance import RiskAcceptance, RiskStatus, expiring_risk_acceptance_filters
 from ..notifications import service as notif_svc
-from ..services import activity_service
+from ..services import activity_service, business_metrics
 from ..services import cve_subscription_service as sub_svc
 from ..services import notification_summary_service as summary_svc
 from ..services.audit_service import log_action
@@ -926,6 +927,34 @@ async def run_cve_snapshot() -> None:
         logger.info("CVE snapshot stored: %d rows for %s", len(rows), today)
 
 
+@instrument_job("business_metrics")
+async def run_business_metrics() -> None:
+    """Recompute the business KPIs and publish them on the business metrics port.
+
+    A failure leaves the previously published snapshot (and its last-success
+    timestamp) in place; instrument_job counts the failure.
+    """
+    from ..stackrox import queries as sx
+
+    now = datetime.now(UTC).replace(tzinfo=None)
+    async with AppSessionLocal() as app_db:
+        metrics, resolved = await business_metrics.collect_app_metrics(app_db, now)
+    first_seen_by_cve: dict[str, datetime | None] = {}
+    if resolved:
+        async with StackRoxSessionLocal() as sx_db:
+            cve_info = await sx.get_cve_severity_and_first_seen(sx_db, sorted({item.cve_id for item in resolved}))
+        first_seen_by_cve = {cve_id: first_seen for cve_id, (_severity, first_seen) in cve_info.items()}
+    metrics = business_metrics.add_remediation_durations(metrics, resolved, first_seen_by_cve)
+    BUSINESS_COLLECTOR.publish(metrics, time.time())
+    logger.info(
+        "Business metrics refreshed",
+        extra={
+            "series": sum(len(samples) for samples in metrics.values()),
+            "resolved_remediations": len(resolved),
+        },
+    )
+
+
 def setup_scheduler() -> AsyncIOScheduler:
     scheduler.add_job(
         run_expiry_check,
@@ -1026,4 +1055,14 @@ def setup_scheduler() -> AsyncIOScheduler:
         minute=15,
         id="notification_summary",
     )
+    if app_settings.business_metrics_enabled:
+        scheduler.add_job(
+            run_business_metrics,
+            "interval",
+            minutes=5,
+            id="business_metrics",
+            next_run_time=datetime.now(UTC),
+            max_instances=1,
+            coalesce=True,
+        )
     return scheduler

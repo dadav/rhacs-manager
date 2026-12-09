@@ -10,7 +10,6 @@ from ..database import AppSessionLocal, StackRoxSessionLocal
 from ..deps import get_app_db
 from ..models.cve_priority import CvePriority
 from ..models.global_settings import GlobalSettings
-from ..models.remediation import Remediation
 from ..models.risk_acceptance import RiskAcceptance, RiskStatus
 from ..schemas.cve import CveListItem, SeverityLevel
 from ..schemas.dashboard import (
@@ -38,6 +37,7 @@ from ..services.cve_filter_service import (
 )
 from ..services.escalation_preview import compute_upcoming_escalations
 from ..services.escalation_workspace import count_active_workspace
+from ..services.mttr_service import mttr_by_severity
 from ..services.risk_acceptance_service import user_can_access_ra
 from ..stackrox import queries as sx
 from ..stackrox.threat_signals import ThreatSignals
@@ -385,69 +385,6 @@ async def _ra_pipeline(current_user: CurrentUser) -> RiskAcceptancePipeline:
     return RiskAcceptancePipeline(**counts)
 
 
-async def _mttr_by_severity(
-    ns_list: list[tuple[str, str]] | None,
-) -> list[MttrSeverity]:
-    """Compute mean time to remediate grouped by CVE severity.
-
-    MTTR = resolved_at - first_seen (firstimageoccurrence from StackRox).
-    This measures the full exposure window from when the CVE first appeared
-    until remediation was completed.
-    """
-    from collections import defaultdict
-
-    # Step 1: get resolved remediations (cve_id -> list of resolved_at timestamps)
-    async with AppSessionLocal() as app_db:
-        q = select(
-            Remediation.cve_id,
-            Remediation.resolved_at,
-        ).where(Remediation.resolved_at.isnot(None))
-
-        if ns_list is not None and len(ns_list) > 0:
-            from sqlalchemy import tuple_
-
-            q = q.where(tuple_(Remediation.namespace, Remediation.cluster_name).in_(ns_list))
-
-        result = await app_db.execute(q)
-        rows = result.all()
-
-    if not rows:
-        return []
-
-    cve_ids = list({r.cve_id for r in rows})
-
-    # Step 2: get severity (scope-independent) and first_seen for those CVE IDs from StackRox
-    async with StackRoxSessionLocal() as sx_db:
-        cve_info = await sx.get_cve_severity_and_first_seen(sx_db, cve_ids)  # cve_id -> (severity, first_seen)
-
-    # Step 3: compute per-remediation MTTR using first_seen, aggregate by severity
-    sev_totals: dict[int, list[float]] = defaultdict(list)
-    sev_counts: dict[int, int] = defaultdict(int)
-    for r in rows:
-        info = cve_info.get(r.cve_id)
-        if not info or info[1] is None:
-            continue
-        sev, first_seen = info
-        delta_days = (r.resolved_at - first_seen).total_seconds() / 86400.0
-        if delta_days < 0:
-            continue
-        sev_totals[sev].append(delta_days)
-        sev_counts[sev] += 1
-
-    result_list = []
-    for sev in sorted(sev_totals.keys()):
-        days_list = sev_totals[sev]
-        avg = sum(days_list) / len(days_list)
-        result_list.append(
-            MttrSeverity(
-                severity=SeverityLevel(sev),
-                avg_days=round(avg, 4),
-                count=sev_counts[sev],
-            )
-        )
-    return result_list
-
-
 @router.get("", response_model=DashboardData)
 async def dashboard(
     cluster: str | None = Query(None),
@@ -513,7 +450,7 @@ async def dashboard(
         _cve_history(ns_list_for_queries, use_visible_counts=not (current_user.is_sec_team or ignore_thresholds)),
         _upcoming_escalations(upcoming_ns, settings),
         _ra_pipeline(current_user),
-        _mttr_by_severity(ns_list_for_queries) if current_user.is_sec_team else _empty_mttr(),
+        mttr_by_severity(ns_list_for_queries) if current_user.is_sec_team else _empty_mttr(),
     )
     try:
         # Get prioritized CVEs (always shown)

@@ -1008,6 +1008,32 @@ worker:
     # @schema
     # -- Consecutive successes before marking healthy.
     successThreshold: 1
+  # @schema
+  # type: object
+  # additionalProperties: false
+  # @schema
+  # -- Business KPI metrics (usage, workflow, CVE stock, MTTR) with namespace labels, served on a separate worker port and restricted by a NetworkPolicy (ADR 0012). Scraped by the worker PodMonitor when backend.monitoring.enabled is true.
+  metrics:
+    # @schema
+    # type: boolean
+    # @schema
+    # -- Expose business metrics on the worker. Disable when the scraping Prometheus cannot be admitted by a namespaceSelector.
+    enabled: true
+    # @schema
+    # type: integer
+    # minimum: 1024
+    # maximum: 65535
+    # @schema
+    # -- Container port of the business metrics endpoint (path /metrics). Must differ from backend.service.targetPort.
+    port: 9090
+    # @schema
+    # type: object
+    # additionalProperties: true
+    # @schema
+    # -- Namespace selector of the scraping Prometheus. Only pods in matching namespaces may reach the business metrics port.
+    allowedNamespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: openshift-user-workload-monitoring
 
 # @schema
 # type: object

@@ -26,4 +26,12 @@ spec:
       interval: {{ .Values.backend.monitoring.serviceMonitor.interval }}
       scrapeTimeout: {{ .Values.backend.monitoring.serviceMonitor.scrapeTimeout }}
       scheme: http
+    {{- if .Values.worker.metrics.enabled }}
+    # Business KPIs (separate registry and port, see worker-metrics-networkpolicy.yaml).
+    - port: metrics
+      path: /metrics
+      interval: {{ .Values.backend.monitoring.serviceMonitor.interval }}
+      scrapeTimeout: {{ .Values.backend.monitoring.serviceMonitor.scrapeTimeout }}
+      scheme: http
+    {{- end }}
 {{- end }}

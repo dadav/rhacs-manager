@@ -51,3 +51,4 @@ Status values: `Accepted` (in force) or `Superseded` (replaced or retired by the
 | 0009 | [Run scheduled jobs in a single dedicated worker](records/0009-run-scheduled-jobs-in-a-single-dedicated-worker.md) | 2026-12-04 | Accepted | |
 | 0010 | [Expose MCP through a stateless authenticated sidecar](records/0010-expose-mcp-through-a-stateless-authenticated-sidecar.md) | 2026-12-04 | Accepted | |
 | 0011 | [Use threat signals as labels only](records/0011-use-threat-signals-as-labels-only.md) | 2026-12-04 | Accepted | |
+| 0012 | [Expose business metrics on a network-restricted worker port](records/0012-expose-business-metrics-on-a-network-restricted-worker-port.md) | 2026-12-09 | Accepted | |

@@ -5,8 +5,8 @@ from datetime import datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from app.routers import dashboard
 from app.schemas.cve import SeverityLevel
+from app.services import mttr_service
 
 
 def _session_factory(session):
@@ -34,11 +34,11 @@ async def test_mttr_buckets_by_shared_query_severity():
     )
 
     with (
-        patch.object(dashboard, "AppSessionLocal", _session_factory(app_db)),
-        patch.object(dashboard, "StackRoxSessionLocal", _session_factory(AsyncMock())),
-        patch.object(dashboard.sx, "get_cve_severity_and_first_seen", severity_query),
+        patch.object(mttr_service, "AppSessionLocal", _session_factory(app_db)),
+        patch.object(mttr_service, "StackRoxSessionLocal", _session_factory(AsyncMock())),
+        patch.object(mttr_service.sx, "get_cve_severity_and_first_seen", severity_query),
     ):
-        buckets = await dashboard._mttr_by_severity(None)
+        buckets = await mttr_service.mttr_by_severity(None)
 
     assert {(b.severity, b.avg_days, b.count) for b in buckets} == {
         (SeverityLevel.MODERATE, 10.0, 1),

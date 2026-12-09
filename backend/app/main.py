@@ -11,7 +11,7 @@ from .config import settings as app_settings
 from .database import app_engine, stackrox_engine
 from .i18n import LanguageMiddleware
 from .logging_setup import configure_logging
-from .metrics import setup_metrics
+from .metrics import setup_metrics, start_business_metrics_server
 from .routers import (
     activity,
     audit,
@@ -101,6 +101,8 @@ async def lifespan(app: FastAPI):
 
     active_scheduler = None
     if app_settings.scheduler_enabled:
+        if app_settings.business_metrics_enabled:
+            start_business_metrics_server(app_settings.business_metrics_port)
         active_scheduler = setup_scheduler()
         active_scheduler.start()
         logger.info("APScheduler started")
@@ -117,6 +119,8 @@ async def lifespan(app: FastAPI):
                 logger.exception("Initial escalation check failed")
     else:
         logger.info("Scheduler disabled (SCHEDULER_ENABLED=false)")
+        if app_settings.business_metrics_enabled:
+            logger.warning("BUSINESS_METRICS_ENABLED ignored: business metrics are computed by the scheduler process")
     # Per-process, read-only cache of scope-independent CVE scores. Runs in every
     # process (backend replicas and worker); it sends nothing, so unlike the
     # scheduler it is safe to run more than once.

@@ -101,7 +101,7 @@ def sx_mock():
             patch("app.routers.dashboard._cve_history", return_value=[]),
             patch("app.routers.dashboard._upcoming_escalations", return_value=[]),
             patch("app.routers.dashboard._ra_pipeline") as mock_ra_pipeline,
-            patch("app.routers.dashboard._mttr_by_severity", return_value=[]),
+            patch("app.routers.dashboard.mttr_by_severity", return_value=[]),
             patch("app.routers.dashboard.compute_remediation_status", AsyncMock(return_value={})),
         ):
             from app.schemas.dashboard import RiskAcceptancePipeline

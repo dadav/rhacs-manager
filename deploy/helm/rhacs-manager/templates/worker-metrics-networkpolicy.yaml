@@ -1,0 +1,29 @@
+{{- if and (eq (default "hub" .Values.mode) "hub") .Values.backend.enabled .Values.worker.enabled .Values.worker.metrics.enabled }}
+# The worker serves business KPIs with namespace labels on its metrics port
+# (ADR 0012). That endpoint has no authentication: this policy is the only
+# access control, so it is rendered whenever the port exists. The http port
+# (scheduler /metrics, health probes) stays open as before.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Values.worker.deploymentName }}-ingress
+  namespace: {{ include "rhacs-manager.namespace" . }}
+  labels:
+    {{- include "rhacs-manager.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app: {{ .Values.worker.deploymentName }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: {{ .Values.backend.service.targetPort }}
+    - from:
+        - namespaceSelector:
+            {{- toYaml .Values.worker.metrics.allowedNamespaceSelector | nindent 12 }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.worker.metrics.port }}
+{{- end }}

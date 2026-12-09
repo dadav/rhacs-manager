@@ -162,6 +162,8 @@ If escalation, digest, expiry, or auto-resolution behavior is missing in a clust
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `METRICS_ENABLED` | `true` | Expose unauthenticated Prometheus metrics at `/metrics` on the API port. See [Monitoring & Metrics](deployment/monitoring.md). |
+| `BUSINESS_METRICS_ENABLED` | `false` | Serve business KPIs with namespace labels on a separate port. Only effective where the scheduler runs (worker). The chart sets it from `worker.metrics.enabled`. See [Business Metrics](deployment/monitoring.md#business-metrics). |
+| `BUSINESS_METRICS_PORT` | `9090` | Port of the business metrics endpoint (path `/metrics`). |
 
 ## Runtime Settings (`/api/settings`)
 

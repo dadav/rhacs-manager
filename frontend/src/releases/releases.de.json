@@ -88,6 +88,11 @@
           "id": "dashboard-faster-loading",
           "kind": "improvement",
           "text": "Das Dashboard lädt deutlich schneller, besonders bei vielen CVEs. Auch die Seite \"Schwachstellen\" lädt bei großen Mengen von CVEs schneller."
+        },
+        {
+          "id": "business-metrics",
+          "kind": "feature",
+          "text": "Betreiber können Nutzung und Wirkung des RHACS Managers jetzt in Prometheus verfolgen: aktive Nutzer, aktive Teams pro Namespace, Behebungen, Eskalationen, Risikoakzeptanzen, offene CVEs und Behebungsdauer. Die Zahlen sind Summen pro Cluster und Namespace und enthalten keine Benutzernamen und keine CVE-IDs."
         }
       ]
     },

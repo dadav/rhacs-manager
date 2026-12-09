@@ -42,6 +42,11 @@ spec:
             # Named so the worker PodMonitor can scrape /metrics (scheduler job metrics).
             - name: http
               containerPort: {{ .Values.backend.service.targetPort }}
+            {{- if .Values.worker.metrics.enabled }}
+            # Business KPIs with namespace labels; reachable only through worker-metrics-networkpolicy.yaml.
+            - name: metrics
+              containerPort: {{ .Values.worker.metrics.port }}
+            {{- end }}
           envFrom:
             - secretRef:
                 name: {{ .Values.backend.secret.name }}
@@ -50,6 +55,10 @@ spec:
               value: /tmp/uv-cache
             - name: SCHEDULER_ENABLED
               value: "true"
+            - name: BUSINESS_METRICS_ENABLED
+              value: {{ .Values.worker.metrics.enabled | quote }}
+            - name: BUSINESS_METRICS_PORT
+              value: {{ .Values.worker.metrics.port | quote }}
             - name: LOG_FORMAT
               value: {{ .Values.backend.env.logFormat | quote }}
             - name: APP_DB_HOST

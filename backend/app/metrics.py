@@ -6,6 +6,10 @@ Central place for all Prometheus state in the app:
   of the API).
 - Scheduler jobs use instrument_job() to record duration, run count by status,
   and last-success timestamp.
+- Business KPIs (app.services.business_metrics) live only in BUSINESS_REGISTRY and
+  are served on a separate worker-only port (ADR 0012). They carry namespace
+  labels, so they must never be registered in the default registry that backs
+  the unauthenticated /metrics on the API port.
 """
 
 import logging
@@ -15,10 +19,13 @@ from functools import wraps
 from typing import TypeVar
 
 from fastapi import FastAPI
-from prometheus_client import Counter, Gauge, Histogram
+from prometheus_client import CollectorRegistry, Counter, Gauge, Histogram, start_http_server
+from prometheus_client.core import GaugeMetricFamily
+from prometheus_client.registry import Collector
 from prometheus_fastapi_instrumentator import Instrumentator
 
 from .config import settings as app_settings
+from .services.business_metrics import METRIC_SPECS, BusinessMetrics
 
 logger = logging.getLogger(__name__)
 
@@ -95,3 +102,47 @@ def setup_metrics(app: FastAPI) -> None:
         include_in_schema=False,
     )
     logger.info("Prometheus metrics exposed at /metrics")
+
+
+BUSINESS_LAST_SUCCESS_METRIC = "rhacs_manager_business_metrics_last_success_timestamp_seconds"
+
+
+class BusinessMetricsCollector(Collector):
+    """Serves the last published KPI snapshot.
+
+    The HTTP server runs in its own thread, so publish() swaps one immutable tuple
+    reference: a scrape sees either the old or the new snapshot, never a mix or an
+    empty in-between state. A failed refresh simply keeps the previous snapshot.
+    """
+
+    def __init__(self) -> None:
+        self._state: tuple[BusinessMetrics, float | None] = ({}, None)
+
+    def publish(self, metrics: BusinessMetrics, timestamp: float) -> None:
+        self._state = (metrics, timestamp)
+
+    def collect(self):
+        metrics, last_success = self._state
+        for spec in METRIC_SPECS:
+            family = GaugeMetricFamily(spec.name, spec.documentation, labels=spec.labelnames)
+            for label_values, value in sorted(metrics.get(spec.name, {}).items()):
+                family.add_metric(list(label_values), value)
+            yield family
+        freshness = GaugeMetricFamily(
+            BUSINESS_LAST_SUCCESS_METRIC,
+            "Unix timestamp of the last successful business metrics refresh (absent before the first one).",
+        )
+        if last_success is not None:
+            freshness.add_metric([], last_success)
+        yield freshness
+
+
+BUSINESS_REGISTRY = CollectorRegistry(auto_describe=True)
+BUSINESS_COLLECTOR = BusinessMetricsCollector()
+BUSINESS_REGISTRY.register(BUSINESS_COLLECTOR)
+
+
+def start_business_metrics_server(port: int) -> None:
+    """Serve BUSINESS_REGISTRY on its own port in a daemon thread (worker only)."""
+    start_http_server(port, registry=BUSINESS_REGISTRY)
+    logger.info("Business metrics exposed", extra={"port": port, "path": "/metrics"})

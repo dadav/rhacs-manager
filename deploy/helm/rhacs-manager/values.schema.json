@@ -3486,6 +3486,55 @@
           "title": "livenessProbe",
           "type": "object"
         },
+        "metrics": {
+          "additionalProperties": false,
+          "description": "Business KPI metrics (usage, workflow, CVE stock, MTTR) with namespace labels, served on a separate worker port and restricted by a NetworkPolicy (ADR 0012). Scraped by the worker PodMonitor when backend.monitoring.enabled is true.",
+          "properties": {
+            "allowedNamespaceSelector": {
+              "additionalProperties": true,
+              "description": "Namespace selector of the scraping Prometheus. Only pods in matching namespaces may reach the business metrics port.",
+              "properties": {
+                "matchLabels": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kubernetes.io/metadata.name": {
+                      "default": "openshift-user-workload-monitoring",
+                      "title": "kubernetes.io/metadata.name",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kubernetes.io/metadata.name"
+                  ],
+                  "title": "matchLabels",
+                  "type": "object"
+                }
+              },
+              "required": [
+                "matchLabels"
+              ],
+              "title": "allowedNamespaceSelector",
+              "type": "object"
+            },
+            "enabled": {
+              "default": true,
+              "description": "Expose business metrics on the worker. Disable when the scraping Prometheus cannot be admitted by a namespaceSelector.",
+              "title": "enabled",
+              "type": "boolean"
+            },
+            "port": {
+              "default": 9090,
+              "description": "Container port of the business metrics endpoint (path /metrics). Must differ from backend.service.targetPort.",
+              "maximum": 65535,
+              "minimum": 1024,
+              "title": "port",
+              "type": "integer"
+            }
+          },
+          "required": [],
+          "title": "metrics",
+          "type": "object"
+        },
         "nodeSelector": {
           "additionalProperties": true,
           "description": "Node selector for worker pods.",

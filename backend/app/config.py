@@ -89,6 +89,10 @@ class Settings(BaseSettings):
 
     # Prometheus metrics — exposes unauthenticated /metrics on the same port
     metrics_enabled: bool = Field(default=True)
+    # Business KPIs with namespace labels on a separate port. Worker only (needs the
+    # scheduler); Helm restricts the port with a NetworkPolicy (ADR 0012).
+    business_metrics_enabled: bool = Field(default=False)
+    business_metrics_port: int = Field(default=9090)
 
     # App
     app_base_url: str = Field(default="http://localhost:5173")

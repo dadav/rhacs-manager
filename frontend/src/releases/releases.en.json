@@ -88,6 +88,11 @@
           "id": "dashboard-faster-loading",
           "kind": "improvement",
           "text": "The dashboard loads much faster, especially with many CVEs. The \"Vulnerabilities\" page also loads faster for large numbers of CVEs."
+        },
+        {
+          "id": "business-metrics",
+          "kind": "feature",
+          "text": "Operators can now track the adoption and effect of RHACS Manager in Prometheus: active users, active teams per namespace, remediations, escalations, risk acceptances, open CVEs and time to remediate. The figures are counts per cluster and namespace; they contain no user names and no CVE IDs."
         }
       ]
     },
