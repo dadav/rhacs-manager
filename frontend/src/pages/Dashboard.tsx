@@ -1,4 +1,5 @@
 import {
+  Alert,
   Badge,
   Button,
   Card,
@@ -11,7 +12,7 @@ import {
   Popover,
   Title,
 } from "@patternfly/react-core";
-import { OutlinedQuestionCircleIcon, SearchIcon } from "@patternfly/react-icons";
+import { OutlinedQuestionCircleIcon } from "@patternfly/react-icons";
 import { getErrorMessage } from "../utils/errors";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
@@ -102,18 +103,7 @@ export function Dashboard() {
     </>
   );
 
-  if (data.stat_total_cves === 0) {
-    return (
-      <>
-        {header}
-        <PageSection variant="default" isFilled>
-          <EmptyState titleText={t("dashboard.noCves")} icon={SearchIcon}>
-            <EmptyStateBody>{t("dashboard.noCvesHint")}</EmptyStateBody>
-          </EmptyState>
-        </PageSection>
-      </>
-    );
-  }
+  const hasVisibleCves = data.stat_total_cves > 0;
 
   return (
     <>
@@ -121,6 +111,12 @@ export function Dashboard() {
 
       <PageSection variant="default" isFilled>
         <Grid hasGutter>
+          {!hasVisibleCves && (
+            <GridItem span={12}>
+              <Alert variant="info" isInline title={t("dashboard.noVisibleCves")} />
+            </GridItem>
+          )}
+
           {/* Priority / high-EPSS alerts (action-first, above the stats) */}
           {data.priority_cves.length > 0 && (
             <GridItem span={12}>
@@ -333,22 +329,24 @@ export function Dashboard() {
           )}
 
           {/* Severity Distribution */}
-          <GridItem span={12} md={6}>
-            <Card style={{ height: "100%", overflow: "visible" }}>
-              <ChartCardTitle
-                title={t("dashboard.severityDistribution")}
-                helpKey="dashboard.help.severityDistribution"
-              />
-              <CardBody>
-                <SeverityDonut
-                  data={data.severity_distribution}
-                  onSegmentClick={(severity) =>
-                    navigate(scopedLink(`/vulnerabilities?severity=${severity}`))
-                  }
+          {hasVisibleCves && (
+            <GridItem span={12} md={6}>
+              <Card style={{ height: "100%", overflow: "visible" }}>
+                <ChartCardTitle
+                  title={t("dashboard.severityDistribution")}
+                  helpKey="dashboard.help.severityDistribution"
                 />
-              </CardBody>
-            </Card>
-          </GridItem>
+                <CardBody>
+                  <SeverityDonut
+                    data={data.severity_distribution}
+                    onSegmentClick={(severity) =>
+                      navigate(scopedLink(`/vulnerabilities?severity=${severity}`))
+                    }
+                  />
+                </CardBody>
+              </Card>
+            </GridItem>
+          )}
 
           {/* Fixability Donut */}
           {(data.fixability_breakdown.fixable > 0 ||

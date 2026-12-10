@@ -5,6 +5,11 @@
       "date": "2026-12-03",
       "items": [
         {
+          "id": "dashboard-zero-cves",
+          "kind": "fix",
+          "text": "Haben Sie alle CVEs in Ihrem Bereich behoben, zeigt das Dashboard weiterhin Kennzahlen, Eskalationen, Risikoakzeptanzen und den CVE-Verlauf an, zusammen mit einem Hinweis, dass aktuell keine CVEs sichtbar sind."
+        },
+        {
           "id": "rhacs-5-required",
           "kind": "improvement",
           "text": "RHACS Manager benötigt jetzt RHACS 5.0 oder neuer. Sind keine aktuellen Informationen zu CISA KEV und Ransomware verfügbar, zeigen die betroffenen Ansichten eine Fehlermeldung statt unvollständiger Ergebnisse."

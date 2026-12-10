@@ -5,6 +5,11 @@
       "date": "2026-12-03",
       "items": [
         {
+          "id": "dashboard-zero-cves",
+          "kind": "fix",
+          "text": "When you have fixed all CVEs in your scope, the dashboard still shows its stats, escalations, risk acceptances and CVE history, together with a note that no CVEs are currently visible."
+        },
+        {
           "id": "rhacs-5-required",
           "kind": "improvement",
           "text": "RHACS Manager now requires RHACS 5.0 or newer. If current CISA KEV and ransomware information is unavailable, affected views show an error instead of incomplete results."

@@ -21,6 +21,8 @@ If the **Session expired** dialog appears after inactivity, choose **Log in agai
 
 The **Dashboard** page is the operational starting point. Every card or chart is filtered to the namespaces the current user can access, except that `sec_team` sees the full fleet.
 
+When no CVEs are visible in the selected scope (for example because all of them were fixed, fall below the thresholds, or are suppressed), the dashboard shows an info note at the top. The stat cards, **CVE totals over time**, **Newly discovered CVEs**, and the security-team panels stay visible; charts that only describe the current CVE set, such as the severity distribution or the EPSS risk matrix, are hidden.
+
 ### Stat Cards
 
 - **Total CVEs** links to the filtered **Vulnerabilities** list.
