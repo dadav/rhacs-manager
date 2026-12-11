@@ -51,12 +51,12 @@ Only the **worker** runs the scheduler, so these series carry real values only o
 
 The worker also serves business KPIs for measuring adoption and effect (for example during a pilot). They answer three questions: are teams using the app, do they work their CVEs in it, and does the CVE exposure go down.
 
-These metrics carry `cluster` and `namespace` labels and therefore describe each team's security posture. They are kept apart from the technical metrics above (ADR 0012):
+These metrics carry `affected_cluster` and `affected_namespace` labels and therefore describe each team's security posture. They are kept apart from the technical metrics above (ADR 0012):
 
 - separate Prometheus registry, served on a separate worker port (`worker.metrics.port`, default `9090`, path `/metrics`); they never appear on the API port
 - no application-level authentication: the chart renders a `NetworkPolicy` that admits the port only from namespaces matching `worker.metrics.allowedNamespaceSelector` (default: `openshift-user-workload-monitoring`)
 - computed every 5 minutes by the `business_metrics` scheduler job from the app database; the only StackRox read is the first-seen lookup for resolved remediations
-- labels are cluster, namespace and bounded categories only, never user names, CVE IDs or image names
+- labels are the affected cluster and namespace plus bounded categories only, never user names, CVE IDs or image names
 
 !!! warning "Who can read these numbers"
     Anyone who can query the Prometheus instance sees every team's figures. Restrict access to that Prometheus accordingly. If your cluster does not enforce `NetworkPolicy`, or your Prometheus cannot be admitted by a namespace selector, set `worker.metrics.enabled: false`.
@@ -69,18 +69,29 @@ Prometheus only holds data from the first scrape on. The baseline before a pilot
 | --- | --- | --- |
 | `rhacs_manager_users_total` | `role` | Known users by role |
 | `rhacs_manager_users_active` | `window`, `role`, `kind` | Users active in the trailing window (`1d`, `7d`, `30d`). `kind="visited"`: signed in; `kind="acted"`: wrote at least one audit entry |
-| `rhacs_manager_namespace_active_users` | `cluster`, `namespace`, `window` | Team members who signed in within the window with access to the namespace. Sec-team and wildcard users are excluded, otherwise every namespace would look active |
+| `rhacs_manager_namespace_active_users` | `affected_cluster`, `affected_namespace`, `window` | Team members who signed in within the window with access to the namespace. Sec-team and wildcard users are excluded, otherwise every namespace would look active |
 | `rhacs_manager_audit_actions` | `action`, `role` | Cumulative audit entries by action and actor role (`role="system"` for scheduler actions). Organization-wide |
-| `rhacs_manager_remediations` | `cluster`, `namespace`, `status` | Remediations by status |
-| `rhacs_manager_remediations_overdue` | `cluster`, `namespace` | Open or in-progress remediations past their target date |
-| `rhacs_manager_escalations` | `cluster`, `namespace`, `level` | Active escalations by level |
-| `rhacs_manager_risk_acceptances` | `cluster`, `namespace`, `status` | Risk acceptances by target location. One acceptance counts once per target pair; `mode=all` uses `cluster="*"`, `namespace="*"` |
-| `rhacs_manager_open_cves` | `cluster`, `namespace`, `severity`, `kind` | CVE counts from the newest daily `cve_snapshots` rows. `kind="total"` ignores thresholds, `kind="visible"` applies them. `cluster="*"`, `namespace="*"` is the org-wide deduplicated count |
+| `rhacs_manager_remediations` | `affected_cluster`, `affected_namespace`, `status` | Remediations by status |
+| `rhacs_manager_remediations_overdue` | `affected_cluster`, `affected_namespace` | Open or in-progress remediations past their target date |
+| `rhacs_manager_escalations` | `affected_cluster`, `affected_namespace`, `level` | Active escalation cases at their current level: one case per CVE, cluster and namespace, counted once at its highest level (the same count as the escalation workspace and the dashboard) |
+| `rhacs_manager_risk_acceptances` | `affected_cluster`, `affected_namespace`, `status` | Risk acceptances by target location. One acceptance counts once per target pair; `mode=all` uses `affected_cluster="*"`, `affected_namespace="*"` |
+| `rhacs_manager_open_cves` | `affected_cluster`, `affected_namespace`, `severity`, `kind` | CVE counts from the newest daily `cve_snapshots` rows. `kind="total"` ignores thresholds, `kind="visible"` applies them. `affected_cluster="*"`, `affected_namespace="*"` is the org-wide deduplicated count |
 | `rhacs_manager_cve_snapshot_date_timestamp_seconds` | | Date (UTC midnight) of the snapshot behind `rhacs_manager_open_cves` |
-| `rhacs_manager_remediation_duration_seconds_sum` / `_count` | `cluster`, `namespace`, `span`, `resolution` | Resolved remediations. `span="exposure"`: first StackRox sighting of the CVE until resolution (real effect); `span="workflow"`: remediation created until resolution (time in the app). `resolution="auto"`: resolved by the scheduler because StackRox no longer reports the CVE |
+| `rhacs_manager_remediation_duration_seconds_sum` / `_count` | `affected_cluster`, `affected_namespace`, `span`, `resolution` | Resolved remediations. `span="exposure"`: first StackRox sighting of the CVE until resolution (real effect); `span="workflow"`: remediation created until resolution (time in the app). `resolution="auto"`: resolved by the scheduler because StackRox no longer reports the CVE |
 | `rhacs_manager_business_metrics_last_success_timestamp_seconds` | | Last successful refresh; absent before the first one |
 
 Only label combinations that occur are exported; a namespace without remediations has no `rhacs_manager_remediations` series.
+
+The location labels are named `affected_cluster` and `affected_namespace` on purpose. Prometheus and the Prometheus Operator attach `namespace` (the namespace of the scraped worker pod), `pod`, `job`, `instance` and similar target labels to every series, and multi-cluster setups often add an external `cluster` label. A business label with one of those names would clash: the operator keeps its own value and renames ours to `exported_namespace`. Every series would then carry `namespace="rhacs-manager"`, filters on `namespace` would match nothing useful, and `sum by (namespace)` would merge all teams.
+
+!!! note "Migrating existing queries"
+    Unreleased development builds leading up to 0.52.0 (used for early pilots) exported these labels as `cluster` and `namespace`. After a standard scrape the business namespace arrived as `exported_namespace`, while `namespace` held the worker's own namespace. Rewrite saved queries, dashboards and alerts as follows:
+
+    - `namespace=` or `exported_namespace=` (business namespace) becomes `affected_namespace=`
+    - `cluster=` (business cluster) becomes `affected_cluster=`
+    - `by (cluster, namespace)` or `by (cluster, exported_namespace)` becomes `by (affected_cluster, affected_namespace)`
+
+    Series scraped before the upgrade keep the old label names, so queries spanning the upgrade need both forms, for example with `label_replace`. `rhacs_manager_escalations` also changed meaning: it now counts each case once at its current level instead of every level row, so its sum drops for cases that went through several levels.
 
 ### KPI queries
 
@@ -91,11 +102,11 @@ Only label combinations that occur are exported; a namespace without remediation
 | Namespaces with an active team | `count(rhacs_manager_namespace_active_users{window="7d"} > 0)` |
 | Self-service share of actions (last 7 days) | `sum(increase(rhacs_manager_audit_actions{role="team_member"}[7d])) / sum(increase(rhacs_manager_audit_actions{role!="system"}[7d]))` |
 | Remediations resolved per week | `sum(increase(rhacs_manager_remediation_duration_seconds_count{span="workflow"}[7d]))` |
-| Overdue backlog per namespace | `sum by (cluster, namespace) (rhacs_manager_remediations_overdue)` |
+| Overdue backlog per namespace | `sum by (affected_cluster, affected_namespace) (rhacs_manager_remediations_overdue)` |
 | Open escalations | `sum by (level) (rhacs_manager_escalations)` |
-| Visible open CVEs, org-wide | `sum(rhacs_manager_open_cves{cluster="*",namespace="*",kind="visible"})` |
-| Change of visible critical CVEs over 30 days | `delta(rhacs_manager_open_cves{cluster="*",namespace="*",kind="visible",severity="critical"}[30d])` |
-| Mean exposure time per namespace (days) | `sum by (cluster, namespace) (rhacs_manager_remediation_duration_seconds_sum{span="exposure"}) / sum by (cluster, namespace) (rhacs_manager_remediation_duration_seconds_count{span="exposure"}) / 86400` |
+| Visible open CVEs, org-wide | `sum(rhacs_manager_open_cves{affected_cluster="*",affected_namespace="*",kind="visible"})` |
+| Change of visible critical CVEs over 30 days | `delta(rhacs_manager_open_cves{affected_cluster="*",affected_namespace="*",kind="visible",severity="critical"}[30d])` |
+| Mean exposure time per namespace (days) | `sum by (affected_cluster, affected_namespace) (rhacs_manager_remediation_duration_seconds_sum{span="exposure"}) / sum by (affected_cluster, affected_namespace) (rhacs_manager_remediation_duration_seconds_count{span="exposure"}) / 86400` |
 | Mean exposure time of remediations resolved in the last 30 days (days) | `sum(increase(rhacs_manager_remediation_duration_seconds_sum{span="exposure"}[30d])) / sum(increase(rhacs_manager_remediation_duration_seconds_count{span="exposure"}[30d])) / 86400` |
 | Stale business metrics | `time() - rhacs_manager_business_metrics_last_success_timestamp_seconds > 900` |
 

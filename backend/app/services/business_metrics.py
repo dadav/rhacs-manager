@@ -21,12 +21,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models.audit_log import AuditLog
 from ..models.cve_snapshot import CveSnapshot
-from ..models.escalation import Escalation
 from ..models.remediation import Remediation, RemediationStatus, overdue_remediation_filters
 from ..models.risk_acceptance import RiskAcceptance
 from ..models.user import User, UserRole
 from ..models.user_namespace_snapshot import UserNamespaceSnapshot
 from .cve_subscription_service import risk_acceptance_scope_pairs
+from .escalation_workspace import current_escalations
 from .mttr_service import exposure_seconds
 
 ACTIVITY_WINDOWS: dict[str, int] = {"1d": 1, "7d": 7, "30d": 30}
@@ -34,6 +34,27 @@ ALL_SCOPE = "*"
 SYSTEM_ROLE = "system"
 SEVERITY_NAMES = {0: "unknown", 1: "low", 2: "moderate", 3: "important", 4: "critical"}
 RESOLVED_STATUSES = (RemediationStatus.resolved, RemediationStatus.verified)
+
+# Location labels name the affected app location, not the scrape target. Plain
+# `cluster`/`namespace` collide with labels Prometheus, the Prometheus Operator or
+# federation attach to every series (the operator would rename ours to
+# `exported_namespace`), so business labels must never use those names.
+LOCATION_CLUSTER = "affected_cluster"
+LOCATION_NAMESPACE = "affected_namespace"
+RESERVED_LABEL_NAMES = frozenset(
+    {
+        "cluster",
+        "container",
+        "endpoint",
+        "instance",
+        "job",
+        "namespace",
+        "pod",
+        "prometheus",
+        "prometheus_replica",
+        "service",
+    }
+)
 
 LabelValues = tuple[str, ...]
 Samples = dict[LabelValues, float]
@@ -44,6 +65,11 @@ class MetricSpec:
     name: str
     documentation: str
     labelnames: tuple[str, ...]
+
+    def __post_init__(self) -> None:
+        reserved = [label for label in self.labelnames if label in RESERVED_LABEL_NAMES or label.startswith("__")]
+        if reserved:
+            raise ValueError(f"{self.name}: label names {reserved} collide with scrape/infrastructure labels")
 
 
 METRIC_SPECS: tuple[MetricSpec, ...] = (
@@ -60,7 +86,7 @@ METRIC_SPECS: tuple[MetricSpec, ...] = (
     MetricSpec(
         "rhacs_manager_namespace_active_users",
         "Team members (no sec team, no wildcard users) who signed in within the window with access to the namespace.",
-        ("cluster", "namespace", "window"),
+        (LOCATION_CLUSTER, LOCATION_NAMESPACE, "window"),
     ),
     MetricSpec(
         "rhacs_manager_audit_actions",
@@ -70,29 +96,29 @@ METRIC_SPECS: tuple[MetricSpec, ...] = (
     MetricSpec(
         "rhacs_manager_remediations",
         "Remediations by location and status.",
-        ("cluster", "namespace", "status"),
+        (LOCATION_CLUSTER, LOCATION_NAMESPACE, "status"),
     ),
     MetricSpec(
         "rhacs_manager_remediations_overdue",
         "Open or in-progress remediations whose target date has passed.",
-        ("cluster", "namespace"),
+        (LOCATION_CLUSTER, LOCATION_NAMESPACE),
     ),
     MetricSpec(
         "rhacs_manager_escalations",
-        "Active escalations by location and level.",
-        ("cluster", "namespace", "level"),
+        "Active escalation cases (cve, cluster, namespace) by location and current (highest) level.",
+        (LOCATION_CLUSTER, LOCATION_NAMESPACE, "level"),
     ),
     MetricSpec(
         "rhacs_manager_risk_acceptances",
         "Risk acceptances by target location and status. One acceptance counts once per target pair; "
-        "mode=all uses cluster=namespace='*'.",
-        ("cluster", "namespace", "status"),
+        "mode=all uses affected_cluster=affected_namespace='*'.",
+        (LOCATION_CLUSTER, LOCATION_NAMESPACE, "status"),
     ),
     MetricSpec(
         "rhacs_manager_open_cves",
         "CVE counts from the newest daily cve_snapshots row. kind=total ignores thresholds, kind=visible applies them. "
-        "cluster=namespace='*' is the org-wide deduplicated count.",
-        ("cluster", "namespace", "severity", "kind"),
+        "affected_cluster=affected_namespace='*' is the org-wide deduplicated count.",
+        (LOCATION_CLUSTER, LOCATION_NAMESPACE, "severity", "kind"),
     ),
     MetricSpec(
         "rhacs_manager_cve_snapshot_date_timestamp_seconds",
@@ -103,12 +129,12 @@ METRIC_SPECS: tuple[MetricSpec, ...] = (
         "rhacs_manager_remediation_duration_seconds_sum",
         "Sum of remediation durations. span=exposure: first StackRox sighting to resolution; "
         "span=workflow: remediation created to resolution. resolution=auto: resolved by the scheduler.",
-        ("cluster", "namespace", "span", "resolution"),
+        (LOCATION_CLUSTER, LOCATION_NAMESPACE, "span", "resolution"),
     ),
     MetricSpec(
         "rhacs_manager_remediation_duration_seconds_count",
         "Number of resolved remediations behind rhacs_manager_remediation_duration_seconds_sum.",
-        ("cluster", "namespace", "span", "resolution"),
+        (LOCATION_CLUSTER, LOCATION_NAMESPACE, "span", "resolution"),
     ),
 )
 
@@ -223,9 +249,11 @@ async def remediations_overdue(session: AsyncSession, today: date) -> Samples:
 
 
 async def escalations(session: AsyncSession) -> Samples:
+    """Active escalation cases at their current level, same case definition as the workspace queue."""
+    current = current_escalations()
     rows = await session.execute(
-        select(Escalation.cluster_name, Escalation.namespace, Escalation.level, func.count()).group_by(
-            Escalation.cluster_name, Escalation.namespace, Escalation.level
+        select(current.c.cluster_name, current.c.namespace, current.c.level, func.count()).group_by(
+            current.c.cluster_name, current.c.namespace, current.c.level
         )
     )
     return _count_by(rows.all())

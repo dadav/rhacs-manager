@@ -95,9 +95,14 @@
           "text": "The dashboard loads much faster, especially with many CVEs. The \"Vulnerabilities\" page also loads faster for large numbers of CVEs."
         },
         {
+          "id": "trend-charts-keyboard",
+          "kind": "improvement",
+          "text": "The dashboard charts \"CVE totals over time\" and \"Newly discovered CVEs\" can now be used with the keyboard: focus the chart with Tab and move between dates with the left and right arrow keys. Screen readers announce the date and the counts per severity."
+        },
+        {
           "id": "business-metrics",
           "kind": "feature",
-          "text": "Operators can now track the adoption and effect of RHACS Manager in Prometheus: active users, active teams per namespace, remediations, escalations, risk acceptances, open CVEs and time to remediate. The figures are counts per cluster and namespace; they contain no user names and no CVE IDs."
+          "text": "Operators can now track the adoption and effect of RHACS Manager in Prometheus: active users, active teams per namespace, remediations, escalations, risk acceptances, open CVEs and time to remediate. The figures are counts per cluster and namespace; they contain no user names and no CVE IDs. Cluster and namespace appear as the labels affected_cluster and affected_namespace, so they do not clash with the labels Prometheus adds itself. Escalations count each case once at its current level, matching the escalation overview."
         }
       ]
     },

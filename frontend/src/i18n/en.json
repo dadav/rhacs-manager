@@ -215,6 +215,7 @@
     "trendWeekOf": "Week of {{date}}",
     "trendEmpty": "No newly discovered CVEs in this period.",
     "trendTotal": "Total",
+    "chartKeyboardLabel": "{{title}}. Use the left and right arrow keys to move between dates.",
     "kevCves": "CISA KEV",
     "ransomwareCves": "Known ransomware campaign"
   },

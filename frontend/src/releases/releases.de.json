@@ -95,9 +95,14 @@
           "text": "Das Dashboard lädt deutlich schneller, besonders bei vielen CVEs. Auch die Seite \"Schwachstellen\" lädt bei großen Mengen von CVEs schneller."
         },
         {
+          "id": "trend-charts-keyboard",
+          "kind": "improvement",
+          "text": "Die Dashboard-Diagramme \"CVE-Bestand über Zeit\" und \"Neu entdeckte CVEs\" lassen sich jetzt per Tastatur bedienen: Fokussieren Sie das Diagramm mit Tab und wechseln Sie mit den Pfeiltasten links und rechts zwischen den Zeitpunkten. Screenreader lesen Datum und Anzahl pro Schweregrad vor."
+        },
+        {
           "id": "business-metrics",
           "kind": "feature",
-          "text": "Betreiber können Nutzung und Wirkung des RHACS Managers jetzt in Prometheus verfolgen: aktive Nutzer, aktive Teams pro Namespace, Behebungen, Eskalationen, Risikoakzeptanzen, offene CVEs und Behebungsdauer. Die Zahlen sind Summen pro Cluster und Namespace und enthalten keine Benutzernamen und keine CVE-IDs."
+          "text": "Betreiber können Nutzung und Wirkung des RHACS Managers jetzt in Prometheus verfolgen: aktive Nutzer, aktive Teams pro Namespace, Behebungen, Eskalationen, Risikoakzeptanzen, offene CVEs und Behebungsdauer. Die Zahlen sind Summen pro Cluster und Namespace und enthalten keine Benutzernamen und keine CVE-IDs. Cluster und Namespace stehen in den Labels affected_cluster und affected_namespace, damit sie nicht mit den Labels kollidieren, die Prometheus selbst setzt. Eskalationen zählen jeden Fall einmal mit seiner aktuellen Stufe, wie in der Eskalationsübersicht."
         }
       ]
     },

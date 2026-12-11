@@ -46,6 +46,7 @@ These action-first sections sit at the top of the dashboard.
 - **CVE Aging Distribution** groups CVEs by age based on `first_seen`, which helps identify long-running backlog.
 - **CVE totals over time** is a real trend: it charts the actual number of visible CVEs per day (by severity) from a daily snapshot, so a falling line means genuine progress. History accrues from the day snapshots start being recorded; until at least two days exist the card shows a hint instead of a chart. For teams spanning multiple namespaces the same CVE may be counted once per namespace.
 - **Newly discovered CVEs** shows weekly stacked bars by severity for CVEs first seen over the last 90 days. Weeks start on Monday, including empty weeks. It answers "what arrived recently", not "how big is the backlog" (use **CVE totals over time** for that).
+- Both trend charts work with the keyboard: press **Tab** to focus the chart, then use the left and right arrow keys to move between dates. The tooltip shows the date and the counts per severity, and screen readers announce them.
 - **Mean Time to Remediate by Severity** is a security-team audit metric and is shown only to `sec_team`. It averages the time from first-seen to resolution across completed, manually tracked remediations.
 - **Risk Acceptance Pipeline** is visible only to `sec_team` and links directly to `requested`, `approved`, `rejected`, and `expired` views.
 

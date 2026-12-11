@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from uuid import UUID
 
-from sqlalchemy import Select, exists, func, select, tuple_
+from sqlalchemy import Select, Subquery, exists, func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..auth.middleware import CurrentUser
@@ -52,23 +52,10 @@ class RemediationContext:
     target_date: date | None
 
 
-def _filtered_current_rows(
-    *,
-    can_see_all: bool,
-    namespaces: list[tuple[str, str]],
-    cluster: str | None = None,
-    namespace: str | None = None,
-    search: str | None = None,
-    alias_cve_ids: list[str] | None = None,
-    level: int | None = None,
-    email_status: str | None = None,
-    has_remediation: bool | None = None,
-) -> Select:
-    """Build a subquery of current rows with a `contacted` flag.
+def current_escalations() -> Subquery:
+    """One row per (cve_id, cluster_name, namespace) case: its highest level, newest trigger, highest id.
 
-    Applies scope + search + level + email_status filters, but NOT contact_status
-    (so contact-state counts can be computed off the same set). `namespaces` for
-    non-all-namespace users is expected to be already scope-narrowed by the caller.
+    Shared by the workspace queue, the dashboard count and the business metrics.
     """
     rn = (
         func.row_number()
@@ -87,7 +74,41 @@ def _filtered_current_rows(
         Escalation.triggered_at,
         Escalation.notified,
         rn,
-    ).subquery()
+    ).subquery("ranked_escalations")
+    return (
+        select(
+            ranked.c.id,
+            ranked.c.cve_id,
+            ranked.c.namespace,
+            ranked.c.cluster_name,
+            ranked.c.level,
+            ranked.c.triggered_at,
+            ranked.c.notified,
+        )
+        .where(ranked.c.rn == 1)
+        .subquery("current_escalations")
+    )
+
+
+def _filtered_current_rows(
+    *,
+    can_see_all: bool,
+    namespaces: list[tuple[str, str]],
+    cluster: str | None = None,
+    namespace: str | None = None,
+    search: str | None = None,
+    alias_cve_ids: list[str] | None = None,
+    level: int | None = None,
+    email_status: str | None = None,
+    has_remediation: bool | None = None,
+) -> Select:
+    """Build a subquery of current rows with a `contacted` flag.
+
+    Applies scope + search + level + email_status filters, but NOT contact_status
+    (so contact-state counts can be computed off the same set). `namespaces` for
+    non-all-namespace users is expected to be already scope-narrowed by the caller.
+    """
+    ranked = current_escalations()
 
     # One comment linked to the highest-level escalation marks the row contacted.
     comment_counts = (
@@ -101,20 +122,16 @@ def _filtered_current_rows(
     )
     contacted_col = (func.coalesce(comment_counts.c.cnt, 0) > 0).label("contacted")
 
-    base = (
-        select(
-            ranked.c.id,
-            ranked.c.cve_id,
-            ranked.c.namespace,
-            ranked.c.cluster_name,
-            ranked.c.level,
-            ranked.c.triggered_at,
-            ranked.c.notified,
-            contacted_col,
-        )
-        .select_from(ranked.outerjoin(comment_counts, comment_counts.c.eid == ranked.c.id))
-        .where(ranked.c.rn == 1)
-    )
+    base = select(
+        ranked.c.id,
+        ranked.c.cve_id,
+        ranked.c.namespace,
+        ranked.c.cluster_name,
+        ranked.c.level,
+        ranked.c.triggered_at,
+        ranked.c.notified,
+        contacted_col,
+    ).select_from(ranked.outerjoin(comment_counts, comment_counts.c.eid == ranked.c.id))
 
     if not can_see_all:
         if not namespaces:

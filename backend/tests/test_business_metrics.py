@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 from app.metrics import BUSINESS_LAST_SUCCESS_METRIC, BusinessMetricsCollector
 from app.models.audit_log import AuditLog
+from app.models.cve_comment import CveComment
 from app.models.cve_snapshot import CveSnapshot
 from app.models.escalation import Escalation
 from app.models.remediation import Remediation, RemediationStatus
@@ -17,6 +18,7 @@ from app.models.risk_acceptance import RiskAcceptance, RiskStatus
 from app.models.user import User, UserRole
 from app.models.user_namespace_snapshot import UserNamespaceSnapshot
 from app.services import business_metrics as bm
+from app.services.escalation_workspace import count_active_workspace
 
 NOW = datetime(2026, 12, 9, 12, 0, 0)
 PAYMENTS = ("payments", "cluster-a")
@@ -159,6 +161,48 @@ async def test_workflow_state_gauges_per_location(store) -> None:
     assert escalations == {("cluster-a", "payments", "1"): 1.0, ("cluster-a", "payments", "2"): 1.0}
 
 
+async def test_escalations_count_each_case_once_at_its_current_level(store) -> None:
+    async with store() as session:
+        assert await bm.escalations(session) == {}
+        connection = await session.connection()
+        await connection.run_sync(CveComment.__table__.create)
+        await session.commit()
+
+    def escalation(cve_id: str, pair, level: int) -> Escalation:
+        namespace, cluster = pair
+        return Escalation(
+            cve_id=cve_id,
+            namespace=namespace,
+            cluster_name=cluster,
+            level=level,
+            triggered_at=NOW - timedelta(days=4 - level),
+        )
+
+    payments_b = ("payments", "cluster-b")
+    await _add(
+        store,
+        # One case escalated through all three levels is a single level-3 case.
+        escalation("CVE-1", PAYMENTS, 1),
+        escalation("CVE-1", PAYMENTS, 2),
+        escalation("CVE-1", PAYMENTS, 3),
+        # Another CVE at the same location is its own case.
+        escalation("CVE-2", PAYMENTS, 1),
+        # The same namespace name on another cluster is a separate location.
+        escalation("CVE-1", payments_b, 1),
+        escalation("CVE-1", payments_b, 2),
+    )
+    async with store() as session:
+        samples = await bm.escalations(session)
+        workspace_total = await count_active_workspace(session, can_see_all=True, namespaces=[])
+
+    assert samples == {
+        ("cluster-a", "payments", "3"): 1.0,
+        ("cluster-a", "payments", "1"): 1.0,
+        ("cluster-b", "payments", "2"): 1.0,
+    }
+    assert sum(samples.values()) == workspace_total == 3
+
+
 async def test_risk_acceptances_count_once_per_target_pair(store) -> None:
     await _add(store, _user("dev"))
     two_pairs = {
@@ -268,13 +312,59 @@ def test_collector_replaces_vanished_series_on_publish() -> None:
 
     collector.publish({"rhacs_manager_remediations": {("cluster-a", "payments", "open"): 2.0}}, 1000.0)
     body = _registry_text(collector)
-    assert 'rhacs_manager_remediations{cluster="cluster-a",namespace="payments",status="open"} 2.0' in body
+    assert (
+        'rhacs_manager_remediations{affected_cluster="cluster-a",affected_namespace="payments",status="open"} 2.0'
+        in body
+    )
     assert f"{BUSINESS_LAST_SUCCESS_METRIC} 1000.0" in body
 
     collector.publish({"rhacs_manager_remediations": {("cluster-b", "orders", "open"): 1.0}}, 2000.0)
     body = _registry_text(collector)
-    assert 'namespace="payments"' not in body
-    assert 'rhacs_manager_remediations{cluster="cluster-b",namespace="orders",status="open"} 1.0' in body
+    assert 'affected_namespace="payments"' not in body
+    assert (
+        'rhacs_manager_remediations{affected_cluster="cluster-b",affected_namespace="orders",status="open"} 1.0' in body
+    )
+
+
+def test_location_labels_stay_distinct_from_scrape_target_labels() -> None:
+    collector = BusinessMetricsCollector()
+    collector.publish(
+        {
+            "rhacs_manager_remediations_overdue": {
+                ("cluster-a", "payments"): 2.0,
+                ("cluster-a", "orders"): 1.0,
+                ("cluster-b", "payments"): 4.0,
+            },
+            "rhacs_manager_open_cves": {("*", "*", "critical", "visible"): 3.0},
+        },
+        1000.0,
+    )
+    body = _registry_text(collector)
+
+    for cluster, namespace, value in (
+        ("cluster-a", "payments", 2.0),
+        ("cluster-a", "orders", 1.0),
+        ("cluster-b", "payments", 4.0),
+    ):
+        assert (
+            f'rhacs_manager_remediations_overdue{{affected_cluster="{cluster}",affected_namespace="{namespace}"}} '
+            f"{value}" in body
+        )
+    assert (
+        'rhacs_manager_open_cves{affected_cluster="*",affected_namespace="*",kind="visible",severity="critical"} 3.0'
+        in body
+    )
+    # The scraper attaches its own namespace/cluster labels; ours must never use those names.
+    assert '{namespace="' not in body and ',namespace="' not in body
+    assert '{cluster="' not in body and ',cluster="' not in body
+
+
+def test_metric_specs_reject_reserved_infrastructure_labels() -> None:
+    for spec in bm.METRIC_SPECS:
+        assert not set(spec.labelnames) & bm.RESERVED_LABEL_NAMES, spec.name
+    for label in ("namespace", "cluster", "job", "instance", "pod", "__meta"):
+        with pytest.raises(ValueError, match="collide"):
+            bm.MetricSpec("rhacs_manager_example", "Example.", (label,))
 
 
 def test_every_spec_has_a_unique_name_and_is_collected() -> None:
@@ -328,7 +418,7 @@ async def test_run_business_metrics_publishes_and_keeps_snapshot_on_failure(stor
         after_failure = _registry_text(collector)
 
     expected = (
-        'rhacs_manager_remediation_duration_seconds_sum{cluster="cluster-a",namespace="payments",'
+        'rhacs_manager_remediation_duration_seconds_sum{affected_cluster="cluster-a",affected_namespace="payments",'
         'resolution="auto",span="exposure"} 259200.0'
     )
     assert expected in first

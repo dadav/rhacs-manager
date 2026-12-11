@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "undersized-ui-text",
+        "value": "*",
+        "files": [
+          "site/deployment/monitoring/index.html"
+        ],
+        "createdAt": "2026-12-11T12:53:35.978Z",
+        "reason": "Agent verified generated MkDocs CSS: html font-size is 125% (20px at default browser settings), table/admonition text is .64rem = 12.8px; detector reports .64*16 = 10.24px. Scoped to this generated page."
+      },
+      {
+        "rule": "tiny-text",
+        "value": "*",
+        "files": [
+          "site/deployment/monitoring/index.html"
+        ],
+        "createdAt": "2026-12-11T12:53:36.283Z",
+        "reason": "Agent verified generated MkDocs CSS: html font-size is 125% (20px at default browser settings), table/admonition text is .64rem = 12.8px; detector reports .64*16 = 10.24px. Scoped to this generated page."
+      }
+    ]
+  }
+}

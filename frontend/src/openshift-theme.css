@@ -441,7 +441,8 @@ button.chart-legend__item:hover {
 }
 
 button.chart-legend__item:focus-visible,
-.chart-axis-link:focus-visible {
+.chart-axis-link:focus-visible,
+.recharts-surface[role="application"]:focus-visible {
   outline: 2px solid var(--pf-t--global--border--color--clicked);
   outline-offset: 2px;
 }
