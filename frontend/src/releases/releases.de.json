@@ -30,6 +30,16 @@
           "text": "Zwei neue Dashboard-Kacheln zählen sichtbare CISA-KEV-CVEs und CVEs mit bekannten Ransomware-Kampagnen. Öffnen Sie eine Kachel, um die passende Liste mit Ihrem gewählten Bereich und Ihrer Schwellenwerteinstellung zu sehen. \"Was zuerst beheben?\" sortiert nach manueller Priorität, Fix-Verfügbarkeit, Ransomware, KEV, Schweregrad und EPSS; bei Gleichstand entscheidet die CVE-ID. CVEs mit aktiven Risikoakzeptanzen bleiben ausgeschlossen."
         },
         {
+          "id": "cve-not-found-in-scope-message",
+          "kind": "fix",
+          "text": "Wird eine CVE im ausgewählten Cluster oder Namespace nicht gefunden, lautet die Meldung der Detailseite jetzt \"Diese CVE wurde im ausgewählten Scope nicht gefunden.\" statt nur \"CVE nicht gefunden\"."
+        },
+        {
+          "id": "pdf-real-page-count",
+          "kind": "fix",
+          "text": "Die Fußzeile im PDF-Bericht zeigt jetzt die tatsächliche Gesamtzahl der Seiten. Bisher war die Angabe falsch, sobald eine CVE wegen langer Komponenten- oder Deployment-Tabellen mehr als eine Seite belegte."
+        },
+        {
           "id": "dashboard-risk-acceptance-scope",
           "kind": "fix",
           "text": "Risikoakzeptanzen für andere Namespaces oder Cluster entfernen CVEs nicht mehr aus der Dashboard-Liste \"Was zuerst beheben?\". Das Dashboard berücksichtigt nur Risikoakzeptanzen, die für den ausgewählten Bereich gelten."

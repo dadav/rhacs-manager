@@ -14,6 +14,7 @@ vi.mock('./client', () => ({
 }))
 
 import { cveKeys, useCveDeployments, useCveDetail } from './cves'
+import { getErrorMessage } from '../utils/errors'
 
 function wrapperFor(qc: QueryClient) {
   return ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>
@@ -57,5 +58,26 @@ describe('CVE detail scope', () => {
     expect(scoped).not.toEqual(unscoped)
     expect(scoped.slice(0, 3)).toEqual(['cves', 'detail', 'CVE-2024-1234'])
     expect(unscoped.slice(0, 3)).toEqual(['cves', 'detail', 'CVE-2024-1234'])
+  })
+
+  it('drops the previous detail and passes the backend message on when the new scope has no match', async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const scopeMessage = 'This CVE was not found in the selected scope.'
+    mockGet.mockImplementation((path: string) =>
+      path.includes('namespace=') ? Promise.reject(new Error(scopeMessage)) : Promise.resolve({ cve_id: 'CVE-2024-1234' }),
+    )
+    const { result, rerender } = renderHook(
+      ({ scope }: { scope: { namespace?: string } }) => useCveDetail('CVE-2024-1234', scope),
+      { wrapper: wrapperFor(qc), initialProps: { scope: {} } },
+    )
+    await waitFor(() => expect(result.current.data).toEqual({ cve_id: 'CVE-2024-1234' }))
+
+    rerender({ scope: { namespace: 'payments' } })
+    // No stale detail of the previous scope while the new one loads.
+    expect(result.current.data).toBeUndefined()
+
+    await waitFor(() => expect(result.current.isError).toBe(true))
+    expect(result.current.data).toBeUndefined()
+    expect(getErrorMessage(result.current.error)).toBe(scopeMessage)
   })
 })

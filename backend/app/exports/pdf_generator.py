@@ -209,9 +209,8 @@ HEADER_STYLE = FontFace(emphasis="BOLD", color=(255, 255, 255), fill_color=(50, 
 class CvePdf(FPDF):
     """Custom PDF with header/footer for CVE reports."""
 
-    def __init__(self, total_pages: int, t: dict):
+    def __init__(self, t: dict):
         super().__init__()
-        self._total_pages = total_pages
         self._skip_header = False
         self._t = t
 
@@ -228,7 +227,8 @@ class CvePdf(FPDF):
         self.set_y(-15)
         self.set_font("Helvetica", "I", 8)
         self.set_text_color(120, 120, 120)
-        self.cell(0, 10, f"{self._t['page_label']} {self.page_no()}/{self._total_pages}", align="C")
+        # fpdf2 substitutes its default "{nb}" alias with the final page count on output.
+        self.cell(0, 10, f"{self._t['page_label']} {self.page_no()}/{{nb}}", align="C")
 
 
 def _draw_severity_bar(pdf: CvePdf, severity: int):
@@ -601,7 +601,9 @@ def _draw_summary_page(pdf: CvePdf, cves: list[dict], metadata: dict):
 
 
 def generate_cve_pdf(cves: list[dict], metadata: dict | None = None, lang: str = "de") -> bytes:
-    """Generate a PDF report with a summary page followed by one page per CVE.
+    """Generate a PDF report with a summary page followed by the CVE sections.
+
+    Each CVE starts on a new page and may continue onto further pages.
 
     Each dict in `cves` should contain:
       - cve_id, severity, cvss, epss_probability
@@ -621,7 +623,7 @@ def generate_cve_pdf(cves: list[dict], metadata: dict | None = None, lang: str =
     t = _get_translations(lang)
 
     if not cves:
-        pdf = CvePdf(total_pages=1, t=t)
+        pdf = CvePdf(t=t)
         pdf.add_page()
         pdf.set_font("Helvetica", "", 12)
         pdf.cell(0, 20, _sanitize_text(t["empty_message"]), align="C")
@@ -629,7 +631,7 @@ def generate_cve_pdf(cves: list[dict], metadata: dict | None = None, lang: str =
         pdf.output(buf)
         return buf.getvalue()
 
-    pdf = CvePdf(total_pages=len(cves) + 1, t=t)
+    pdf = CvePdf(t=t)
 
     _draw_summary_page(pdf, cves, metadata)
 

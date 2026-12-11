@@ -331,6 +331,24 @@ describe('CveDetail', () => {
     expect(screen.getByText(/Not found/)).toBeInTheDocument()
   })
 
+  it.each([
+    ['the scope message', 'This CVE was not found in the selected scope.'],
+    ['other API errors', 'Internal Server Error'],
+  ])('replaces the open detail with %s after a scope change', (_label, message) => {
+    mockUseCveDetail.mockReturnValue({ data: makeCveDetail(), isLoading: false, error: null })
+    const { rerender } = render(<CveDetail />, { wrapper: createWrapper('CVE-2024-1234') })
+    expect(screen.getByText('api-server')).toBeInTheDocument()
+
+    mockScopeParams = { cluster: 'cluster-b', namespace: 'other' }
+    mockUseCveDetail.mockReturnValue({ data: undefined, isLoading: false, error: new Error(message) })
+    rerender(<CveDetail />)
+
+    expect(mockUseCveDetail).toHaveBeenLastCalledWith('CVE-2024-1234', { cluster: 'cluster-b', namespace: 'other' })
+    expect(screen.getByText(`common.error: ${message}`)).toBeInTheDocument()
+    expect(screen.queryByText('api-server')).not.toBeInTheDocument()
+    expect(screen.queryByText('sec@example.com')).not.toBeInTheDocument()
+  })
+
   it('renders nothing when data is undefined and no error', () => {
     mockUseCveDetail.mockReturnValue({ data: undefined, isLoading: false, error: null })
 

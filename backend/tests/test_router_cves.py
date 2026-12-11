@@ -314,6 +314,60 @@ async def test_get_cve_detail_scope_outside_visibility_returns_404(team_member_c
         getattr(patch_sx, name).assert_not_awaited()
 
 
+_SCOPE_MESSAGES = {
+    "de": "Diese CVE wurde im ausgewählten Scope nicht gefunden.",
+    "en": "This CVE was not found in the selected scope.",
+}
+_NOT_FOUND_MESSAGES = {"de": "CVE nicht gefunden", "en": "CVE not found"}
+
+
+@pytest.mark.parametrize("lang", ["de", "en"])
+@pytest.mark.parametrize(
+    "query,expected_pairs",
+    [
+        ("?namespace=payments", [("payments", "cluster-a")]),
+        ("?cluster=cluster-b", [("frontend", "cluster-b")]),
+        ("?namespace=payments&cluster=cluster-a", [("payments", "cluster-a")]),
+    ],
+    ids=["namespace", "cluster", "combined"],
+)
+async def test_get_cve_detail_scope_without_cve_names_scope(
+    query, expected_pairs, lang, team_member_client, patch_sx, mock_app_db
+):
+    resp = await team_member_client.get(f"/api/cves/CVE-2024-0001{query}", headers={"Accept-Language": lang})
+
+    assert resp.status_code == 404
+    assert resp.json() == {"detail": _SCOPE_MESSAGES[lang]}
+    assert patch_sx.get_cve_detail.await_args.args[2] == expected_pairs
+
+
+@pytest.mark.parametrize("lang", ["de", "en"])
+async def test_get_cve_detail_inaccessible_scope_names_scope_without_stackrox(
+    lang, team_member_client, patch_sx, mock_app_db
+):
+    """Missing and inaccessible CVEs look the same; no StackRox read outside the user's pairs."""
+    resp = await team_member_client.get(
+        "/api/cves/CVE-2024-0001?namespace=secret-ns&cluster=cluster-a", headers={"Accept-Language": lang}
+    )
+
+    assert resp.status_code == 404
+    assert resp.json() == {"detail": _SCOPE_MESSAGES[lang]}
+    patch_sx.get_cve_detail.assert_not_awaited()
+    patch_sx.get_cve_facts.assert_not_awaited()
+    # The remediation access check (app DB) still runs.
+    mock_app_db.execute.assert_awaited()
+
+
+@pytest.mark.parametrize("lang", ["de", "en"])
+@pytest.mark.parametrize("query", ["", "?cluster=&namespace="], ids=["no_scope", "empty_params"])
+async def test_get_cve_detail_unscoped_keeps_not_found_message(query, lang, team_member_client, patch_sx, mock_app_db):
+    resp = await team_member_client.get(f"/api/cves/CVE-2024-0001{query}", headers={"Accept-Language": lang})
+
+    assert resp.status_code == 404
+    assert resp.json() == {"detail": _NOT_FOUND_MESSAGES[lang]}
+    assert patch_sx.get_cve_detail.await_args.args[2] == [("payments", "cluster-a"), ("frontend", "cluster-b")]
+
+
 @pytest.mark.parametrize("is_sec_team", [True, False], ids=["sec_team", "wildcard"])
 async def test_get_cve_detail_all_namespaces_user_scope_narrows(is_sec_team, app, patch_sx, mock_app_db):
     from tests.conftest import make_current_user
@@ -437,6 +491,16 @@ async def test_get_cve_detail_no_longer_affected_with_visible_remediation(team_m
     patch_sx.get_cve_protobuf_data.assert_not_awaited()
     patch_sx.get_cve_protobuf_data_all.assert_awaited_once()
     patch_sx.get_first_system_occurrence.assert_not_awaited()
+
+
+async def test_get_cve_detail_no_longer_affected_in_selected_scope(team_member_client, patch_sx, mock_app_db):
+    _route_app_db(mock_app_db, remediations=[("payments", "cluster-a")])
+    patch_sx.get_cve_facts.return_value = _FACTS
+
+    resp = await team_member_client.get("/api/cves/CVE-2024-0001?namespace=payments&cluster=cluster-a")
+
+    assert resp.status_code == 200
+    assert resp.json()["no_longer_affected"] is True
 
 
 async def test_get_cve_detail_no_longer_affected_without_stackrox_rows(team_member_client, patch_sx, mock_app_db):

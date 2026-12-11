@@ -78,6 +78,10 @@ MESSAGES: dict[str, dict[str, str]] = {
     "forbidden": {"de": "Kein Zugriff", "en": "Access denied"},
     "no_namespaces": {"de": "Keine Namespaces zugeordnet", "en": "No namespaces assigned"},
     "cve_not_found": {"de": "CVE nicht gefunden", "en": "CVE not found"},
+    "cve_not_found_in_scope": {
+        "de": "Diese CVE wurde im ausgewählten Scope nicht gefunden.",
+        "en": "This CVE was not found in the selected scope.",
+    },
     "presence_entity_not_found": {"de": "Eintrag nicht gefunden", "en": "Entry not found"},
     "user_not_found": {"de": "Benutzer nicht gefunden", "en": "User not found"},
     "notification_category_unknown": {

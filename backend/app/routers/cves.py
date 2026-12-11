@@ -519,7 +519,8 @@ async def get_cve(
     no_longer_affected = False
     if not cve_data:
         if not await has_visible_remediation(app_db, current_user, cve_id, cluster, namespace):
-            raise ApiError(404, "cve_not_found")
+            # Truthiness mirrors narrow_namespaces: empty params do not narrow.
+            raise ApiError(404, "cve_not_found_in_scope" if cluster or namespace else "cve_not_found")
         no_longer_affected = True
         cve_data = await sx.get_cve_facts(sx_db, cve_id) or {"cve_id": cve_id}
     # Access is settled above; only now read the (scope-independent) threat signals.

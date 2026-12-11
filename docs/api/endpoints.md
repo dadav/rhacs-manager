@@ -28,7 +28,7 @@ Comment create/update requests accept **exactly one** representation:
 | Method | Path | Role | Description |
 |--------|------|------|-------------|
 | GET | `/api/cves` | Any | List CVEs (paginated/filterable) |
-| GET | `/api/cves/{cve_id}` | Any | CVE detail with deployments/components. When the CVE no longer affects the visible scope but the caller can see a remediation for it, returns CVE-level facts only with `no_longer_affected=true` (otherwise 404) |
+| GET | `/api/cves/{cve_id}` | Any | CVE detail with deployments/components. When the CVE no longer affects the visible scope but the caller can see a remediation for it, returns CVE-level facts only with `no_longer_affected=true`. Otherwise returns 404 with a localized `detail` string: with a non-empty `cluster` or `namespace`, the English message is "This CVE was not found in the selected scope."; without either, it is "CVE not found". |
 | GET | `/api/cves/{cve_id}/comments` | Any | List CVE comments. 404 unless the caller may open the CVE detail (same rule as `GET /api/cves/{cve_id}`) |
 | POST | `/api/cves/{cve_id}/comments` | Any | Add CVE comment. Same visibility rule |
 | PATCH | `/api/cves/{cve_id}/comments/{comment_id}` | Author | Edit own comment. Same visibility rule |
@@ -597,6 +597,7 @@ Response:
 - Content type: `application/pdf`
 - Attachment filename: `cve-bericht-YYYY-MM-DD.pdf`
 - Includes the filtered CVEs plus enriched deployment and component details
+- Layout: a summary page, then each CVE starts on a new page and continues onto further pages when its tables are long. Every footer shows the page number and the real total page count.
 
 ### `GET /api/exports/excel`
 
