@@ -207,14 +207,18 @@
       "clusterHeatmap": "Zeigt die Verteilung von CVEs nach Cluster und Schweregrad. Cluster mit vielen kritischen CVEs sollten zuerst überprüft werden.",
       "mttr": "Audit-Kennzahl des Sicherheitsteams: die durchschnittliche Zeit in Tagen vom ersten Auftreten eines CVE bis zur Behebung, gruppiert nach Schweregrad. Erfasst das gesamte Expositionsfenster. Nur abgeschlossene, manuell erfasste Remediations werden berücksichtigt.",
       "aging": "Zeigt, wie lange CVEs bereits in Ihrer Umgebung erkannt sind (seit dem ersten Auftreten in Ihren Images). Alte, unbehandelte CVEs stellen ein erhöhtes Risiko dar und sollten priorisiert werden.",
-      "trend": "Zeigt die Anzahl neu entdeckter CVEs pro Woche in den letzten 90 Tagen, aufgeschlüsselt nach Schweregrad. Es werden nur CVEs berücksichtigt, die erstmals innerhalb dieses Zeitraums aufgetreten sind. Bereits länger bekannte CVEs erscheinen hier nicht, sind aber in der CVE-Liste weiterhin sichtbar.",
-      "cveHistory": "Zeigt die tatsächliche Anzahl sichtbarer CVEs pro Tag, aufgeschlüsselt nach Schweregrad. Sinkende Linien bedeuten echten Fortschritt. Hinweis: Bei Teams mit mehreren Namespaces kann dieselbe CVE mehrfach gezählt werden (einmal pro Namespace).",
+      "trend": "Zeigt die Anzahl neu entdeckter CVEs pro Woche in den letzten 90 Tagen, aufgeschlüsselt nach Schweregrad. Es werden nur CVEs berücksichtigt, die erstmals innerhalb dieses Zeitraums aufgetreten sind. Bereits länger bekannte CVEs erscheinen hier nicht, sind aber in der CVE-Liste weiterhin sichtbar. Klicken Sie auf einen Schweregrad in der Legende, um ihn ein- oder auszublenden; Achse und Wochensumme passen sich den sichtbaren Serien an.",
+      "cveHistory": "Zeigt die tatsächliche Anzahl sichtbarer CVEs pro Tag, aufgeschlüsselt nach Schweregrad. Sinkende Linien bedeuten echten Fortschritt. Hinweis: Bei Teams mit mehreren Namespaces kann dieselbe CVE mehrfach gezählt werden (einmal pro Namespace). Klicken Sie auf einen Schweregrad in der Legende, um ihn ein- oder auszublenden; die Achse passt sich den sichtbaren Serien an, sodass auch kleine Serien lesbar bleiben.",
       "fixFirst": "Die wichtigsten CVEs für Ihr Team, sortiert nach Security-Team-Priorität, Verfügbarkeit eines Fixes, bekannter Ransomware-Kampagne, CISA KEV, Schweregrad, Ausnutzungswahrscheinlichkeit (EPSS) und CVE-ID. Es gelten immer die globalen CVSS- und EPSS-Schwellenwerte, auch wenn \"Alle CVEs anzeigen\" aktiv ist. CVEs mit aktiven Risikoakzeptanzen sind ausgeschlossen. Komponenten und Fix-Versionen finden Sie auf der CVE-Detailseite.",
       "cvesPerNamespace": "Zeigt die Top 10 Namespaces mit den meisten CVEs, aufgeschlüsselt nach Schweregrad. Hilft zu erkennen, welche Namespaces die meiste Aufmerksamkeit benötigen."
     },
     "trendWeekOf": "Woche ab {{date}}",
     "trendEmpty": "Keine neu entdeckten CVEs in diesem Zeitraum.",
     "trendTotal": "Gesamt",
+    "trendVisibleTotal": "Summe sichtbarer Serien",
+    "trendShowAll": "Alle anzeigen",
+    "trendShowAllLabel": "Alle anzeigen: {{title}}",
+    "trendAllHidden": "Alle Serien sind ausgeblendet. Wählen Sie in der Legende einen Schweregrad aus.",
     "chartKeyboardLabel": "{{title}}. Pfeiltaste links oder rechts wechselt zwischen den Zeitpunkten.",
     "kevCves": "CISA KEV",
     "ransomwareCves": "Bekannte Ransomware-Kampagne"
@@ -1086,6 +1090,7 @@
     "searchCves": "CVE-ID oder Alias suchen...",
     "imageNotFound": "Image nicht gefunden",
     "noTimelineData": "Keine Zeitverlaufsdaten",
+    "timelineHint": "Klicken Sie auf einen Schweregrad in der Legende, um ihn ein- oder auszublenden.",
     "components": "Verwundbare Komponenten",
     "noVulnerableComponents": "Keine sichtbaren CVEs in Komponenten dieses Images.",
     "componentsTruncated": "{{shown}} von {{total}} Komponenten angezeigt."

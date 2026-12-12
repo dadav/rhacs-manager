@@ -23,6 +23,11 @@ async function press(surface: Element, key: string) {
   await act(async () => { fireEvent.keyDown(surface, { key }) })
 }
 
+function yTicks(container: HTMLElement): number[] {
+  return [...container.querySelectorAll('.recharts-yAxis-tick-labels .recharts-cartesian-axis-tick-value')]
+    .map(node => Number((node.textContent ?? '').replace(/[,.]/g, '')))
+}
+
 beforeEach(async () => { await i18n.changeLanguage('en') })
 afterEach(cleanup)
 
@@ -68,5 +73,77 @@ describe('TrendLine', () => {
     const status = await screen.findByRole('status')
     expect(status).toHaveTextContent('1.12.2026')
     expect(status).toHaveTextContent('2.500')
+  })
+
+  it('isolates the critical series so its small values get their own Y-axis scale', async () => {
+    const { container } = render(<TrendLine data={DAYS} />)
+    expect(Math.max(...yTicks(container))).toBeGreaterThanOrEqual(2500)
+
+    for (const name of ['High', 'Medium', 'Low']) {
+      fireEvent.click(screen.getByRole('button', { name }))
+    }
+    expect(screen.getByRole('button', { name: 'Critical' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Medium' })).toHaveAttribute('aria-pressed', 'false')
+    expect(Math.max(...yTicks(container))).toBe(4)
+    expect(container.querySelectorAll('.recharts-area')).toHaveLength(1)
+
+    const surface = screen.getByRole('application')
+    await act(async () => { surface.focus() })
+    const status = await screen.findByRole('status')
+    expect(status).toHaveTextContent('Critical: 4')
+    expect(status).not.toHaveTextContent('Medium')
+    expect(status).not.toHaveTextContent('Total')
+  })
+
+  it('shows a hint when every series is hidden and restores all series with show all', () => {
+    const { container } = render(<TrendLine data={DAYS} />)
+    const showAll = screen.getByRole('button', { name: 'Show all: CVE totals over time' })
+    expect(showAll).toBeDisabled()
+
+    for (const name of ['Critical', 'High', 'Medium', 'Low']) {
+      fireEvent.click(screen.getByRole('button', { name }))
+    }
+    expect(screen.getByRole('group', { name: 'CVE totals over time' }))
+      .toHaveTextContent('All series are hidden. Select a severity in the legend.')
+    expect(screen.queryByRole('application')).not.toBeInTheDocument()
+    expect(showAll).toBeEnabled()
+
+    fireEvent.click(showAll)
+    expect(container.querySelectorAll('.recharts-area')).toHaveLength(4)
+    expect(showAll).toBeDisabled()
+    for (const name of ['Critical', 'High', 'Medium', 'Low']) {
+      expect(screen.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true')
+    }
+  })
+
+  it('toggles a hidden series back on with a second click', () => {
+    render(<TrendLine data={DAYS} />)
+    const medium = screen.getByRole('button', { name: 'Medium' })
+    fireEvent.click(medium)
+    expect(medium).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(medium)
+    expect(medium).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('keeps the selection when new data arrives', () => {
+    const { container, rerender } = render(<TrendLine data={DAYS} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Medium' }))
+    rerender(<TrendLine data={[...DAYS, { date: '2026-12-03', critical: 7, important: 8, moderate: 2300, low: 0 }]} />)
+    expect(screen.getByRole('button', { name: 'Medium' })).toHaveAttribute('aria-pressed', 'false')
+    expect(Math.max(...yTicks(container))).toBeLessThan(100)
+  })
+
+  it('keeps an isolated zero-only severity as a chart with zero tooltip values', async () => {
+    render(<TrendLine data={DAYS.map(row => ({ ...row, critical: 0 }))} />)
+    for (const name of ['High', 'Medium', 'Low']) {
+      fireEvent.click(screen.getByRole('button', { name }))
+    }
+    expect(screen.getByRole('button', { name: 'Critical' })).toHaveAttribute('aria-pressed', 'true')
+    const surface = screen.getByRole('application')
+    await act(async () => { surface.focus() })
+    const status = await screen.findByRole('status')
+    expect(status).toHaveTextContent('Critical: 0')
+    expect(status).not.toHaveTextContent('Medium')
+    expect(status).not.toHaveTextContent('Total')
   })
 })

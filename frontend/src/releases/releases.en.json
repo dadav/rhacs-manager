@@ -1,6 +1,17 @@
 {
   "releases": [
     {
+      "version": "0.53.0",
+      "date": "2026-12-11",
+      "items": [
+        {
+          "id": "trend-series-selection",
+          "kind": "feature",
+          "text": "In the CVE trend charts (CVE totals over time, Newly discovered CVEs and the CVE Discovery Timeline on the image detail page) you can now hide and show individual severities by clicking them in the legend. The axis adapts to the visible series, so small series such as \"Critical\" stay readable. \"Show all\" restores every severity."
+        }
+      ]
+    },
+    {
       "version": "0.52.0",
       "date": "2026-12-03",
       "items": [

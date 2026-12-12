@@ -24,6 +24,11 @@ async function press(surface: Element, key: string) {
   await act(async () => { fireEvent.keyDown(surface, { key }) })
 }
 
+function yTicks(container: HTMLElement): number[] {
+  return [...container.querySelectorAll('.recharts-yAxis-tick-labels .recharts-cartesian-axis-tick-value')]
+    .map(node => Number((node.textContent ?? '').replace(/[,.]/g, '')))
+}
+
 beforeEach(async () => { await i18n.changeLanguage('en') })
 afterEach(cleanup)
 
@@ -86,5 +91,56 @@ describe('NewCvesBarChart', () => {
     const status = screen.getByRole('status')
     expect(status).toHaveTextContent('Woche ab 16.11.')
     expect(status).toHaveTextContent('Gesamt: 1.201')
+  })
+
+  it('stacks only visible series and totals only what is shown', async () => {
+    const { container } = render(<NewCvesBarChart data={WEEKS} />)
+    expect(Math.max(...yTicks(container))).toBeGreaterThanOrEqual(1201)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Medium' }))
+    const ticks = yTicks(container)
+    expect(Math.max(...ticks)).toBeGreaterThanOrEqual(10)
+    expect(Math.max(...ticks)).toBeLessThan(20)
+    expect(container.querySelectorAll('.recharts-bar')).toHaveLength(3)
+
+    const surface = screen.getByRole('application')
+    await act(async () => { surface.focus() })
+    const status = await screen.findByRole('status')
+    expect(status).toHaveTextContent('Week of 02.11.')
+    expect(status).not.toHaveTextContent('Medium')
+    expect(status).toHaveTextContent('Total of visible series: 10')
+  })
+
+  it('labels the partial total in German', async () => {
+    await i18n.changeLanguage('de')
+    render(<NewCvesBarChart data={WEEKS} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Kritisch' }))
+    expect(screen.getByRole('button', { name: 'Alle anzeigen: Neu entdeckte CVEs (90 Tage)' })).toBeEnabled()
+    const surface = screen.getByRole('application')
+    await act(async () => { surface.focus() })
+    expect(await screen.findByRole('status')).toHaveTextContent('Summe sichtbarer Serien: 12')
+  })
+
+  it('keeps selections of separate chart instances independent', () => {
+    render(<><NewCvesBarChart data={WEEKS} /><NewCvesBarChart data={WEEKS} /></>)
+    const [first, second] = screen.getAllByRole('button', { name: 'Low' })
+    fireEvent.click(first)
+    expect(first).toHaveAttribute('aria-pressed', 'false')
+    expect(second).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('keeps an isolated zero-only severity as a chart rather than a no-data state', async () => {
+    render(<NewCvesBarChart data={WEEKS.map(row => ({ ...row, critical: 0 }))} />)
+    for (const name of ['High', 'Medium', 'Low']) {
+      fireEvent.click(screen.getByRole('button', { name }))
+    }
+    expect(screen.getByRole('button', { name: 'Critical' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByText('No newly discovered CVEs in this period.')).not.toBeInTheDocument()
+    const surface = screen.getByRole('application')
+    await act(async () => { surface.focus() })
+    const status = await screen.findByRole('status')
+    expect(status).toHaveTextContent('Critical: 0')
+    expect(status).not.toHaveTextContent('Medium')
+    expect(status).toHaveTextContent('Total of visible series: 0')
   })
 })

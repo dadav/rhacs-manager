@@ -32,4 +32,28 @@ describe('ChartLegend', () => {
     expect(screen.queryByRole('button')).toBeNull()
     expect(screen.getByRole('list', { name: 'Severity' })).toHaveTextContent('Unbekannt')
   })
+
+  it('exposes the toggle state of series toggles via aria-pressed', () => {
+    const onToggle = vi.fn()
+    render(
+      <ChartLegend
+        ariaLabel="Severity"
+        items={[
+          { key: 'critical', label: 'Kritisch', color: '#c9190b', pressed: true, onSelect: vi.fn() },
+          { key: 'low', label: 'Niedrig', color: '#0066cc', pressed: false, onSelect: onToggle },
+        ]}
+      />,
+    )
+
+    expect(screen.getByRole('button', { name: 'Kritisch' })).toHaveAttribute('aria-pressed', 'true')
+    const low = screen.getByRole('button', { name: 'Niedrig' })
+    expect(low).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(low)
+    expect(onToggle).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps drilldown buttons free of a toggle state', () => {
+    render(<ChartLegend ariaLabel="Severity" items={[{ key: '4', label: 'Kritisch', color: '#c9190b', onSelect: vi.fn() }]} />)
+    expect(screen.getByRole('button', { name: 'Kritisch' })).not.toHaveAttribute('aria-pressed')
+  })
 })

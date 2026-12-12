@@ -1,6 +1,17 @@
 {
   "releases": [
     {
+      "version": "0.53.0",
+      "date": "2026-12-11",
+      "items": [
+        {
+          "id": "trend-series-selection",
+          "kind": "feature",
+          "text": "Sie können in den CVE-Verläufen (CVE-Gesamtzahl im Zeitverlauf, Neu entdeckte CVEs und CVE-Entdeckungsverlauf auf der Image-Detailseite) einzelne Schweregrade per Klick in der Legende aus- und wieder einblenden. Die Achse passt sich den sichtbaren Serien an, sodass auch kleine Serien wie \"Kritisch\" gut lesbar bleiben. \"Alle anzeigen\" stellt alle Schweregrade wieder her."
+        }
+      ]
+    },
+    {
       "version": "0.52.0",
       "date": "2026-12-03",
       "items": [

@@ -1,20 +1,33 @@
 import { useTranslation } from 'react-i18next'
 import { formatCount } from '../../utils/format'
 
-export interface ChartLegendItem {
+interface ChartLegendItemBase {
   key: string
   label: string
   color: string
   count?: number
-  // When set, the item is a button with the same drilldown as the chart segment.
-  onSelect?: () => void
 }
+
+// A toggle state (`pressed`) is only valid together with an action.
+export type ChartLegendItem = ChartLegendItemBase & (
+  | { onSelect?: undefined; pressed?: undefined }
+  // When set, the item is a button: a drilldown like the chart segment, or a
+  // series toggle when `pressed` is given (rendered as aria-pressed).
+  | { onSelect: () => void; pressed?: boolean }
+)
 
 interface Props {
   items: ChartLegendItem[]
   ariaLabel: string
   // 'top' left-aligns the legend above a chart instead of centering it below.
   placement?: 'bottom' | 'top'
+}
+
+function swatchStyle(item: ChartLegendItem) {
+  // Hidden series keep their hue as a hollow swatch next to the struck-through label.
+  return item.pressed === false
+    ? { border: `2px solid ${item.color}`, boxSizing: 'border-box' as const }
+    : { backgroundColor: item.color }
 }
 
 // HTML legend below a chart: labels in regular text color (Recharts colors
@@ -27,8 +40,8 @@ export function ChartLegend({ items, ariaLabel, placement = 'bottom' }: Props) {
       {items.map(item => {
         const content = (
           <>
-            <span className="chart-legend__swatch" style={{ backgroundColor: item.color }} aria-hidden="true" />
-            <span>{item.label}</span>
+            <span className="chart-legend__swatch" style={swatchStyle(item)} aria-hidden="true" />
+            <span className="chart-legend__label">{item.label}</span>
             {item.count !== undefined && (
               <span className="chart-legend__count">{formatCount(item.count, i18n.language)}</span>
             )}
@@ -37,7 +50,7 @@ export function ChartLegend({ items, ariaLabel, placement = 'bottom' }: Props) {
         return (
           <li key={item.key}>
             {item.onSelect ? (
-              <button type="button" className="chart-legend__item" onClick={item.onSelect}>
+              <button type="button" className="chart-legend__item" aria-pressed={item.pressed} onClick={item.onSelect}>
                 {content}
               </button>
             ) : (

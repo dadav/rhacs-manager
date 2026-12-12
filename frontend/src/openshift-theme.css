@@ -447,6 +447,33 @@ button.chart-legend__item:focus-visible,
   outline-offset: 2px;
 }
 
+/* Series toggles (aria-pressed): drilldown legend buttons stay unchanged. */
+button.chart-legend__item[aria-pressed] {
+  min-height: 24px;
+}
+
+button.chart-legend__item[aria-pressed="false"] .chart-legend__label {
+  text-decoration: line-through;
+}
+
+.trend-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 0 0 8px;
+}
+
+.trend-legend > .chart-legend.chart-legend--top {
+  margin: 0;
+}
+
+.trend-legend__hint {
+  margin: 0 0 4px;
+  font-size: 13px;
+  color: var(--pf-t--global--text--color--subtle);
+}
+
 .chart-legend__swatch {
   width: 10px;
   height: 10px;

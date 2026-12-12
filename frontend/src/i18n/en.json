@@ -207,14 +207,18 @@
       "clusterHeatmap": "Shows CVE distribution across clusters by severity. Clusters with many critical CVEs should be reviewed first.",
       "mttr": "Security-team audit metric: the average time in days from when a CVE was first seen to resolution, grouped by severity. Captures the full exposure window. Only completed, manually tracked remediations are included.",
       "aging": "Shows how long CVEs have been present in your environment (since first seen in your images). Old, unaddressed CVEs represent increased risk and should be prioritized.",
-      "trend": "Shows the number of newly discovered CVEs per week over the last 90 days, broken down by severity. Only CVEs first seen within this period are included. CVEs known for longer still appear in the CVE list but not in this chart.",
-      "cveHistory": "Shows the actual number of visible CVEs per day, broken down by severity. Falling lines mean real progress. Note: for teams with multiple namespaces the same CVE may be counted once per namespace.",
+      "trend": "Shows the number of newly discovered CVEs per week over the last 90 days, broken down by severity. Only CVEs first seen within this period are included. CVEs known for longer still appear in the CVE list but not in this chart. Click a severity in the legend to show or hide it; the axis and the weekly total adapt to the visible series.",
+      "cveHistory": "Shows the actual number of visible CVEs per day, broken down by severity. Falling lines mean real progress. Note: for teams with multiple namespaces the same CVE may be counted once per namespace. Click a severity in the legend to show or hide it; the axis adapts to the visible series so small series stay readable.",
       "fixFirst": "The most important CVEs for your team, ordered by security-team priority, fix availability, known ransomware campaign, CISA KEV, severity, exploitation probability (EPSS), and CVE ID. The global CVSS and EPSS thresholds always apply, even when \"Show all CVEs\" is enabled. CVEs with active risk acceptances are excluded. Open the CVE detail page for components and fix versions.",
       "cvesPerNamespace": "Shows the top 10 namespaces with the most CVEs, broken down by severity. Helps identify which namespaces need the most attention."
     },
     "trendWeekOf": "Week of {{date}}",
     "trendEmpty": "No newly discovered CVEs in this period.",
     "trendTotal": "Total",
+    "trendVisibleTotal": "Total of visible series",
+    "trendShowAll": "Show all",
+    "trendShowAllLabel": "Show all: {{title}}",
+    "trendAllHidden": "All series are hidden. Select a severity in the legend.",
     "chartKeyboardLabel": "{{title}}. Use the left and right arrow keys to move between dates.",
     "kevCves": "CISA KEV",
     "ransomwareCves": "Known ransomware campaign"
@@ -1086,6 +1090,7 @@
     "searchCves": "Search CVE ID or alias...",
     "imageNotFound": "Image not found",
     "noTimelineData": "No timeline data",
+    "timelineHint": "Click a severity in the legend to show or hide it.",
     "components": "Vulnerable components",
     "noVulnerableComponents": "No visible CVEs in this image's components.",
     "componentsTruncated": "Showing {{shown}} of {{total}} components."
