@@ -49,6 +49,13 @@ TRANSLATIONS: dict[str, dict] = {
         "label_no": "Nein",
         "label_kev": "CISA KEV:",
         "label_ransomware": "Ransomware-Kampagne:",
+        "label_responsibility": "Zuständigkeit:",
+        "responsibility_labels": {
+            "namespace": "Namespace-Team",
+            "platform": "Plattformteam",
+            "mixed": "Namespace- und Plattformteam",
+            "unknown": "Unbekannt",
+        },
         "signal_labels": {True: "Ja", False: "Nicht markiert", None: "Unbekannt"},
         "filter_kev_only": "Nur CISA KEV",
         "filter_ransomware_only": "Nur bekannte Ransomware-Kampagne",
@@ -129,6 +136,13 @@ TRANSLATIONS: dict[str, dict] = {
         "label_no": "No",
         "label_kev": "CISA KEV:",
         "label_ransomware": "Ransomware campaign:",
+        "label_responsibility": "Responsibility:",
+        "responsibility_labels": {
+            "namespace": "Namespace team",
+            "platform": "Platform team",
+            "mixed": "Namespace and platform team",
+            "unknown": "Unknown",
+        },
         "signal_labels": {True: "Yes", False: "Not flagged", None: "Unknown"},
         "filter_kev_only": "CISA KEV only",
         "filter_ransomware_only": "Known ransomware campaign only",
@@ -613,6 +627,7 @@ def generate_cve_pdf(cves: list[dict], metadata: dict | None = None, lang: str =
       - priority_level, priority_deadline (optional)
       - risk_acceptance_status (optional)
       - is_kev, known_ransomware_campaign (True/False/None = unknown)
+      - responsibility (namespace/platform/mixed/unknown)
 
     `metadata` optionally contains: username, created_at, filters (dict).
     `lang` selects the output language ("de" or "en").
@@ -673,6 +688,12 @@ def generate_cve_pdf(cves: list[dict], metadata: dict | None = None, lang: str =
         _draw_info_row(pdf, t["label_fixable"], t["label_yes"] if cve.get("fixable") else t["label_no"])
         _draw_info_row(pdf, t["label_kev"], t["signal_labels"][cve.get("is_kev")])
         _draw_info_row(pdf, t["label_ransomware"], t["signal_labels"][cve.get("known_ransomware_campaign")])
+        responsibility_labels = t["responsibility_labels"]
+        _draw_info_row(
+            pdf,
+            t["label_responsibility"],
+            responsibility_labels.get(cve.get("responsibility") or "namespace", responsibility_labels["unknown"]),
+        )
         if cve.get("fixed_by"):
             _draw_info_row(pdf, t["label_fix_version"], cve["fixed_by"])
 

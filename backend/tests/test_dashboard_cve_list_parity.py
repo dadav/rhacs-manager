@@ -191,7 +191,9 @@ def _app_db(state: dict) -> AsyncMock:
             ]
         elif entity is Remediation:
             result.scalars.return_value.all.return_value = [
-                SimpleNamespace(cve_id=cve_id, namespace=ns, cluster_name=cl, status=status)
+                SimpleNamespace(
+                    cve_id=cve_id, namespace=ns, cluster_name=cl, responsibility_key="namespace", status=status
+                )
                 for cve_id, (ns, cl), status in state["remediations"]
             ]
         elif entity is SuppressionRule:

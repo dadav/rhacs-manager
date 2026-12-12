@@ -263,15 +263,15 @@ describe('CveRemediationSection multi-namespace create', () => {
     const submit = screen.getByRole('button', { name: 'cveDetail.createRemediationsBtn:0' })
     expect(submit).toBeDisabled()
 
-    fireEvent.click(screen.getByLabelText('cluster-a/payments'))
-    fireEvent.click(screen.getByLabelText('cluster-b/frontend'))
+    fireEvent.click(screen.getByLabelText('cluster-a/payments · ownership.namespace'))
+    fireEvent.click(screen.getByLabelText('cluster-b/frontend · ownership.namespace'))
     fireEvent.click(screen.getByRole('button', { name: 'cveDetail.createRemediationsBtn:2' }))
 
     await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/remediations/batch', {
       cve_id: 'CVE-2024-0001',
       targets: [
-        { namespace: 'payments', cluster_name: 'cluster-a' },
-        { namespace: 'frontend', cluster_name: 'cluster-b' },
+        { namespace: 'payments', cluster_name: 'cluster-a', responsibility_key: 'namespace' },
+        { namespace: 'frontend', cluster_name: 'cluster-b', responsibility_key: 'namespace' },
       ],
       target_date: null,
       notes: null,
@@ -297,15 +297,15 @@ describe('CveRemediationSection multi-namespace create', () => {
     renderSection([makeItem({ namespace: 'billing', cluster_name: 'cluster-a' })])
 
     fireEvent.click(await screen.findByRole('button', { name: 'cveDetail.startRemediationBtn' }))
-    expect(screen.queryByLabelText('cluster-a/billing')).toBeNull()
+    expect(screen.queryByLabelText(/cluster-a\/billing/)).toBeNull()
 
     fireEvent.click(screen.getByLabelText('cveDetail.selectAllNamespaces:2'))
     fireEvent.click(screen.getByRole('button', { name: 'cveDetail.createRemediationsBtn:2' }))
 
     await waitFor(() => expect(mockPost).toHaveBeenCalledTimes(1))
     expect(mockPost.mock.calls[0][1].targets).toEqual([
-      { namespace: 'payments', cluster_name: 'cluster-a' },
-      { namespace: 'frontend', cluster_name: 'cluster-b' },
+      { namespace: 'payments', cluster_name: 'cluster-a', responsibility_key: 'namespace' },
+      { namespace: 'frontend', cluster_name: 'cluster-b', responsibility_key: 'namespace' },
     ])
   })
 
@@ -341,10 +341,10 @@ describe('remediation escalation deadlines', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'cveDetail.startRemediationBtn' }))
     fireEvent.change(screen.getByLabelText('cveDetail.targetDate'), { target: { value: '2099-01-15' } })
     expect(screen.queryByText('escalationStatus.remediationDeadline')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByLabelText('pu/team'))
+    fireEvent.click(screen.getByLabelText(/pu\/team/))
     expect(screen.getByText('escalationStatus.remediationDeadline')).toBeInTheDocument()
     expect(screen.queryByText('escalationStatus.targetAfterDeadline')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByLabelText('eu/team'))
+    fireEvent.click(screen.getByLabelText(/eu\/team/))
     expect(screen.getByText('escalationStatus.targetAfterDeadline')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'cveDetail.createRemediationsBtn:2' })).toBeEnabled()
   })

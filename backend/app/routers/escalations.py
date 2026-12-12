@@ -71,6 +71,11 @@ async def list_escalations(
     ]
 
 
+class PlatformRemediationItem(BaseModel):
+    responsibility_key: str
+    status: str
+
+
 class ActiveEscalationRow(BaseModel):
     id: str
     cve_id: str
@@ -85,10 +90,12 @@ class ActiveEscalationRow(BaseModel):
     severity: int | None = None
     cvss: float | None = None
     epss_probability: float | None = None
-    # Remediation of this exact (cve, namespace, cluster) case; status None means none exists.
+    # Namespace-team remediation of this exact (cve, namespace, cluster) case; status None means none exists.
     remediation_status: str | None = None
     remediation_assignee_name: str | None = None
     remediation_target_date: str | None = None
+    # Platform-team remediations of the same pair (ADR 0013), sorted by key.
+    platform_remediations: list[PlatformRemediationItem] = []
 
 
 class ContactCounts(BaseModel):
@@ -185,6 +192,10 @@ async def search_active_escalations(
             remediation_target_date=(
                 remediation.target_date.isoformat() if remediation and remediation.target_date else None
             ),
+            platform_remediations=[
+                PlatformRemediationItem(responsibility_key=p.responsibility_key, status=p.status)
+                for p in (remediation.platform_remediations if remediation else ())
+            ],
         )
 
     items = [_row(r) for r in rows]

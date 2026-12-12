@@ -8,6 +8,8 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from ..database import Base
 
+NAMESPACE_RESPONSIBILITY = "namespace"
+
 
 class RemediationStatus(str, enum.Enum):
     open = "open"
@@ -24,7 +26,8 @@ class Remediation(Base):
             "cve_id",
             "namespace",
             "cluster_name",
-            name="uq_remediation_cve_ns_cluster",
+            "responsibility_key",
+            name="uq_remediation_cve_ns_cluster_responsibility",
         ),
     )
 
@@ -32,6 +35,11 @@ class Remediation(Base):
     cve_id: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
     namespace: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
     cluster_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    # "namespace" (the owning team) or "rule:<responsibility_rules.id>" (platform team).
+    # Immutable after create; deleting a rule never rewrites historical rows.
+    responsibility_key: Mapped[str] = mapped_column(
+        String(64), nullable=False, default=NAMESPACE_RESPONSIBILITY, server_default=NAMESPACE_RESPONSIBILITY
+    )
     status: Mapped[RemediationStatus] = mapped_column(
         SQLEnum(RemediationStatus),
         nullable=False,

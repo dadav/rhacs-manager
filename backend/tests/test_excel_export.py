@@ -77,20 +77,20 @@ class TestGenerateCveExcel:
 
     def test_editable_columns_and_epss_format_unchanged(self):
         _, ws, headers = _sheet([_row()])
-        # The two threat-signal columns sit before the editable RA columns.
-        assert headers.index("RA Justification (fill in)") + 1 == 16  # column P
-        assert headers.index("RA Expiry Date (optional, YYYY-MM-DD)") + 1 == 17  # column Q
-        assert ws["P1"].fill.start_color.rgb.endswith("EC7A08")
-        assert ws["Q2"].fill.start_color.rgb.endswith("FFF3CD")
+        # The two threat-signal columns and the responsibility column sit before the editable RA columns.
+        assert headers.index("RA Justification (fill in)") + 1 == 17  # column Q
+        assert headers.index("RA Expiry Date (optional, YYYY-MM-DD)") + 1 == 18  # column R
+        assert ws["Q1"].fill.start_color.rgb.endswith("EC7A08")
+        assert ws["R2"].fill.start_color.rgb.endswith("FFF3CD")
         assert _cell(ws, headers, "EPSS").number_format == "0.00%"
 
     @pytest.mark.parametrize("lang", ["de", "en"])
     def test_instructions_name_the_editable_column_letters(self, lang):
         instructions = TRANSLATIONS[lang]["instructions"]
         letter = {"de": "Spalte", "en": "column"}[lang]
-        assert f"({letter} P)" in instructions
         assert f"({letter} Q)" in instructions
-        assert f"({letter} N)" not in instructions
+        assert f"({letter} R)" in instructions
+        assert f"({letter} P)" not in instructions
 
     @pytest.mark.parametrize(
         ("lang", "flags", "expected"),
@@ -105,6 +105,21 @@ class TestGenerateCveExcel:
         _, ws, headers = _sheet([_row(**flags)], lang=lang)
         ransomware_header = {"en": "Known Ransomware Campaign", "de": "Bekannte Ransomware-Kampagne"}[lang]
         assert (_cell(ws, headers, "CISA KEV").value, _cell(ws, headers, ransomware_header).value) == expected
+
+    @pytest.mark.parametrize(
+        ("lang", "value", "expected"),
+        [
+            ("en", "platform", "Platform team"),
+            ("en", "mixed", "Namespace and platform team"),
+            ("en", "unknown", "Unknown"),
+            ("de", None, "Namespace-Team"),
+            ("de", "mixed", "Namespace- und Plattformteam"),
+        ],
+    )
+    def test_responsibility_column_is_readable(self, lang, value, expected):
+        _, ws, headers = _sheet([_row(responsibility=value)], lang=lang)
+        header = {"en": "Responsibility", "de": "Zuständigkeit"}[lang]
+        assert _cell(ws, headers, header).value == expected
 
     def test_overflow_keeps_true_count(self):
         images = [f"quay.io/team/image-{i}:1.0" for i in range(400)]

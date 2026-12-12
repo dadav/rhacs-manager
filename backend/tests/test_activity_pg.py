@@ -216,12 +216,14 @@ async def test_migration_creates_singleton_and_downgrade_drops_only_activity_tab
     }
     assert id_type.data_type == "bigint" and "nextval" in id_type.column_default
 
+    head_tables = await _tables(migrated_app_db)
+    _alembic(migrated_app_db, "downgrade", "034")
     before = await _tables(migrated_app_db)
     _alembic(migrated_app_db, "downgrade", "033")
     after = await _tables(migrated_app_db)
     assert before - after == {"activity_events", "activity_snapshots", "activity_collector_state"}
     _alembic(migrated_app_db, "upgrade", "head")
-    assert await _tables(migrated_app_db) == before
+    assert await _tables(migrated_app_db) == head_tables
 
 
 def _rows(*namespaces: str) -> list[dict]:

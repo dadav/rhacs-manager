@@ -1,0 +1,116 @@
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Alert, Button, Checkbox, Flex, PageSection, SearchInput, Stack, Title } from '@patternfly/react-core'
+import { useChangeRule, useInventory, useRules } from '../api/responsibilities'
+import type { ResponsibilityRule, ResponsibilityWorkload } from '../types'
+
+function identity(workload: ResponsibilityWorkload) {
+  return JSON.stringify([workload.cluster_name, workload.namespace, workload.deployment_id])
+}
+
+function WorkloadName({ workload }: { workload: ResponsibilityWorkload }) {
+  return <div style={{ overflowWrap: 'anywhere' }}>
+    <strong>{workload.cluster_name}/{workload.namespace}/{workload.deployment_name}</strong>
+    <div><code>{workload.deployment_id}</code></div>
+  </div>
+}
+
+export function ResponsibilityRules() {
+  const { t } = useTranslation()
+  const [query, setQuery] = useState('')
+  const [search, setSearch] = useState('')
+  const [editor, setEditor] = useState<{ workload: ResponsibilityWorkload; rule?: ResponsibilityRule }>()
+  const [selected, setSelected] = useState<string[]>([])
+  const [deleting, setDeleting] = useState<ResponsibilityRule>()
+  const rules = useRules()
+  const inventory = useInventory(search)
+  const change = useChangeRule()
+  const existing = new Map(rules.data?.map(rule => [identity(rule), rule]))
+  const error = change.error ?? rules.error ?? inventory.error
+  const disabled = change.isPending || rules.isError || rules.isPending
+
+  function edit(workload: ResponsibilityWorkload, rule?: ResponsibilityRule) {
+    change.reset()
+    setDeleting(undefined)
+    setSelected(workload.repositories.filter(repo => rule?.repositories.includes(repo)))
+    setEditor({ workload, rule })
+  }
+
+  function close() {
+    setEditor(undefined)
+    setDeleting(undefined)
+  }
+
+  return <PageSection>
+    <Stack hasGutter>
+      <Title headingLevel="h1">{t('ownership.title')}</Title>
+      <p>{t('ownership.description')}</p>
+      {error && <Alert isInline variant="danger" title={error.message} />}
+      {change.isSuccess && <Alert isInline variant="success" title={t('ownership.saved')} />}
+      {editor ? <>
+        <WorkloadName workload={editor.workload} />
+        <fieldset disabled={disabled}>
+          <legend>{t('ownership.selection')}</legend>
+          {editor.workload.repositories.map((repo, index) => <Checkbox key={repo} id={`repo-${index}`}
+            label={repo} isChecked={selected.includes(repo)} onChange={(_, checked) =>
+              setSelected(previous => checked ? [...previous, repo] : previous.filter(value => value !== repo))} />)}
+        </fieldset>
+        {!!editor.rule?.missing_repositories.length && <Alert isInline variant="warning" title={t('ownership.removed')}>
+          {editor.rule.missing_repositories.join(', ')}
+        </Alert>}
+        <Flex>
+          <Button isDisabled={disabled || !selected.length || selected.length > 100} onClick={() =>
+            change.mutate({ action: 'save', ...editor, repositories: selected }, { onSettled: close })}>
+            {t('ownership.confirm', { count: selected.length })}
+          </Button>
+          <Button variant="link" isDisabled={change.isPending} onClick={close}>{t('common.cancel')}</Button>
+        </Flex>
+      </> : deleting ? <>
+        <WorkloadName workload={deleting} />
+        <p>{t('ownership.deletePrompt')}</p>
+        <Flex>
+          <Button variant="danger" isDisabled={disabled} onClick={() => change.mutate({ action: 'delete', rule: deleting }, { onSettled: close })}>
+            {t('common.delete')}
+          </Button>
+          <Button variant="link" isDisabled={change.isPending} onClick={close}>{t('common.cancel')}</Button>
+        </Flex>
+      </> : <>
+        <Title headingLevel="h2">{t('ownership.confirmed')}</Title>
+        {rules.isPending && <p>{t('common.loading')}</p>}
+        {rules.data?.length === 0 && <p>{t('ownership.empty')}</p>}
+        {rules.data?.map(rule => <Flex key={rule.id} justifyContent={{ default: 'justifyContentSpaceBetween' }}>
+          <div>
+            <WorkloadName workload={rule} />
+            {rule.repositories.map(repo => <div key={repo} style={{ overflowWrap: 'anywhere' }}>{repo}
+              {rule.missing_repositories.includes(repo) && <strong> · {t('ownership.missing')}</strong>}
+            </div>)}
+          </div>
+          <Flex>
+            <Button variant="secondary" isDisabled={disabled || rule.deployment_missing} onClick={() => {
+              setSearch(rule.deployment_id); setQuery(rule.deployment_id)
+            }}>{t('ownership.preview')}</Button>
+            <Button variant="link" isDanger isDisabled={disabled} onClick={() => setDeleting(rule)}>{t('common.delete')}</Button>
+          </Flex>
+        </Flex>)}
+        <Title headingLevel="h2">{t('ownership.inventory')}</Title>
+        <SearchInput aria-label={t('ownership.search')} placeholder={t('ownership.search')} value={query}
+          onChange={(_, value) => setQuery(value)} onSearch={(_, value) => setSearch(value.trim())}
+          onClear={() => { setSearch(''); setQuery('') }} />
+        {inventory.isPending && <p>{t('common.loading')}</p>}
+        {inventory.data?.length === 0 && <p>{t('ownership.noResults')}</p>}
+        {inventory.data?.length === 50 && <p>{t('ownership.limit')}</p>}
+        {inventory.data?.map(workload => {
+          const rule = existing.get(identity(workload))
+          return <Flex key={identity(workload)} justifyContent={{ default: 'justifyContentSpaceBetween' }}>
+            <div style={{ overflowWrap: 'anywhere' }}>
+              <WorkloadName workload={workload} />
+              {workload.repositories.join(', ')}
+            </div>
+            <Button variant="secondary" isDisabled={disabled || inventory.isError || !workload.repositories.length}
+              onClick={() => edit(workload, rule)}>{t(rule ? 'common.edit' : 'ownership.select')}</Button>
+          </Flex>
+        })}
+      </>}
+    </Stack>
+  </PageSection>
+}

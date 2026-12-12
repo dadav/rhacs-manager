@@ -135,6 +135,7 @@ export function CveAffectedDeployments({ deployments }: { deployments: AffectedD
                   }}
                 >
                   {d.namespace}
+                  <div>{t(`ownership.${d.responsibility ?? 'namespace'}`)}</div>
                 </Td>
                 <Td dataLabel={t("cves.cluster")}
                   style={{

@@ -5,6 +5,11 @@
       "date": "2026-12-11",
       "items": [
         {
+          "id": "platform-image-responsibility",
+          "kind": "feature",
+          "text": "Das Security-Team kann einzelne Deployment-Images dem Plattformteam zuordnen. Behebungen für Plattform und Anwendung lassen sich auch bei derselben CVE im selben Namespace getrennt verfolgen."
+        },
+        {
           "id": "dashboard-current-cve-set",
           "kind": "fix",
           "text": "Das Dashboard zählt jetzt dieselben aktuellen CVEs wie die Schwachstellenliste. CVEs mit abgeschlossener Behebung (behoben oder wird nicht behoben) in jedem betroffenen Namespace des gewählten Scopes erscheinen nicht mehr in den CVE-Kennzahlen, den CVE-Tabellen und den aktuellen Diagrammen. Eskalationen und Risikoakzeptanzen werden unverändert gezählt. \"CVE-Bestand über Zeit\" behält den gespeicherten Tagesverlauf und kann solche CVEs daher weiter enthalten, solange RHACS sie meldet."

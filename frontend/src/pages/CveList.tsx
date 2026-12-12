@@ -898,6 +898,7 @@ export function CveList() {
                           <Link to={scopedLink(`/vulnerabilities/${cve.cve_id}`)} style={{ fontFamily: 'monospace', color: BRAND_BLUE }}>
                             {cve.cve_id}<CveAliasBadges aliases={cve.aliases} />
                           </Link>
+                          <div>{t(`ownership.${cve.responsibility ?? 'namespace'}`)}</div>
                           <ThreatSignalLabels isKev={cve.is_kev} knownRansomwareCampaign={cve.known_ransomware_campaign} />
                           {cve.is_subscribed && (
                             <Tooltip content={t('subscription.listIndicator')}>

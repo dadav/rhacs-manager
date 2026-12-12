@@ -2,6 +2,12 @@
 
 The hub cluster runs backend + frontend and stores application state.
 
+## Upgrading to responsibility rules (migration 035)
+
+Back up the application database, then stop previous backend and scheduler instances before running migration 035. Do not mix application versions. Existing remediations receive the `namespace` key. Verify the migration head, check **Responsibilities** as a security team user and confirm that previous findings still belong to the namespace team before configuring rules. No StackRox schema change is required.
+
+Downgrade to 034 is refused while rules, platform workflows or duplicate legacy keys exist. Do not delete workflows to bypass the check. Prefer a forward fix. If a rollback requires restoring the backup, reconcile all writes since the backup first.
+
 ## What the Hub Deploys
 
 - Backend (`rhacs-manager-backend`) on port 8000 — API replicas, no scheduler

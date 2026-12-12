@@ -198,6 +198,20 @@ async def test_list_renders_keyed_notification_in_request_language(notification_
     assert german[0]["title"] == "Behebung In Bearbeitung: CVE-2024-0001"
 
 
+async def test_legacy_remediation_notifications_require_live_access(notification_store):
+    client, session_factory = notification_store
+    revoked = _notification(uuid4(), _CURRENT_USER_ID)
+    revoked.type = NotificationType.remediation_status
+    revoked.params = {"namespace": "payments", "cluster_name": "cluster-b"}
+    missing = _notification(uuid4(), _CURRENT_USER_ID)
+    missing.type = NotificationType.remediation_created
+    await _seed_notifications(session_factory, [revoked, missing])
+    assert (await client.get("/api/notifications")).json() == []
+    assert (await client.get("/api/notifications/unread-count")).json() == {"count": 0}
+    for row in (revoked, missing):
+        assert (await client.patch(f"/api/notifications/{row.id}/read")).status_code == 404
+
+
 async def test_list_keeps_stored_text_for_legacy_rows(notification_store):
     client, session_factory = notification_store
     await _seed_notifications(session_factory, [_notification(uuid4(), _CURRENT_USER_ID)])

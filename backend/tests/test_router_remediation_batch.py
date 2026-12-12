@@ -17,7 +17,10 @@ from app.models.cve_alias import CveAlias
 from app.models.notification import Notification
 from app.models.notification_preference import NotificationPreference
 from app.models.remediation import Remediation, RemediationStatus
+from app.models.responsibility_rule import ResponsibilityRule
 from app.models.user import User, UserRole
+from app.services.cve_filter_service import compute_remediation_status
+from app.services.responsibility_service import repository
 
 _CURRENT_USER_ID = "test-user-1"
 _TEAMMATE_ID = "teammate-1"
@@ -49,6 +52,7 @@ async def batch_store(app: FastAPI, team_member_user: CurrentUser):
         await connection.run_sync(CveAlias.__table__.create)
         await connection.run_sync(User.__table__.create)
         await connection.run_sync(Remediation.__table__.create)
+        await connection.run_sync(ResponsibilityRule.__table__.create)
         await connection.run_sync(Notification.__table__.create)
         await connection.run_sync(NotificationPreference.__table__.create)
 
@@ -157,6 +161,128 @@ async def test_batch_creates_one_remediation_per_namespace(batch_store):
     assert kwargs["exclude_user_ids"] == []
 
 
+def test_repository_keeps_registry_port_and_drops_tag_and_digest():
+    assert repository("registry:5000/team/grafana:1@sha256:abc") == "registry:5000/team/grafana"
+    assert repository("registry:5000/team/grafana@sha256:def") == "registry:5000/team/grafana"
+    assert repository("sha256:abc") is None
+    assert repository(None) is None
+
+
+async def test_missing_inventory_blocks_writes_and_does_not_hide_cves(batch_store):
+    from sqlalchemy.exc import SQLAlchemyError
+
+    from app.services import responsibility_service as rsp
+
+    batch_store["affected"].side_effect = SQLAlchemyError("unavailable")
+    response = await batch_store["client"].post(
+        "/api/remediations/batch", json={"cve_id": _CVE, "targets": [_PAYMENTS]}
+    )
+    assert response.status_code == 503
+    assert await _remediation_pairs(batch_store["session_factory"]) == set()
+    rule = ResponsibilityRule(
+        id=uuid4(),
+        **_PAYMENTS,
+        deployment_id="dep-payments",
+        deployment_name="payments-app",
+        repositories=["registry/grafana"],
+        created_by=_CURRENT_USER_ID,
+    )
+    async with batch_store["session_factory"]() as session:
+        with patch.object(rsp.sx, "get_cve_responsibility_rows", side_effect=SQLAlchemyError("unavailable")):
+            assert await rsp.cve_labels(session, rsp.build_index([rule]), [_CVE], None) == {_CVE: "unknown"}
+        assert await session.scalar(select(1)) == 1
+
+
+async def test_platform_and_owning_team_are_independent_targets(batch_store, team_member_user):
+    rule = ResponsibilityRule(
+        id=uuid4(),
+        **_PAYMENTS,
+        deployment_id="dep-payments",
+        deployment_name="payments-app",
+        repositories=["registry/grafana"],
+        created_by=_CURRENT_USER_ID,
+    )
+    async with batch_store["session_factory"]() as session:
+        session.add(rule)
+        await session.commit()
+    key = f"rule:{rule.id}"
+    target = {**_PAYMENTS, "responsibility_key": key}
+    grafana = {**_deployment("payments", "cluster-a"), "image_name": "registry/grafana:1"}
+    client = batch_store["client"]
+    batch_store["affected"].return_value = [grafana]
+    invalid = await client.post("/api/remediations/batch", json={"cve_id": _CVE, "targets": [_PAYMENTS, target]})
+    assert invalid.status_code == 400
+    assert await _remediation_pairs(batch_store["session_factory"]) == set()
+    rows = [grafana, _deployment("payments", "cluster-a")]
+    batch_store["affected"].return_value = rows
+    response = await client.post("/api/remediations/batch", json={"cve_id": _CVE, "targets": [_PAYMENTS, target]})
+    assert response.status_code == 201, response.text
+    assert {row["responsibility_key"] for row in response.json()} == {"namespace", key}
+    assert (await client.post("/api/remediations/batch", json={"cve_id": _CVE, "targets": [target]})).status_code == 409
+    with patch(
+        "app.services.responsibility_service.sx.get_cve_responsibility_rows",
+        AsyncMock(return_value=[dict(row, cve_id=_CVE) for row in rows]),
+    ):
+        async with batch_store["session_factory"]() as session:
+
+            async def status():
+                return (await compute_remediation_status(session, AsyncMock(), [_CVE], team_member_user.namespaces))[
+                    _CVE
+                ]
+
+            rems = {item.responsibility_key: item for item in (await session.scalars(select(Remediation))).all()}
+            rems[key].status = RemediationStatus.resolved
+            assert await status() == "in_progress"
+            rems["namespace"].status = RemediationStatus.resolved
+            assert await status() == "remediated"
+            await session.delete(rems[key])
+            assert await status() == "unremediated"
+
+
+async def test_rule_admin_checks_role_inventory_and_version(batch_store, team_member_user):
+    client = batch_store["client"]
+    url = "/api/responsibility-rules"
+    data = {**_PAYMENTS, "deployment_id": "dep-payments", "repositories": ["registry/grafana"]}
+    entry = {
+        **_deployment("payments", "cluster-a"),
+        "image_names": ["registry/grafana:1", "registry/grafana:2", "registry/app:1"],
+    }
+    team_member_user.has_all_namespaces = True
+    assert (await client.get(url)).status_code == 403
+    assert (await client.get(url + "/inventory")).status_code == 403
+    assert (await client.post(url, json=data)).status_code == 403
+    team_member_user.role = UserRole.sec_team
+    inventory = {"dep-payments": entry}
+    with (
+        patch(
+            "app.services.responsibility_rule_service.sx.get_deployment_inventory", AsyncMock(return_value=inventory)
+        ),
+        patch(
+            "app.services.responsibility_rule_service.sx.search_deployment_inventory", AsyncMock(return_value=[entry])
+        ),
+        patch("app.services.responsibility_rule_service.log_action", new_callable=AsyncMock) as audit,
+    ):
+        assert (await client.get(url + "/inventory?q=grafana")).json()[0]["repositories"] == [
+            "registry/app",
+            "registry/grafana",
+        ]
+        assert (await client.post(url, json={**data, "repositories": ["registry/other"]})).status_code == 400
+        created = await client.post(url, json=data)
+        assert created.status_code == 201, created.text
+        path = url + "/" + created.json()["id"]
+        assert (await client.post(url, json=data)).status_code == 409
+        update = {"version": 1, "repositories": ["registry/app", "registry/grafana"]}
+        assert (await client.put(path, json=update)).json()["version"] == 2
+        assert (await client.put(path, json=update)).status_code == 409
+        assert (await client.delete(path + "?version=1")).status_code == 409
+        inventory.clear()
+        stale = (await client.get(url)).json()[0]
+        assert stale["deployment_missing"] and stale["missing_repositories"] == update["repositories"]
+        assert (await client.delete(path + "?version=2")).status_code == 204
+        assert (await client.get(url)).json() == []
+        assert audit.await_count == 3
+
+
 async def test_duplicate_targets_in_request_are_collapsed(batch_store):
     response = await batch_store["client"].post(
         "/api/remediations/batch", json={"cve_id": _CVE, "targets": [_PAYMENTS, _PAYMENTS]}
@@ -202,7 +328,7 @@ async def test_concurrent_duplicate_at_insert_returns_409(batch_store):
     # Simulate a concurrent request that inserted the pair after the precheck ran.
     await _seed_remediation(batch_store["session_factory"], "payments", "cluster-a")
 
-    with patch("app.services.remediation_service.existing_pairs", AsyncMock(return_value=set())):
+    with patch("app.services.remediation_service.existing_targets", AsyncMock(return_value=set())):
         response = await batch_store["client"].post(
             "/api/remediations/batch", json={"cve_id": _CVE, "targets": [_PAYMENTS, _FRONTEND]}
         )

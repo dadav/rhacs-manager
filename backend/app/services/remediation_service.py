@@ -3,7 +3,8 @@
 Creation covers one or more (namespace, cluster) pairs of a single CVE. A batch
 is all-or-nothing: every target is validated (access, CVE presence, no existing
 remediation) before any row is inserted. One remediation row is created per
-target; the data model stays one row per namespace.
+target. A target is (namespace, cluster, responsibility_key): the namespace team
+and each confirmed platform rule (ADR 0013) get separate rows for the same pair.
 
 Updates change the status and the editable fields of one remediation. An omitted
 field stays unchanged and an explicit null clears it (``model_fields_set``).
@@ -13,7 +14,7 @@ import logging
 from datetime import date, datetime
 
 from sqlalchemy import select, tuple_
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..auth.middleware import CurrentUser
@@ -24,11 +25,14 @@ from ..notifications import service as notif_svc
 from ..schemas.remediation import RemediationUpdate
 from ..stackrox import queries as sx
 from . import cve_subscription_service as sub_svc
+from . import responsibility_service as rsp
 from .audit_service import log_action
 
 logger = logging.getLogger(__name__)
 
 Pair = tuple[str, str]
+# (namespace, cluster_name, responsibility_key)
+KeyedTarget = tuple[str, str, str]
 
 # Valid status transitions
 _TRANSITIONS: dict[RemediationStatus, set[RemediationStatus]] = {
@@ -57,19 +61,45 @@ async def require_user(db: AsyncSession, user_id: str) -> User:
     return user
 
 
-def _dedupe(targets: list[Pair]) -> list[Pair]:
+def _dedupe(targets: list[KeyedTarget]) -> list[KeyedTarget]:
     return list(dict.fromkeys(targets))
 
 
-async def existing_pairs(db: AsyncSession, cve_id: str, targets: list[Pair]) -> set[Pair]:
-    """Return the target pairs that already have a remediation for ``cve_id``."""
+async def existing_targets(db: AsyncSession, cve_id: str, targets: list[KeyedTarget]) -> set[KeyedTarget]:
+    """Return the targets that already have a remediation for ``cve_id`` (same key as the DB constraint)."""
     result = await db.execute(
-        select(Remediation.namespace, Remediation.cluster_name).where(
+        select(Remediation.namespace, Remediation.cluster_name, Remediation.responsibility_key).where(
             Remediation.cve_id == cve_id,
-            tuple_(Remediation.namespace, Remediation.cluster_name).in_(targets),
+            tuple_(Remediation.namespace, Remediation.cluster_name, Remediation.responsibility_key).in_(targets),
         )
     )
-    return {(ns, cl) for ns, cl in result.all()}
+    return {(ns, cl, key) for ns, cl, key in result.all()}
+
+
+def _validate_responsibility(
+    cve_id: str,
+    targets: list[KeyedTarget],
+    affected: set[rsp.Target],
+) -> None:
+    """Reject targets whose responsibility is not currently affected; never redirect silently.
+
+    A namespace-key target (also the default of older clients) is invalid when only
+    platform rules are affected in that pair.
+    """
+    for ns, cl, key in targets:
+        if (cl, ns, key) in affected:
+            continue
+        pair_keys = {k for a_cl, a_ns, k in affected if (a_cl, a_ns) == (cl, ns)}
+        code = (
+            "remediation_responsibility_required"
+            if key == rsp.NAMESPACE_KEY and pair_keys and all(rsp.is_rule_key(k) for k in pair_keys)
+            else "remediation_responsibility_invalid"
+        )
+        logger.info(
+            "remediation_create_responsibility_rejected",
+            extra={"cve_id": cve_id, "target": f"{ns}:{cl}", "responsibility_key": key, "code": code},
+        )
+        raise ApiError(400, code)
 
 
 async def create_remediations(
@@ -78,22 +108,31 @@ async def create_remediations(
     current_user: CurrentUser,
     *,
     cve_id: str,
-    targets: list[Pair],
+    targets: list[KeyedTarget],
     assigned_to: str | None,
     target_date: date | None,
     notes: str | None,
 ) -> list[Remediation]:
-    """Create one open remediation per target pair. Never commits; the caller commits."""
-    pairs = _dedupe(targets)
+    """Create one open remediation per target. Never commits; the caller commits."""
+    keyed = _dedupe(targets)
+    pairs = list(dict.fromkeys((ns, cl) for ns, cl, _key in keyed))
 
     if not current_user.can_see_all_namespaces:
         allowed = set(current_user.namespaces)
         if any(pair not in allowed for pair in pairs):
             raise ApiError(403, "remediation_namespace_forbidden")
 
-    deployments = await sx.get_affected_deployments(sx_db, cve_id, pairs)
-    affected = {(d["namespace"], d["cluster_name"]) for d in deployments}
-    missing = [pair for pair in pairs if pair not in affected]
+    # Serializes against rule writes until the caller commits; a failed rule read is a 503.
+    await rsp.lock_responsibility(db)
+    index = await rsp.require_rule_index(db)
+
+    try:
+        deployments = await sx.get_affected_deployments(sx_db, cve_id, pairs)
+    except SQLAlchemyError as error:
+        logger.exception("remediation_inventory_read_failed", extra={"cve_id": cve_id})
+        raise ApiError(503, "responsibility_inventory_unavailable") from error
+    affected_pairs = {(d["namespace"], d["cluster_name"]) for d in deployments}
+    missing = [pair for pair in pairs if pair not in affected_pairs]
     if missing:
         logger.info(
             "remediation_create_cve_not_in_namespace",
@@ -101,7 +140,9 @@ async def create_remediations(
         )
         raise ApiError(404, "cve_not_in_namespace")
 
-    if await existing_pairs(db, cve_id, pairs):
+    _validate_responsibility(cve_id, keyed, rsp.deployment_targets(index, deployments))
+
+    if await existing_targets(db, cve_id, keyed):
         raise ApiError(409, "remediation_duplicate")
 
     assignee_id = assigned_to or None
@@ -113,19 +154,20 @@ async def create_remediations(
             cve_id=cve_id,
             namespace=ns,
             cluster_name=cl,
+            responsibility_key=key,
             status=RemediationStatus.open,
             assigned_to=assignee_id,
             created_by=current_user.id,
             target_date=target_date,
             notes=notes,
         )
-        for ns, cl in pairs
+        for ns, cl, key in keyed
     ]
     db.add_all(remediations)
     try:
         await db.flush()
     except IntegrityError:
-        # A concurrent request created one of the pairs after the precheck.
+        # A concurrent request created one of the targets after the precheck.
         await db.rollback()
         logger.info("remediation_create_race_duplicate", extra={"cve_id": cve_id})
         raise ApiError(409, "remediation_duplicate") from None
@@ -141,6 +183,7 @@ async def create_remediations(
                 "cve_id": cve_id,
                 "namespace": remediation.namespace,
                 "cluster_name": remediation.cluster_name,
+                "responsibility_key": remediation.responsibility_key,
                 "assigned_to_id": assignee_id,
             },
         )

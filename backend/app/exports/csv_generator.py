@@ -4,7 +4,7 @@ import csv
 from datetime import datetime
 from io import StringIO
 
-from .excel_generator import EXPIRY_KEY, JUSTIFICATION_KEY, TRANSLATIONS
+from .excel_generator import EXPIRY_KEY, JUSTIFICATION_KEY, TRANSLATIONS, responsibility_label
 
 # The two RA columns exist only for the Excel import round trip; CSV is read-only.
 _IMPORT_ONLY_KEYS = {JUSTIFICATION_KEY, EXPIRY_KEY}
@@ -90,6 +90,7 @@ def generate_cve_csv(rows: list[dict], lang: str = "de") -> bytes:
             ra_status_labels.get(ra_status, ra_status),
             signal_labels[row.get("is_kev")],
             signal_labels[row.get("known_ransomware_campaign")],
+            responsibility_label(t, row.get("responsibility")),
         ]
         writer.writerow(values)
     return buffer.getvalue().encode(CSV_ENCODING)

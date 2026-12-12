@@ -15,6 +15,7 @@ from .notification import Notification, NotificationType
 from .notification_email import NotificationEmailEvent, NotificationSummaryDelivery
 from .notification_preference import NotificationPreference
 from .remediation import Remediation, RemediationStatus
+from .responsibility_rule import ResponsibilityRule
 from .risk_acceptance import RiskAcceptance, RiskAcceptanceComment, RiskStatus
 from .suppression_rule import SuppressionRule, SuppressionStatus, SuppressionType
 from .user import User, UserRole
@@ -43,6 +44,7 @@ __all__ = [
     "NamespaceContact",
     "Remediation",
     "RemediationStatus",
+    "ResponsibilityRule",
     "SuppressionRule",
     "SuppressionStatus",
     "SuppressionType",

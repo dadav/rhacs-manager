@@ -55,6 +55,7 @@ import { CveEscalationStatus } from "../components/CveEscalationStatus";
 import { CveAffectedDeployments } from "../components/CveAffectedDeployments";
 import { HelpPopover } from "../components/common/HelpPopover";
 import { CveRemediationSection } from "../components/CveRemediation";
+import { availableTargets } from "../components/remediationTargets";
 import { EpssBadge } from "../components/common/EpssBadge";
 import { SeverityBadge } from "../components/common/SeverityBadge";
 import { useAuth } from "../hooks/useAuth";
@@ -267,17 +268,7 @@ export function CveDetail() {
     );
   if (!cve) return null;
 
-  // Mirror CveRemediationSection: a remediation can only be created for an
-  // affected namespace that does not already have one. Hide the action-card
-  // button once every affected namespace is covered, otherwise it scrolls to
-  // a remediation section with no create form.
-  const remediationNamespaceKeys = new Set(
-    cve.affected_deployments_list.map((d) => `${d.namespace}:${d.cluster_name}`),
-  );
-  for (const r of workflowRemediations ?? []) {
-    remediationNamespaceKeys.delete(`${r.namespace}:${r.cluster_name}`);
-  }
-  const hasAvailableRemediationNs = remediationNamespaceKeys.size > 0;
+  const hasAvailableRemediationNs = availableTargets(cve.affected_deployments_list, workflowRemediations).length > 0;
 
   return (
     <>

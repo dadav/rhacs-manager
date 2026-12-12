@@ -20,6 +20,12 @@ TRANSLATIONS: dict[str, dict] = {
         "yes": "Ja",
         "no": "Nein",
         "signal_labels": {True: "Ja", False: "Nicht markiert", None: "Unbekannt"},
+        "responsibility_labels": {
+            "namespace": "Namespace-Team",
+            "platform": "Plattformteam",
+            "mixed": "Namespace- und Plattformteam",
+            "unknown": "Unbekannt",
+        },
         "more_label": "… und {n} weitere",
         "sheet_data": "CVE-Daten",
         "sheet_help": "Anleitung",
@@ -42,6 +48,7 @@ TRANSLATIONS: dict[str, dict] = {
             ("RA-Status", 14),
             ("CISA KEV", 14),
             ("Bekannte Ransomware-Kampagne", 18),
+            ("Zuständigkeit", 18),
             ("RA-Begründung (ausfüllen)", 44),
             ("RA-Ablaufdatum (optional, JJJJ-MM-TT)", 34),
         ],
@@ -50,12 +57,12 @@ TRANSLATIONS: dict[str, dict] = {
 So erstellen Sie Risikoakzeptanzen über diesen Excel-Import:
 
 1. BEGRÜNDUNG AUSFÜLLEN
-   Tragen Sie in der Spalte "RA-Begründung (ausfüllen)" (Spalte P) Ihre Begründung für die Risikoakzeptanz ein.
+   Tragen Sie in der Spalte "RA-Begründung (ausfüllen)" (Spalte Q) Ihre Begründung für die Risikoakzeptanz ein.
    - Mindestens 10 Zeichen, maximal 5000 Zeichen.
    - Nur Zeilen mit ausgefüllter Begründung werden importiert.
 
 2. ABLAUFDATUM (OPTIONAL)
-   Tragen Sie in der Spalte "RA-Ablaufdatum (optional, JJJJ-MM-TT)" (Spalte Q) ein optionales Ablaufdatum ein.
+   Tragen Sie in der Spalte "RA-Ablaufdatum (optional, JJJJ-MM-TT)" (Spalte R) ein optionales Ablaufdatum ein.
    - Format: JJJJ-MM-TT (z.B. 2025-12-31)
    - Wenn leer, wird kein Ablaufdatum gesetzt.
 
@@ -86,6 +93,12 @@ HINWEISE:
         "yes": "Yes",
         "no": "No",
         "signal_labels": {True: "Yes", False: "Not flagged", None: "Unknown"},
+        "responsibility_labels": {
+            "namespace": "Namespace team",
+            "platform": "Platform team",
+            "mixed": "Namespace and platform team",
+            "unknown": "Unknown",
+        },
         "more_label": "… and {n} more",
         "sheet_data": "CVE Data",
         "sheet_help": "Instructions",
@@ -108,6 +121,7 @@ HINWEISE:
             ("RA Status", 14),
             ("CISA KEV", 14),
             ("Known Ransomware Campaign", 18),
+            ("Responsibility", 18),
             ("RA Justification (fill in)", 44),
             ("RA Expiry Date (optional, YYYY-MM-DD)", 34),
         ],
@@ -116,12 +130,12 @@ HINWEISE:
 How to create risk acceptances using this Excel import:
 
 1. FILL IN JUSTIFICATION
-   Enter your justification for the risk acceptance in column "RA Justification (fill in)" (column P).
+   Enter your justification for the risk acceptance in column "RA Justification (fill in)" (column Q).
    - Minimum 10 characters, maximum 5000 characters.
    - Only rows with a filled justification will be imported.
 
 2. EXPIRY DATE (OPTIONAL)
-   Enter an optional expiry date in column "RA Expiry Date (optional, YYYY-MM-DD)" (column Q).
+   Enter an optional expiry date in column "RA Expiry Date (optional, YYYY-MM-DD)" (column R).
    - Format: YYYY-MM-DD (e.g. 2025-12-31)
    - If empty, no expiry date will be set.
 
@@ -168,6 +182,11 @@ MAX_CELL_CHARS = 32_767
 MAX_CELL_LINES = 250
 
 
+def responsibility_label(t: dict, value: str | None) -> str:
+    labels = t["responsibility_labels"]
+    return labels.get(value or "namespace", labels["unknown"])
+
+
 def _get_translations(lang: str) -> dict:
     return TRANSLATIONS.get(lang, TRANSLATIONS["de"])
 
@@ -209,7 +228,8 @@ def generate_cve_excel(rows: list[dict], lang: str = "de") -> bytes:
     Each dict in `rows` should contain:
       cve_id, severity, cvss, epss_probability, components (list of "name version"),
       fixable, fixed_by, image_names (list), first_seen, published_on, priority_level,
-      risk_acceptance_status, is_kev, known_ransomware_campaign (True/False/None = unknown)
+      risk_acceptance_status, is_kev, known_ransomware_campaign (True/False/None = unknown),
+      responsibility (namespace/platform/mixed/unknown)
     """
     t = _get_translations(lang)
     data_columns = t["columns"]
@@ -275,6 +295,7 @@ def generate_cve_excel(rows: list[dict], lang: str = "de") -> bytes:
             or "",
             signal_labels[row_data.get("is_kev")],
             signal_labels[row_data.get("known_ransomware_campaign")],
+            responsibility_label(t, row_data.get("responsibility")),
             "",  # Justification (empty for user to fill)
             "",  # Expiry date (empty for user to fill)
         ]

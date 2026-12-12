@@ -17,6 +17,7 @@ from app.models.cve_alias import CveAlias
 from app.models.notification import Notification
 from app.models.notification_preference import NotificationPreference
 from app.models.remediation import Remediation, RemediationStatus
+from app.models.responsibility_rule import ResponsibilityRule
 from app.models.user import User, UserRole
 
 _CURRENT_USER_ID = "test-user-1"
@@ -32,6 +33,7 @@ async def remediation_store(app: FastAPI, team_member_user: CurrentUser):
         await connection.run_sync(CveAlias.__table__.create)
         await connection.run_sync(User.__table__.create)
         await connection.run_sync(Remediation.__table__.create)
+        await connection.run_sync(ResponsibilityRule.__table__.create)
         await connection.run_sync(Notification.__table__.create)
         await connection.run_sync(NotificationPreference.__table__.create)
 

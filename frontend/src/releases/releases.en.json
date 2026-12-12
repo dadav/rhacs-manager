@@ -5,6 +5,11 @@
       "date": "2026-12-11",
       "items": [
         {
+          "id": "platform-image-responsibility",
+          "kind": "feature",
+          "text": "Security teams can assign selected deployment images to the platform team. Track platform and application remediations separately, even for the same CVE in one namespace."
+        },
+        {
           "id": "dashboard-current-cve-set",
           "kind": "fix",
           "text": "The dashboard now counts the same current CVEs as the vulnerability list. CVEs with a completed remediation (resolved or won't fix) in every affected namespace of the selected scope no longer appear in the CVE counters, the CVE tables or the current charts. Escalations and risk acceptances are counted as before. \"CVE totals over time\" keeps its stored daily history and can therefore still include such CVEs while RHACS reports them."

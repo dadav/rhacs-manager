@@ -351,7 +351,9 @@ class TestBuildCveItem:
 
 
 def _rem(cve_id: str, cluster: str, namespace: str, status: RemediationStatus) -> SimpleNamespace:
-    return SimpleNamespace(cve_id=cve_id, cluster_name=cluster, namespace=namespace, status=status)
+    return SimpleNamespace(
+        cve_id=cve_id, cluster_name=cluster, namespace=namespace, responsibility_key="namespace", status=status
+    )
 
 
 def _app_db_with(remediations: list) -> AsyncMock:

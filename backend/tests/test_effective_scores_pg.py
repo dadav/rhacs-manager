@@ -182,6 +182,29 @@ async def test_scoped_list_and_detail_use_fresh_score_from_other_namespace(sx_se
     assert float(detail["cvss"]) == 8.1
 
 
+async def test_responsibility_uses_live_inventory_and_visible_occurrences(sx_session):
+    from app.models.responsibility_rule import ResponsibilityRule
+    from app.services.responsibility_service import build_index, cve_labels
+
+    (workload,) = await sx.search_deployment_inventory(sx_session, "registry/stale")
+    assert set(workload["image_names"]) == {"registry/stale:1", "registry/twin:1", "registry/legacy:1"}
+    rule = ResponsibilityRule(
+        id=uuid.uuid4(),
+        cluster_name="tu",
+        namespace="team-a",
+        deployment_name="dep-a",
+        deployment_id=workload["deployment_id"],
+        repositories=["registry/stale"],
+    )
+    index = build_index([rule])
+    cves = ["CVE-STALE", "CVE-LEGACY"]
+    assert await cve_labels(sx_session, index, cves, TEAM_A) == {"CVE-STALE": "platform", "CVE-LEGACY": "namespace"}
+    assert await cve_labels(sx_session, index, cves[:1], TEAM_B) == {"CVE-STALE": "namespace"}
+    assert await cve_labels(sx_session, index, cves[:1], TEAM_A + TEAM_B) == {"CVE-STALE": "mixed"}
+    rule.deployment_id = str(uuid.uuid4())
+    assert await cve_labels(sx_session, build_index([rule]), cves[:1], TEAM_A) == {"CVE-STALE": "namespace"}
+
+
 async def test_downward_correction_hides_cve_at_threshold(sx_session):
     visible = _by_id(await sx.get_cves_for_namespaces(sx_session, TEAM_A, 7.0, 0.1, set()))
     assert "CVE-DOWN" not in visible

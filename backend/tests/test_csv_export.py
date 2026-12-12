@@ -55,6 +55,7 @@ def test_english_row_values():
         "RA Status": "Approved",
         "CISA KEV": "Yes",
         "Known Ransomware Campaign": "Unknown",
+        "Responsibility": "Namespace team",
     }
 
 

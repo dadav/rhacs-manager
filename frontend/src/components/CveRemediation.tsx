@@ -34,9 +34,7 @@ import { RemediationEditModal } from "./RemediationEditModal";
 import { UserPicker } from "./UserPicker";
 import type { UserSearchResult } from "../api/auth";
 
-function namespaceKey(d: { namespace: string; cluster_name: string }): string {
-  return `${d.namespace}:${d.cluster_name}`
-}
+import { availableTargets, targetKey as namespaceKey, type DeploymentTarget } from './remediationTargets'
 
 export function CveRemediationSection({
   cveId,
@@ -44,7 +42,7 @@ export function CveRemediationSection({
   escalationLocations = [],
 }: {
   cveId: string
-  deployments: { namespace: string; cluster_name: string }[]
+  deployments: DeploymentTarget[]
   escalationLocations?: EscalationLocation[]
 }) {
   const { t, i18n } = useTranslation();
@@ -58,16 +56,11 @@ export function CveRemediationSection({
   const [notes, setNotes] = useState('')
   const [assignee, setAssignee] = useState<UserSearchResult | null>(null)
 
-  const namespaces = Array.from(
-    new Map(deployments.map(d => [namespaceKey(d), d])).values()
-  )
-
-  const existingKeys = new Set((remediations ?? []).map(namespaceKey))
-  const availableNs = namespaces.filter(d => !existingKeys.has(namespaceKey(d)))
+  const availableNs = availableTargets(deployments, remediations)
 
   // Derived from availableNs so a namespace that gained a remediation meanwhile is never submitted.
   const selectedTargets = availableNs.filter(d => selectedKeys.has(namespaceKey(d)))
-  const selectedNamespaceKeys = new Set(selectedTargets.map(namespaceKey))
+  const selectedNamespaceKeys = new Set(selectedTargets.map(({ namespace, cluster_name }) => namespaceKey({ namespace, cluster_name })))
   const nextDeadline = escalationLocations
     .filter(location => selectedNamespaceKeys.has(namespaceKey(location)) && location.next_level_at)
     .map(location => location.next_level_at!)
@@ -108,7 +101,7 @@ export function CveRemediationSection({
     if (selectedTargets.length === 0 || tooManySelected) return
     await createMutation.mutateAsync({
       cve_id: cveId,
-      targets: selectedTargets.map(d => ({ namespace: d.namespace, cluster_name: d.cluster_name })),
+      targets: selectedTargets.map(d => ({ namespace: d.namespace, cluster_name: d.cluster_name, responsibility_key: d.responsibility_key ?? 'namespace' })),
       target_date: targetDate || null,
       notes: notes || null,
       assigned_to: assignee?.id ?? null,
@@ -170,8 +163,8 @@ export function CveRemediationSection({
                     return (
                       <Checkbox
                         key={key}
-                        id={`remediation-ns-${key}`}
-                        label={`${d.cluster_name}/${d.namespace}`}
+                        id={`remediation-ns-${encodeURIComponent(key)}`}
+                        label={`${d.cluster_name}/${d.namespace} · ${d.responsibility_key?.startsWith('rule:') ? `${t('ownership.platform')} · ${d.deployment_name} (${d.deployment_id})` : t('ownership.namespace')}`}
                         isChecked={selectedKeys.has(key)}
                         onChange={(_e, checked) => toggleNamespace(key, checked)}
                       />
@@ -313,7 +306,7 @@ export function RemediationCard({ item, remStatusLabels }: { item: RemediationIt
     }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
         <span style={{ fontSize: 13, fontWeight: 600 }}>
-          {item.cluster_name}/{item.namespace}
+          {item.cluster_name}/{item.namespace} · {t(`ownership.${item.responsibility ?? 'namespace'}`)} {item.responsibility_deployment_name}
         </span>
         <Label color={REMEDIATION_LABEL_COLORS[item.status] ?? 'grey'}>
           {remStatusLabels[item.status] ?? item.status}

@@ -26,6 +26,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, Route, Routes, useLocation } from "react-router";
 import { useAuth } from "./hooks/useAuth";
+import { ResponsibilityRules } from './pages/ResponsibilityRules'
 import { useScope, buildScopedTo } from "./hooks/useScope";
 import { NotificationBell } from "./components/notifications/NotificationBell";
 import { LogoutButton } from "./components/LogoutButton";
@@ -72,6 +73,7 @@ const TEAM_NAV_ITEMS: NavEntry[] = [
 ];
 
 const SEC_NAV_ITEMS: NavEntry[] = [
+  { to: '/responsibility-rules', labelKey: 'ownership.title' },
   { to: "/settings", labelKey: "nav.settings" },
   { to: "/audit-log", labelKey: "nav.auditLog" },
 ];
@@ -388,7 +390,8 @@ export function App() {
             }
           />
           <Route path="/badges" element={<Badges />} />
-          <Route path="/suppression-rules" element={<SuppressionRules />} />
+        <Route path="/suppression-rules" element={<SuppressionRules />} />
+        <Route path="/responsibility-rules" element={isSecTeam ? <ResponsibilityRules /> : <Navigate to="/dashboard" replace />} />
           <Route path="/my-comments" element={<MyComments />} />
           <Route path="/my-settings" element={<MySettings />} />
           <Route path="/faq" element={<Faq />} />

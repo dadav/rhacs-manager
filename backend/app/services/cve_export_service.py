@@ -67,7 +67,7 @@ async def load_export_rows(
     stage = "selection"
     started = perf_counter()
     try:
-        items = await fetch_filtered_cves(current_user, app_db, sx_db, **filters)
+        items = await fetch_filtered_cves(current_user, app_db, sx_db, include_responsibility=True, **filters)
         selection_seconds = perf_counter() - started
         context["cve_count"] = len(items)
         stage = "details"
@@ -96,6 +96,7 @@ async def load_export_rows(
                 "risk_acceptance_status": item.risk_acceptance_status,
                 "is_kev": item.is_kev,
                 "known_ransomware_campaign": item.known_ransomware_campaign,
+                "responsibility": item.responsibility,
                 "components": components.get(item.cve_id, []),
                 "deployments": deployments.get(item.cve_id, []),
             }

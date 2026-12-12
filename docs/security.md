@@ -157,6 +157,8 @@ The audit log (`audit_log` table in the app DB) records who changed what. Only `
 
 Every entry is written in the same transaction as the change itself, so a failed request leaves no entry. `details` never contains comment bodies, remediation notes, or risk acceptance justifications; the only free text it can hold is a remediation `wont_fix_reason`. User references in `details` are stable user ids (`*_id` keys), resolved to the current display name on read.
 
+<div class="rhacs-audit-actions" markdown="1">
+
 | Action | Entity type | Trigger | `details` |
 |--------|-------------|---------|-----------|
 | `priority_created` | `cve_priority` | Sec team sets a manual CVE priority | none |
@@ -170,7 +172,7 @@ Every entry is written in the same transaction as the change itself, so a failed
 | `risk_acceptance_assigned` | `risk_acceptance` | Sec team assigns a reviewer | `assigned_to_id` |
 | `risk_acceptance_deleted` | `risk_acceptance` | Creator or sec team deletes a risk acceptance | none |
 | `risk_acceptance_expired` | `risk_acceptance` | Scheduler: an approved risk acceptance passes its expiry date. The entry has no user | `old_status`, `new_status` |
-| `remediation_created` | `remediation` | A remediation is created (one entry per namespace) | `cve_id`, `namespace`, `cluster_name`, `assigned_to_id` |
+| `remediation_created` | `remediation` | A remediation is created (one entry per namespace and responsibility) | `cve_id`, `namespace`, `cluster_name`, `responsibility_key`, `assigned_to_id` |
 | `remediation_updated` | `remediation` | Status, assignee, target date, or notes change; an update that changes nothing writes no entry | only the changed parts: `old_status`/`new_status`, `wont_fix_reason`, `assigned_to_id`, `old_target_date`/`target_date`, `notes_changed` (flag only) |
 | `remediation_auto_resolved` | `remediation` | Scheduler: StackRox no longer reports the CVE in that namespace. The entry has no user | `old_status`, `new_status` |
 | `remediation_deleted` | `remediation` | Creator or sec team deletes a remediation | none |
@@ -180,12 +182,17 @@ Every entry is written in the same transaction as the change itself, so a failed
 | `suppression_rule_deleted` | `suppression_rule` | The creator (while `requested`) or sec team deletes a suppression rule | none |
 | `escalation_comment_created` | `escalation` | Sec team comments in the escalation workspace | `cve_id`, `comment_id`, `cluster_name`, `namespace`, `level` |
 | `escalation_comment_deleted` | `escalation` | A comment linked to an escalation is deleted | `cve_id`, `comment_id`, `cluster_name`, `namespace` |
+| `responsibility_rule_created` | `responsibility_rule` | Sec team confirms platform-managed image repositories for a deployment | `cluster_name`, `namespace`, `deployment_id`, `deployment_name`, `repositories` |
+| `responsibility_rule_updated` | `responsibility_rule` | Sec team replaces the confirmed repositories of a rule | `cluster_name`, `namespace`, `deployment_id`, `old_repositories`, `new_repositories` |
+| `responsibility_rule_deleted` | `responsibility_rule` | Sec team deletes a rule; existing remediations keep their responsibility | `cluster_name`, `namespace`, `deployment_id`, `deployment_name`, `old_repositories` |
 | `cve_aliases_updated` | `cve` | Sec team changes the aliases of a CVE; saving unchanged aliases writes no entry | `aliases` |
 | `cve_subscribed` | `cve` | A user subscribes to a CVE | none |
 | `cve_unsubscribed` | `cve` | A user ends an existing subscription | none |
 | `settings_updated` | `global_settings` | Sec team saves the global settings | `min_cvss`, `min_epss` |
 | `digest_manual_send` | `settings` | Sec team sends the weekly digest manually | `triggered_by_id` |
 | `notification_preferences_updated` | `user` | A user saves their notification preferences | `categories` |
+
+</div>
 
 Not audited: read access, ordinary CVE and risk acceptance comments, badges, namespace contacts, notifications and emails, automatic escalations, and sign-ins. Older entries can carry action names that the app no longer writes; the UI shows them as plain text.
 

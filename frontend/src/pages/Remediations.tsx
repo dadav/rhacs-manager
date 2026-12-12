@@ -378,7 +378,7 @@ function RemediationRow({
           {item.cve_id}<CveAliasBadges aliases={item.aliases} />
         </Link>
       </Td>
-      <Td>{item.cluster_name}/{item.namespace}</Td>
+      <Td>{item.cluster_name}/{item.namespace}<div>{t(`ownership.${item.responsibility ?? 'namespace'}`)} {item.responsibility_deployment_name}</div></Td>
       <Td>
         <StatusBadge status={item.status} isOverdue={item.is_overdue} />
         {item.auto_resolved && (

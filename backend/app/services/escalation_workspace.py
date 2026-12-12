@@ -22,7 +22,7 @@ from ..auth.middleware import CurrentUser
 from ..i18n import ApiError
 from ..models.cve_comment import CveComment
 from ..models.escalation import Escalation
-from ..models.remediation import Remediation
+from ..models.remediation import NAMESPACE_RESPONSIBILITY, Remediation
 from ..models.user import User
 from ..notifications import service as notif_svc
 from ..schemas.cve import CveCommentResponse, EscalationContext
@@ -46,10 +46,24 @@ class WorkspaceRow:
 
 
 @dataclass(frozen=True)
-class RemediationContext:
+class PlatformRemediation:
+    responsibility_key: str
     status: str
+
+
+@dataclass(frozen=True)
+class RemediationContext:
+    """Remediation state of one escalation case (cve, namespace, cluster).
+
+    ``status``/``assignee_name``/``target_date`` describe only the namespace-team
+    remediation (None when it does not exist); platform remediations of the same pair
+    (ADR 0013) are listed separately, sorted by key.
+    """
+
+    status: str | None
     assignee_name: str | None
     target_date: date | None
+    platform_remediations: tuple[PlatformRemediation, ...] = ()
 
 
 def current_escalations() -> Subquery:
@@ -155,7 +169,7 @@ def _filtered_current_rows(
         base = base.where(ranked.c.notified.is_(False))
 
     if has_remediation is not None:
-        # Remediations are unique per (cve_id, namespace, cluster_name), the same key as a case.
+        # Any workflow of the case's pair counts, namespace or platform responsibility.
         remediation_exists = exists().where(
             Remediation.cve_id == ranked.c.cve_id,
             Remediation.namespace == ranked.c.namespace,
@@ -244,12 +258,24 @@ async def load_remediation_context(
         .outerjoin(User, User.id == Remediation.assigned_to)
         .where(tuple_(Remediation.cve_id, Remediation.namespace, Remediation.cluster_name).in_(keys))
     )
-    context: dict[tuple[str, str, str], RemediationContext] = {}
+    namespace_rem: dict[tuple[str, str, str], tuple[Remediation, User | None]] = {}
+    platform: dict[tuple[str, str, str], list[PlatformRemediation]] = {}
     for remediation, assignee in result:
-        context[(remediation.cve_id, remediation.namespace, remediation.cluster_name)] = RemediationContext(
-            status=remediation.status.value,
+        case = (remediation.cve_id, remediation.namespace, remediation.cluster_name)
+        if remediation.responsibility_key == NAMESPACE_RESPONSIBILITY:
+            namespace_rem[case] = (remediation, assignee)
+        else:
+            platform.setdefault(case, []).append(
+                PlatformRemediation(responsibility_key=remediation.responsibility_key, status=remediation.status.value)
+            )
+    context: dict[tuple[str, str, str], RemediationContext] = {}
+    for case in namespace_rem.keys() | platform.keys():
+        remediation, assignee = namespace_rem.get(case, (None, None))
+        context[case] = RemediationContext(
+            status=remediation.status.value if remediation is not None else None,
             assignee_name=assignee.display_name if assignee is not None else None,
-            target_date=remediation.target_date,
+            target_date=remediation.target_date if remediation is not None else None,
+            platform_remediations=tuple(sorted(platform.get(case, []), key=lambda p: p.responsibility_key)),
         )
     return context
 

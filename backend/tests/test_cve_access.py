@@ -6,6 +6,7 @@ import pytest
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.models.remediation import Remediation, RemediationStatus
+from app.models.responsibility_rule import ResponsibilityRule
 from app.models.user import User, UserRole
 from app.services.cve_access import fixed_remediation_cve_ids, visible_remediation_cve_ids
 
@@ -18,6 +19,7 @@ async def remediation_store():
     async with engine.begin() as connection:
         await connection.run_sync(User.__table__.create)
         await connection.run_sync(Remediation.__table__.create)
+        await connection.run_sync(ResponsibilityRule.__table__.create)
     try:
         async with async_sessionmaker(engine, expire_on_commit=False)() as session:
             session.add(User(id="test-user-1", username="test", email="test@example.com", role=UserRole.team_member))

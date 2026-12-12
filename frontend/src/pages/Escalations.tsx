@@ -668,8 +668,14 @@ export function Escalations() {
                               {formatDate(e.triggered_at, i18n.language)}
                             </Td>
                             <Td style={{ fontSize: 12 }}>
+                              {e.platform_remediations?.map(platform => (
+                                <div key={platform.responsibility_key}>
+                                  {t('ownership.platform')} · {t(REMEDIATION_STATUS_KEYS[platform.status] ?? platform.status)}
+                                </div>
+                              ))}
                               {e.remediation_status ? (
                                 <>
+                                  {t('ownership.namespace')}{' '}
                                   <Label isCompact color={REMEDIATION_LABEL_COLORS[e.remediation_status] ?? 'grey'}>
                                     {REMEDIATION_STATUS_KEYS[e.remediation_status]
                                       ? t(REMEDIATION_STATUS_KEYS[e.remediation_status])

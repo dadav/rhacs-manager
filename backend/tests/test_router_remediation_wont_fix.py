@@ -14,6 +14,7 @@ from app.auth.middleware import CurrentUser
 from app.deps import get_app_db, get_current_user
 from app.models.cve_alias import CveAlias
 from app.models.remediation import Remediation, RemediationStatus
+from app.models.responsibility_rule import ResponsibilityRule
 from app.models.user import User, UserRole
 
 _USER_ID = "test-user-1"
@@ -30,6 +31,7 @@ async def remediation_store(app: FastAPI, team_member_user: CurrentUser):
         await connection.run_sync(CveAlias.__table__.create)
         await connection.run_sync(User.__table__.create)
         await connection.run_sync(Remediation.__table__.create)
+        await connection.run_sync(ResponsibilityRule.__table__.create)
 
     remediation_id = uuid4()
     async with session_factory() as session:

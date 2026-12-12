@@ -1,16 +1,20 @@
 from datetime import date, datetime
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
 RemediationStatusType = Literal["open", "in_progress", "resolved", "verified", "wont_fix"]
+# "namespace" (owning team) or "rule:<responsibility rule id>" (platform team, ADR 0013).
+ResponsibilityKey = Annotated[str, Field(min_length=1, max_length=64, pattern=r"^(namespace|rule:[0-9a-fA-F-]{36})$")]
+ResponsibilityLabel = Literal["namespace", "platform"]
 
 
 class RemediationCreate(BaseModel):
     cve_id: str = Field(pattern=r"^CVE-\d{4}-\d+$")
     namespace: str = Field(min_length=1, max_length=255)
     cluster_name: str = Field(min_length=1, max_length=255)
+    responsibility_key: ResponsibilityKey = "namespace"
     assigned_to: str | None = None
     target_date: date | None = None
     notes: str | None = Field(default=None, max_length=5000)
@@ -19,6 +23,7 @@ class RemediationCreate(BaseModel):
 class RemediationTarget(BaseModel):
     namespace: str = Field(min_length=1, max_length=255)
     cluster_name: str = Field(min_length=1, max_length=255)
+    responsibility_key: ResponsibilityKey = "namespace"
 
 
 class RemediationBatchCreate(BaseModel):
@@ -48,6 +53,10 @@ class RemediationResponse(BaseModel):
     aliases: list[str] = []
     namespace: str
     cluster_name: str
+    responsibility_key: str = "namespace"
+    responsibility: ResponsibilityLabel = "namespace"
+    # Deployment name of the platform rule; None for namespace work or a deleted rule.
+    responsibility_deployment_name: str | None = None
     status: str
     assigned_to: str | None
     assigned_to_name: str | None = None

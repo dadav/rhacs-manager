@@ -46,6 +46,11 @@ class AffectedDeployment(BaseModel):
     # false-positive may only apply to a subset of affected deployments.
     risk_acceptance_status: str | None = None
     remediation_status: str | None = None
+    # Who owns this deployment image (ADR 0013): the namespace team or a confirmed
+    # platform rule. "unknown" (rules unreadable) has no key and is not selectable.
+    responsibility: Literal["namespace", "platform", "unknown"] = "namespace"
+    responsibility_key: str | None = "namespace"
+    responsibility_deployment_name: str | None = None
     is_suppressed: bool = False
 
 
@@ -106,6 +111,8 @@ class CveListItem(BaseModel):
     is_suppressed: bool = False
     suppression_requested: bool = False
     remediation_status: str | None = None
+    # Who is affected in the visible scope (ADR 0013); only set by /cves and exports.
+    responsibility: Literal["namespace", "platform", "mixed", "unknown"] = "namespace"
     no_longer_affected: bool = False
     # The requesting user follows this CVE (services/cve_subscription_service.py).
     is_subscribed: bool = False

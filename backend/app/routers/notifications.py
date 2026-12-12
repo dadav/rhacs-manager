@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..auth.middleware import CurrentUser, get_current_user
 from ..deps import get_app_db
 from ..i18n import ApiError, get_language
-from ..models.notification import Notification
+from ..models.notification import Notification, NotificationType
 from ..notifications.messages import SCOPE_PARAM, namespace_label, render_notification
 from ..schemas.notification import NotificationResponse, UnreadCountResponse
 
@@ -16,7 +16,17 @@ router = APIRouter(prefix="/notifications", tags=["notifications"])
 
 def _visible_scope(n: Notification, current_user: CurrentUser) -> list[tuple[str, str]] | None:
     """The part of a notification's namespace scope the reader sees now (None = unscoped)."""
-    scope = (n.params or {}).get(SCOPE_PARAM)
+    params = n.params or {}
+    scope = params.get(SCOPE_PARAM)
+    if scope is None and n.type in {
+        NotificationType.remediation_created,
+        NotificationType.remediation_status,
+        NotificationType.remediation_overdue,
+    }:
+        namespace, cluster = params.get("namespace"), params.get("cluster_name")
+        if not namespace or not cluster:
+            return None if current_user.can_see_all_namespaces else []
+        scope = [(namespace, cluster)]
     if scope is None:
         return None
     pairs = [(ns, cl) for ns, cl in scope]

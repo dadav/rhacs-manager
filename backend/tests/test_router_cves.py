@@ -650,7 +650,9 @@ def _acceptance(ra_id: str, status, scope: dict) -> SimpleNamespace:
 
 
 def _remediation(namespace: str, cluster: str, status) -> SimpleNamespace:
-    return SimpleNamespace(cve_id="CVE-2024-0001", namespace=namespace, cluster_name=cluster, status=status)
+    return SimpleNamespace(
+        cve_id="CVE-2024-0001", namespace=namespace, cluster_name=cluster, responsibility_key="namespace", status=status
+    )
 
 
 def _image_row(deployment_id: str, namespace: str, cluster: str, image_name: str, image_id: str) -> dict:

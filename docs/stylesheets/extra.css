@@ -12,6 +12,10 @@
   --rhacs-card-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
 }
 
+.md-typeset .rhacs-audit-actions table:not([class]) {
+  font-size: 0.8rem;
+}
+
 .md-typeset h1 {
   letter-spacing: -0.02em;
 }

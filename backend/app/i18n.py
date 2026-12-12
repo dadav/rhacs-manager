@@ -300,6 +300,47 @@ MESSAGES: dict[str, dict[str, str]] = {
         "de": "Nur offene oder abgelehnte Behebungen können gelöscht werden",
         "en": "Only open or rejected remediations can be deleted",
     },
+    "remediation_responsibility_invalid": {
+        "de": "Diese Zuständigkeit ist für die CVE in diesem Namespace nicht betroffen",
+        "en": "This responsibility is not affected by the CVE in this namespace",
+    },
+    "remediation_responsibility_required": {
+        "de": "In diesem Namespace ist nur das Plattformteam betroffen; bitte die Zuständigkeit auswählen",
+        "en": "Only the platform team is affected in this namespace; please select the responsibility",
+    },
+    "responsibility_unavailable": {
+        "de": "Zuständigkeiten können derzeit nicht gelesen werden. Bitte später erneut versuchen.",
+        "en": "Responsibilities cannot be read right now. Please try again later.",
+    },
+    # Responsibility rules
+    "responsibility_rule_not_found": {
+        "de": "Zuständigkeitsregel nicht gefunden",
+        "en": "Responsibility rule not found",
+    },
+    "responsibility_rule_duplicate": {
+        "de": "Für dieses Deployment existiert bereits eine Zuständigkeitsregel",
+        "en": "A responsibility rule already exists for this deployment",
+    },
+    "responsibility_rule_version_conflict": {
+        "de": "Die Regel wurde zwischenzeitlich geändert oder entfernt. Bitte neu laden.",
+        "en": "The rule was changed or removed in the meantime. Please reload.",
+    },
+    "responsibility_deployment_not_found": {
+        "de": "Deployment im aktuellen StackRox-Inventar nicht gefunden",
+        "en": "Deployment not found in the current StackRox inventory",
+    },
+    "responsibility_deployment_mismatch": {
+        "de": "Cluster oder Namespace passen nicht zum Deployment im aktuellen Inventar",
+        "en": "Cluster or namespace do not match the deployment in the current inventory",
+    },
+    "responsibility_repositories_invalid": {
+        "de": "Die Auswahl muss mindestens ein Repository des Deployments aus dem aktuellen Inventar enthalten",
+        "en": "The selection must contain at least one repository of the deployment from the current inventory",
+    },
+    "responsibility_inventory_unavailable": {
+        "de": "Das StackRox-Inventar kann derzeit nicht gelesen werden",
+        "en": "The StackRox inventory cannot be read right now",
+    },
     # Suppression rules
     "suppression_duplicate": {
         "de": "Für dieses Ziel existiert bereits eine aktive Unterdrückungsregel",

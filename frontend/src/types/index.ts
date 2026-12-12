@@ -82,6 +82,8 @@ export interface CveListItem {
   is_suppressed: boolean
   suppression_requested: boolean
   remediation_status?: string | null
+  /** Who is affected in the visible scope: namespace team, platform team, both, or unknown. */
+  responsibility?: CveResponsibility
   is_subscribed?: boolean
   /** StackRox no longer reports the CVE in the visible scope; served because of a visible remediation. */
   no_longer_affected?: boolean
@@ -132,6 +134,9 @@ export interface SuppressionRule {
   scope: SuppressionScope | null
 }
 
+export type CveResponsibility = 'namespace' | 'platform' | 'mixed' | 'unknown'
+export type TargetResponsibility = 'namespace' | 'platform' | 'unknown'
+
 export interface AffectedDeployment {
   deployment_id: string
   deployment_name: string
@@ -143,6 +148,10 @@ export interface AffectedDeployment {
   risk_acceptance_status?: RiskStatus | string | null
   remediation_status?: string | null
   is_suppressed?: boolean
+  /** Owner of this deployment image; 'unknown' (rules unreadable) has no key and is not selectable. */
+  responsibility?: TargetResponsibility
+  responsibility_key?: string | null
+  responsibility_deployment_name?: string | null
 }
 
 export interface AffectedComponent {
@@ -567,6 +576,8 @@ export interface ActiveEscalationRow {
   remediation_status: string | null
   remediation_assignee_name: string | null
   remediation_target_date: string | null
+  /** Platform-team remediations of the same pair, sorted by key. */
+  platform_remediations: { responsibility_key: string; status: string }[]
 }
 
 export interface ContactCounts {
@@ -615,6 +626,10 @@ export interface RemediationItem {
   aliases: string[]
   namespace: string
   cluster_name: string
+  responsibility_key: string
+  responsibility: 'namespace' | 'platform'
+  /** Deployment name of the platform rule; null for namespace work or a deleted rule. */
+  responsibility_deployment_name: string | null
   status: RemediationStatus
   assigned_to: string | null
   assigned_to_name: string | null
@@ -781,4 +796,30 @@ export interface ImageDetail {
 export interface Namespace {
   namespace: string
   cluster_name: string
+}
+
+export interface ResponsibilityWorkload {
+  cluster_name: string
+  namespace: string
+  deployment_id: string
+  deployment_name: string
+  repositories: string[]
+}
+
+export interface ResponsibilityRule {
+  id: string
+  responsibility_key: string
+  cluster_name: string
+  namespace: string
+  deployment_id: string
+  deployment_name: string
+  repositories: string[]
+  version: number
+  created_by_name: string | null
+  created_at: string
+  updated_at: string
+  /** The deployment no longer exists in the current StackRox inventory. */
+  deployment_missing: boolean
+  /** Confirmed repositories the deployment no longer runs (all of them when the deployment is gone). */
+  missing_repositories: string[]
 }

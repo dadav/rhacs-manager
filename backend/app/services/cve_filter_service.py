@@ -25,6 +25,7 @@ from ..schemas.cve import CveListItem, SeverityLevel, VulnOrigin
 from ..stackrox import queries as sx
 from ..stackrox.threat_signals import ThreatSignals, ThreatSignalsUnavailable, get_threat_signals
 from ..stackrox.vuln_origin import origin_names
+from . import responsibility_service as rsp
 from .cve_access import fixed_remediation_cve_ids
 from .cve_alias_service import enrich_aliases, matches_cve_search
 from .cve_subscription_service import subscribed_cve_ids
@@ -455,12 +456,17 @@ async def compute_remediation_status(
     """Return {cve_id: "unremediated" | "in_progress" | "remediated"} for the CVEs.
 
     Scoped to ``ns_for_queries`` (the user's visible namespaces; ``None`` = all).
-    A CVE is:
-      - "in_progress" if any remediation matching a currently-affected (cluster,
-        namespace) pair is non-terminal (open/in_progress),
-      - "remediated" only when every affected pair has a terminal remediation,
-      - "unremediated" otherwise (no remediation, or remediations for pairs that
+    Coverage is per currently affected target (cluster, namespace, responsibility
+    key, ADR 0013): the namespace team and each confirmed platform rule are separate
+    targets of the same pair. A CVE is:
+      - "in_progress" if any remediation matching a currently affected target is
+        non-terminal (open/in_progress); this means started, not fully covered,
+      - "remediated" only when every affected target has a terminal remediation,
+      - "unremediated" otherwise (no remediation, remediations for targets that
         are no longer affected, or only partial terminal coverage).
+
+    Without rules the pair query is used and rule-keyed remediations are ignored.
+    When the rules cannot be read, no CVE is reported as "remediated".
 
     Shared by the /cves list and the dashboard so both classify CVEs identically.
     """
@@ -470,44 +476,51 @@ async def compute_remediation_status(
     rem_result = await app_db.execute(select(Remediation).where(Remediation.cve_id.in_(cve_ids)))
     all_remediations = rem_result.scalars().all()
 
-    rem_by_cve: dict[str, list[tuple[str, str, RemediationStatus]]] = {}
+    rem_by_cve: dict[str, list[tuple[str, str, str, RemediationStatus]]] = {}
     for rem in all_remediations:
-        rem_by_cve.setdefault(rem.cve_id, []).append((rem.cluster_name, rem.namespace, rem.status))
+        rem_by_cve.setdefault(rem.cve_id, []).append(
+            (rem.cluster_name, rem.namespace, rem.responsibility_key, rem.status)
+        )
 
-    # A CVE without remediations is "unremediated" whatever its affected pairs
+    # A CVE without remediations is "unremediated" whatever its affected targets
     # are, so StackRox is asked only about CVEs that have remediations.
-    cve_ns_map: dict[str, set[tuple[str, str]]] = {}
-    if rem_by_cve:
-        cve_ns_map = await sx.get_cve_namespace_cluster_map(sx_db, sorted(rem_by_cve), ns_for_queries or None)
+    if not rem_by_cve:
+        return dict.fromkeys(cve_ids, "unremediated")
+
+    index = await rsp.load_rule_index(app_db)
+    rules_unknown = index is None
+    if rules_unknown:
+        logger.warning("remediation_status_rules_unavailable", extra={"cve_count": len(rem_by_cve)})
+        # Pair-level matching with every key; full coverage is never claimed below.
+        pair_map = await sx.get_cve_namespace_cluster_map(sx_db, sorted(rem_by_cve), ns_for_queries or None)
+        required_map = {cve_id: {(cl, ns, "*") for cl, ns in pairs} for cve_id, pairs in pair_map.items()}
+    else:
+        required_map = await rsp.affected_targets(sx_db, index, sorted(rem_by_cve), ns_for_queries or None)
 
     statuses: dict[str, str] = {}
     for cve_id in cve_ids:
         rems = rem_by_cve.get(cve_id, [])
-        affected_pairs = cve_ns_map.get(cve_id, set())
+        required = required_map.get(cve_id, set())
 
-        if not rems or not affected_pairs:
+        if not rems or not required:
             statuses[cve_id] = "unremediated"
             continue
 
-        # Only consider remediations that match currently affected pairs
-        rem_lookup: dict[tuple[str, str], RemediationStatus] = {}
-        for cluster, ns, status in rems:
-            if (cluster, ns) in affected_pairs:
-                rem_lookup[(cluster, ns)] = status
+        # Only consider remediations that match currently affected targets
+        present: dict[rsp.Target, RemediationStatus] = {}
+        for cluster, ns, key, status in rems:
+            target = (cluster, ns, "*" if rules_unknown else key)
+            if target in required:
+                present[target] = status
 
-        if not rem_lookup:
-            # Remediations exist but for pairs no longer affected
+        if not present:
             statuses[cve_id] = "unremediated"
-            continue
-
-        has_non_terminal = any(s not in _REMEDIATION_TERMINAL_STATUSES for s in rem_lookup.values())
-        if has_non_terminal:
+        elif any(s not in _REMEDIATION_TERMINAL_STATUSES for s in present.values()):
             statuses[cve_id] = "in_progress"
-        elif rem_lookup.keys() >= affected_pairs:
-            # All affected pairs have terminal remediations
-            statuses[cve_id] = "remediated"
+        elif present.keys() >= required:
+            statuses[cve_id] = "in_progress" if rules_unknown else "remediated"
         else:
-            # Some pairs covered terminally, rest have no remediation
+            # Some targets covered terminally, the rest have no remediation
             statuses[cve_id] = "unremediated"
 
     return statuses
@@ -590,6 +603,7 @@ async def fetch_filtered_cves(
     kev_only: bool = False,
     ransomware_only: bool = False,
     threat_signals: ThreatSignals | None = None,
+    include_responsibility: bool = False,
 ) -> list[CveListItem]:
     """Fetch, filter, and sort the full CVE list (pre-pagination).
 
@@ -839,4 +853,24 @@ async def fetch_filtered_cves(
     # Always keep prioritized CVEs at the top
     items.sort(key=lambda x: 0 if x.has_priority else 1)
 
+    if include_responsibility and items:
+        await _apply_responsibility_labels(app_db, sx_db, items, ns_for_components)
+
     return items
+
+
+async def _apply_responsibility_labels(
+    app_db: AsyncSession,
+    sx_db: AsyncSession,
+    items: list[CveListItem],
+    ns_for_components: list[tuple[str, str]],
+) -> None:
+    """Label each CVE by who is affected in the visible scope (ADR 0013); never changes the set.
+
+    One StackRox query for all items. CVEs no longer reported anywhere in the scope
+    keep the namespace label. A failed rule read labels every CVE ``unknown``.
+    """
+    index = await rsp.load_rule_index(app_db)
+    labels = await rsp.cve_labels(sx_db, index, [i.cve_id for i in items], ns_for_components or None)
+    for item in items:
+        item.responsibility = labels.get(item.cve_id, rsp.LABEL_NAMESPACE)

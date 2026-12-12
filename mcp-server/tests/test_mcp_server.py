@@ -589,6 +589,22 @@ class TestWriteToolWiring:
         assert payload == {"cve_id": "CVE-2024-1234", "targets": targets, "notes": "Upgrading openssl"}
         assert json.loads(result) == [{"id": "rem-1"}, {"id": "rem-2"}]
 
+    async def test_create_remediation_passes_responsibility_key(self, mock_ctx):
+        import mcp_server.server as server
+
+        rule_key = "rule:6f1c2a4e-0d5b-4c1a-9a8e-2b7d4f3e1a90"
+        backend_response = json.dumps([{"id": "rem-1", "responsibility_key": rule_key, "responsibility": "platform"}])
+        server.client.create_remediation = AsyncMock(return_value=backend_response)
+        tool = server.mcp._tool_manager._tools["create_remediation"]
+        targets = [
+            {"cluster_name": "cluster-a", "namespace": "payments", "responsibility_key": rule_key},
+            {"cluster_name": "cluster-a", "namespace": "payments"},
+        ]
+        result = await tool.run(arguments={"cve_id": "CVE-2024-1234", "targets": targets}, context=mock_ctx)
+        _auth, payload = server.client.create_remediation.call_args.args
+        assert payload["targets"] == targets
+        assert json.loads(result)[0]["responsibility_key"] == rule_key
+
     @pytest.mark.parametrize(
         "targets",
         [
@@ -596,6 +612,7 @@ class TestWriteToolWiring:
             [{"namespace": "n", "cluster_name": "c"}] * 201,
             [{"namespace": "", "cluster_name": "c"}],
             [{"namespace": "n"}],
+            [{"namespace": "n", "cluster_name": "c", "responsibility_key": ""}],
         ],
     )
     async def test_create_remediation_validates_targets(self, mock_ctx, targets):

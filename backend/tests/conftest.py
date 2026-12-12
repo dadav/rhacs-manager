@@ -6,7 +6,7 @@ Uses httpx.AsyncClient with ASGITransport for async endpoint testing.
 
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, NonCallableMock
 
 import httpx
 import pytest
@@ -15,6 +15,7 @@ from fastapi import FastAPI
 from app.auth.middleware import CurrentUser
 from app.deps import get_app_db, get_current_user, get_stackrox_db
 from app.models.user import UserRole
+from app.services import responsibility_service
 from app.services.cve_export_service import ExportRenderer
 from app.stackrox import effective_scores, threat_signals
 
@@ -37,6 +38,7 @@ def _build_app() -> FastAPI:
         presence,
         priorities,
         remediations,
+        responsibility_rules,
         risk_acceptances,
         settings,
         subscriptions,
@@ -73,6 +75,7 @@ def _build_app() -> FastAPI:
         suppression_rules,
         presence,
         subscriptions,
+        responsibility_rules,
     ]:
         test_app.include_router(router_module.router, prefix="/api")
 
@@ -129,6 +132,22 @@ def _empty_threat_signals():
     threat_signals.set_threat_signals([])
     yield
     threat_signals.reset_threat_signals()
+
+
+@pytest.fixture(autouse=True)
+def _no_responsibility_rules_on_mock_sessions(monkeypatch):
+    """Mocked app sessions have no rule table: treat them as "no rules" (ADR 0013).
+
+    Real (SQLite/PostgreSQL) sessions still read ``responsibility_rules``.
+    """
+    real_load = responsibility_service.load_rule_index
+
+    async def load_rule_index(db):
+        if isinstance(db, NonCallableMock):
+            return responsibility_service.RuleIndex()
+        return await real_load(db)
+
+    monkeypatch.setattr(responsibility_service, "load_rule_index", load_rule_index)
 
 
 @pytest.fixture

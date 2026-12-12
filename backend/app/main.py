@@ -29,6 +29,7 @@ from .routers import (
     presence,
     priorities,
     remediations,
+    responsibility_rules,
     risk_acceptances,
     settings,
     subscriptions,
@@ -207,6 +208,7 @@ for router_module in [
     exports,
     suppression_rules,
     subscriptions,
+    responsibility_rules,
 ]:
     app.include_router(router_module.router, prefix="/api")
 

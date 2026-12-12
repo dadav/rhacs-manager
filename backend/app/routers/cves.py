@@ -38,6 +38,7 @@ from ..schemas.cve import (
 from ..schemas.cve_alias import CveAliasesResponse, CveAliasesUpdate
 from ..schemas.fix_rollup import FixRollupResponse
 from ..services import comment_service
+from ..services import responsibility_service as rsp
 from ..services.audit_service import log_action
 from ..services.comment_content import enrich_segments
 from ..services.cve_access import has_visible_remediation, user_can_access_cve
@@ -186,6 +187,7 @@ async def list_cves(
         include_kev=True,
         kev_only=kev_only,
         ransomware_only=ransomware_only,
+        include_responsibility=True,
     )
 
     total = len(items)
@@ -647,9 +649,29 @@ async def get_cve(
     requested_scopes = [a.scope for a in active_acceptances if a.status == RiskStatus.requested]
 
     rem_result = await app_db.execute(select(Remediation).where(Remediation.cve_id == cve_id))
-    remediation_status_by_ns: dict[tuple[str, str], str] = {
-        (r.namespace, r.cluster_name): r.status.value for r in rem_result.scalars().all()
+    remediation_status_by_target: dict[tuple[str, str, str], str] = {
+        (r.namespace, r.cluster_name, r.responsibility_key): r.status.value for r in rem_result.scalars().all()
     }
+    # Per deployment image: namespace team or confirmed platform rule (ADR 0013).
+    rule_index = await rsp.load_rule_index(app_db)
+
+    def _responsibility_for(d: dict) -> dict:
+        if rule_index is None:
+            return {"responsibility": rsp.LABEL_UNKNOWN, "responsibility_key": None, "remediation_status": None}
+        key = rule_index.key_for(d["cluster_name"], d["namespace"], d.get("deployment_id"), d.get("image_name"))
+        return {
+            **rsp.target_label(rule_index, key),
+            "responsibility_key": key,
+            "remediation_status": remediation_status_by_target.get((d["namespace"], d["cluster_name"], key)),
+        }
+
+    deployment_responsibility = [_responsibility_for(d) for d in deployments]
+    if rule_index is None:
+        cve_responsibility = rsp.LABEL_UNKNOWN
+    else:
+        cve_responsibility = (
+            rsp.label_for_keys({r["responsibility_key"] for r in deployment_responsibility}) or rsp.LABEL_NAMESPACE
+        )
 
     sup_result = await app_db.execute(
         select(SuppressionRule).where(
@@ -751,6 +773,7 @@ async def get_cve(
         contact_emails=contact_emails,
         contact_email_locations=contact_email_locations,
         no_longer_affected=no_longer_affected,
+        responsibility=cve_responsibility,
         is_kev=signal.is_kev,
         known_ransomware_campaign=signal.known_ransomware_campaign,
         affected_deployments_list=[
@@ -763,10 +786,10 @@ async def get_cve(
                 image_id=d.get("image_id", ""),
                 first_seen=d.get("first_seen"),
                 risk_acceptance_status=_ra_status_for(d),
-                remediation_status=remediation_status_by_ns.get((d["namespace"], d["cluster_name"])),
                 is_suppressed=d["is_suppressed"],
+                **responsibility,
             )
-            for d in deployments
+            for d, responsibility in zip(deployments, deployment_responsibility, strict=True)
         ],
         components=[
             AffectedComponent(

@@ -18,6 +18,7 @@ from ..schemas.remediation import (
     RemediationUpdate,
 )
 from ..services import remediation_service as rem_svc
+from ..services import responsibility_service as rsp
 from ..services.audit_service import log_action
 from ..services.cve_alias_service import enrich_aliases
 from ._scope import narrow_namespaces
@@ -38,7 +39,7 @@ def _user_can_access(user: CurrentUser, r: Remediation) -> bool:
     return (r.namespace, r.cluster_name) in user.namespaces
 
 
-def _build_response(r: Remediation) -> RemediationResponse:
+def _build_response(r: Remediation, index: rsp.RuleIndex | None = None) -> RemediationResponse:
     assignee_name = None
     if r.assigned_to:
         assignee_name = r.assignee.display_name if r.assignee else r.assigned_to
@@ -58,6 +59,8 @@ def _build_response(r: Remediation) -> RemediationResponse:
         cve_id=r.cve_id,
         namespace=r.namespace,
         cluster_name=r.cluster_name,
+        responsibility_key=r.responsibility_key,
+        **rsp.target_label(index, r.responsibility_key),
         status=r.status.value,
         assigned_to=r.assigned_to,
         assigned_to_name=assignee_name,
@@ -77,6 +80,14 @@ def _build_response(r: Remediation) -> RemediationResponse:
     )
 
 
+async def _responses(db: AsyncSession, remediations: list[Remediation]) -> list[RemediationResponse]:
+    """Build responses with current rule names (a failed rule read only drops the names)."""
+    index = await rsp.load_rule_index(db) if any(rsp.is_rule_key(r.responsibility_key) for r in remediations) else None
+    responses = [_build_response(r, index) for r in remediations]
+    await enrich_aliases(db, responses)
+    return responses
+
+
 @router.post("", response_model=RemediationResponse, status_code=201)
 async def create_remediation(
     body: RemediationCreate,
@@ -89,7 +100,7 @@ async def create_remediation(
         sx_db,
         current_user,
         cve_id=body.cve_id,
-        targets=[(body.namespace, body.cluster_name)],
+        targets=[(body.namespace, body.cluster_name, body.responsibility_key)],
         assigned_to=body.assigned_to,
         target_date=body.target_date,
         notes=body.notes,
@@ -97,9 +108,7 @@ async def create_remediation(
     await db.commit()
     remediation = created[0]
     await db.refresh(remediation, ["creator", "assignee", "resolver"])
-    response = _build_response(remediation)
-    await enrich_aliases(db, [response])
-    return response
+    return (await _responses(db, [remediation]))[0]
 
 
 @router.post("/batch", response_model=list[RemediationResponse], status_code=201)
@@ -115,7 +124,7 @@ async def create_remediations_batch(
         sx_db,
         current_user,
         cve_id=body.cve_id,
-        targets=[(t.namespace, t.cluster_name) for t in body.targets],
+        targets=[(t.namespace, t.cluster_name, t.responsibility_key) for t in body.targets],
         assigned_to=body.assigned_to,
         target_date=body.target_date,
         notes=body.notes,
@@ -123,9 +132,7 @@ async def create_remediations_batch(
     await db.commit()
     for remediation in created:
         await db.refresh(remediation, ["creator", "assignee", "resolver"])
-    responses = [_build_response(r) for r in created]
-    await enrich_aliases(db, responses)
-    return responses
+    return await _responses(db, created)
 
 
 @router.get("", response_model=list[RemediationResponse])
@@ -179,9 +186,7 @@ async def list_remediations(
             and r.status in (RemediationStatus.open, RemediationStatus.in_progress)
         ]
 
-    responses = [_build_response(r) for r in remediations]
-    await enrich_aliases(db, responses)
-    return responses
+    return await _responses(db, list(remediations))
 
 
 @router.get("/stats", response_model=RemediationStats)
@@ -243,9 +248,7 @@ async def get_remediation(
         raise ApiError(404, "not_found")
     if not _user_can_access(current_user, r):
         raise ApiError(403, "forbidden")
-    response = _build_response(r)
-    await enrich_aliases(db, [response])
-    return response
+    return (await _responses(db, [r]))[0]
 
 
 @router.patch("/{remediation_id}", response_model=RemediationResponse)
@@ -265,9 +268,7 @@ async def update_remediation(
     await rem_svc.update_remediation(db, current_user, r, body)
     await db.commit()
     await db.refresh(r, ["creator", "assignee", "resolver"])
-    response = _build_response(r)
-    await enrich_aliases(db, [response])
-    return response
+    return (await _responses(db, [r]))[0]
 
 
 @router.delete("/{remediation_id}", status_code=204)
@@ -284,6 +285,8 @@ async def delete_remediation(
 
     if not current_user.is_sec_team and r.created_by != current_user.id:
         raise ApiError(403, "remediation_only_creator_or_sec_delete")
+    if not _user_can_access(current_user, r):
+        raise ApiError(403, "forbidden")
 
     if r.status not in (RemediationStatus.open, RemediationStatus.wont_fix):
         raise ApiError(400, "remediation_only_open_rejected_deletable")

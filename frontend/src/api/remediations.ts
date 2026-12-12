@@ -68,6 +68,8 @@ export const MAX_REMEDIATION_TARGETS = 200
 export interface RemediationTarget {
   namespace: string
   cluster_name: string
+  /** 'namespace' (owning team) or 'rule:<id>' (platform team). The backend defaults to 'namespace'. */
+  responsibility_key: string
 }
 
 /** Create one remediation per target namespace of a CVE. The backend rejects the whole batch on any invalid target. */

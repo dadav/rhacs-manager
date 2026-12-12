@@ -317,6 +317,15 @@ def _remediation_params(remediation: "Remediation", actor: "User") -> dict:  # t
     }
 
 
+def _remediation_scope(remediation: "Remediation") -> list[tuple[str, str]]:  # type: ignore[name-defined]
+    """Notification scope (namespace, cluster) of a remediation.
+
+    Being creator or assignee is no access proof: ``/notifications`` re-checks this pair
+    against the reader's current namespaces on every read, count and mark-read.
+    """
+    return [(remediation.namespace, remediation.cluster_name)]
+
+
 async def notify_remediation_created(
     session: AsyncSession,
     remediation: "Remediation",  # type: ignore[name-defined]
@@ -332,7 +341,13 @@ async def notify_remediation_created(
 
     if remediation.assigned_to and remediation.assigned_to != creator.id:
         await create_notification(
-            session, remediation.assigned_to, NotificationType.remediation_created, "remediation_created", params, link
+            session,
+            remediation.assigned_to,
+            NotificationType.remediation_created,
+            "remediation_created",
+            params,
+            link,
+            scope=_remediation_scope(remediation),
         )
 
 
@@ -353,6 +368,7 @@ async def notify_remediation_assigned(
         "remediation_assigned",
         _remediation_params(remediation, actor),
         link,
+        scope=_remediation_scope(remediation),
     )
 
 
@@ -378,7 +394,13 @@ async def notify_remediation_status_change(
 
     for user_id in recipients:
         await create_notification(
-            session, user_id, NotificationType.remediation_status, "remediation_status", params, link
+            session,
+            user_id,
+            NotificationType.remediation_status,
+            "remediation_status",
+            params,
+            link,
+            scope=_remediation_scope(remediation),
         )
 
 
@@ -411,6 +433,7 @@ async def notify_remediation_target_date_changed(
             "remediation_target_date_changed",
             params,
             "/remediations",
+            scope=_remediation_scope(remediation),
         )
 
 
@@ -437,7 +460,13 @@ async def notify_remediation_overdue(
 
     for user_id in recipients:
         await create_notification(
-            session, user_id, NotificationType.remediation_overdue, "remediation_overdue", params, link
+            session,
+            user_id,
+            NotificationType.remediation_overdue,
+            "remediation_overdue",
+            params,
+            link,
+            scope=_remediation_scope(remediation),
         )
 
 

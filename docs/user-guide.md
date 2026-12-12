@@ -173,12 +173,18 @@ The email names the CVE (single requests only), the requester, and links to the 
 - Active records are unique per `(cve_id, scope_key)`, so you cannot create a second requested or approved acceptance for the same normalized scope.
 - A request with scope mode `all` is visible to any user who has at least one namespace.
 
+## Platform responsibilities
+
+In **Responsibilities**, the security team searches for a deployment, checks its cluster, namespace and StackRox ID, and selects only repositories managed by the platform team. For example, select the managed Grafana image and leave an application sidecar unchecked. Confirm the selection. Search for the deployment again to edit the selection. A tag or digest change preserves responsibility. A replacement deployment with a new ID needs confirmation. Missing images are flagged; saving an edit drops missing repositories.
+
+The CVE list and exports show **Mixed** when visible findings include both teams. The detail page shows ownership per image. **Unknown** means responsibility could not be determined; reload before creating a remediation. An assignment never grants access. Existing namespace permissions, risk acceptance and escalation delivery still apply. Removing a rule preserves existing workflows, does not resolve them, and returns those images to the namespace team. Automatic closure waits until the CVE disappears from the whole cluster and namespace pair.
+
 ## Remediation Lifecycle
 
 Remediations are tracked on **Remediations** and are always namespace-scoped.
 
 1. Start from a CVE detail page and choose **Start remediation**.
-2. Tick one or more affected namespaces (or **Select all**) and set an optional assignee, target date, or notes. One remediation is created per selected namespace; namespaces that already have a remediation for the CVE are not offered.
+2. Select affected namespace and responsibility combinations (or **Select all**) and set an optional assignee, target date, or notes. Each selected target gets a separate remediation. Existing targets are not offered again.
 3. Assign, reassign, or unassign an `open` or `in_progress` remediation from its card or its row on **Remediations**. Assignees are picked in the same search dialog as `@` mentions. The new assignee gets an in-app notification (assigning yourself is silent). On **Remediations**, **Assigned to me** filters the list to your own work.
 4. Use **Edit** on an `open` or `in_progress` remediation to change its notes or to move or remove its target date, for example when the date has been reached. A new date cannot be in the past. A date change notifies the creator and the assignee and is recorded in the audit log with the old and new date. A remediation with a future date or no date is no longer overdue. To change a closed remediation, reopen it first.
 5. Move the remediation through the lifecycle: `open`, `in_progress`, `resolved`. `resolved` is the terminal success state.

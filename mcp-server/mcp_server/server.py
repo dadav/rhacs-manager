@@ -31,6 +31,9 @@ VulnOrigin = Literal["other", "osv", "alpine", "amazon", "debian", "oracle", "ph
 class RemediationTarget(BaseModel):
     cluster_name: str = Field(min_length=1, max_length=255)
     namespace: str = Field(min_length=1, max_length=255)
+    # "namespace" (owning team, backend default) or "rule:<id>" for a platform-managed
+    # image; take it from get_cve's affected_deployments_list[].responsibility_key.
+    responsibility_key: str | None = Field(default=None, min_length=1, max_length=64)
 
 
 class ScopeTarget(BaseModel):
@@ -812,12 +815,17 @@ def _register_write_tools() -> None:
         """Create remediations for one CVE in 1 to 200 namespace/cluster targets.
 
         Uses the all-or-nothing batch endpoint and returns a list. Each record
-        starts open; each (cve_id, namespace, cluster_name) must be unique.
-        Targets must be affected deployments visible to the caller.
+        starts open; each (cve_id, namespace, cluster_name, responsibility_key)
+        must be unique. Targets must be affected deployments visible to the caller.
+        A namespace can hold separate remediations for the namespace team and for
+        platform-managed images (responsibility_key "rule:<id>" from get_cve's
+        affected_deployments_list). Omitting the key means the namespace team; the
+        backend rejects it when only platform-managed images are affected there.
 
         Args:
             cve_id: The CVE identifier (e.g. CVE-2024-1234)
-            targets: List of cluster_name and namespace pairs (1 to 200)
+            targets: List of cluster_name and namespace pairs (1 to 200), each with an
+                optional responsibility_key
             assigned_to: Optional assignee user ID; use get_my_info's id to self-assign
             target_date: Optional target date in ISO format (YYYY-MM-DD)
             notes: Optional remediation plan
@@ -825,7 +833,7 @@ def _register_write_tools() -> None:
         auth = _extract_auth(ctx)
         data: dict = {
             "cve_id": cve_id,
-            "targets": [target.model_dump() for target in targets],
+            "targets": [target.model_dump(exclude_none=True) for target in targets],
         }
         if assigned_to is not None:
             data["assigned_to"] = assigned_to
