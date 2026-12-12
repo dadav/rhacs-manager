@@ -182,8 +182,8 @@ Every entry is written in the same transaction as the change itself, so a failed
 | `suppression_rule_deleted` | `suppression_rule` | The creator (while `requested`) or sec team deletes a suppression rule | none |
 | `escalation_comment_created` | `escalation` | Sec team comments in the escalation workspace | `cve_id`, `comment_id`, `cluster_name`, `namespace`, `level` |
 | `escalation_comment_deleted` | `escalation` | A comment linked to an escalation is deleted | `cve_id`, `comment_id`, `cluster_name`, `namespace` |
-| `responsibility_rule_created` | `responsibility_rule` | Sec team confirms platform-managed image repositories for a deployment | `cluster_name`, `namespace`, `deployment_id`, `deployment_name`, `repositories` |
-| `responsibility_rule_updated` | `responsibility_rule` | Sec team replaces the confirmed repositories of a rule | `cluster_name`, `namespace`, `deployment_id`, `old_repositories`, `new_repositories` |
+| `responsibility_rule_created` | `responsibility_rule` | Sec team confirms platform-managed image repositories for a deployment (bulk assignment: one entry per new rule) | `cluster_name`, `namespace`, `deployment_id`, `deployment_name`, `repositories`, `bulk_repository` (bulk only) |
+| `responsibility_rule_updated` | `responsibility_rule` | Sec team replaces the confirmed repositories of a rule, or a bulk assignment adds a repository (one entry per extended rule; already assigned rules get none) | `cluster_name`, `namespace`, `deployment_id`, `old_repositories`, `new_repositories`, `bulk_repository` (bulk only) |
 | `responsibility_rule_deleted` | `responsibility_rule` | Sec team deletes a rule; existing remediations keep their responsibility | `cluster_name`, `namespace`, `deployment_id`, `deployment_name`, `old_repositories` |
 | `cve_aliases_updated` | `cve` | Sec team changes the aliases of a CVE; saving unchanged aliases writes no entry | `aliases` |
 | `cve_subscribed` | `cve` | A user subscribes to a CVE | none |

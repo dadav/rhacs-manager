@@ -177,6 +177,17 @@ The email names the CVE (single requests only), the requester, and links to the 
 
 In **Responsibilities**, the security team searches for a deployment, checks its cluster, namespace and StackRox ID, and selects only repositories managed by the platform team. For example, select the managed Grafana image and leave an application sidecar unchecked. Confirm the selection. Search for the deployment again to edit the selection. A tag or digest change preserves responsibility. A replacement deployment with a new ID needs confirmation. Missing images are flagged; saving an edit drops missing repositories.
 
+To assign one image across many deployments, choose **Assign multiple deployments**:
+
+1. Search for the repository, for example `grafana`, and pick the exact entry, such as `quay.io/grafana/grafana`. Similar repositories like `quay.io/grafana/grafana-agent` are separate entries and are never included.
+2. The preview lists every current deployment running that repository, including images without CVEs. Filter by cluster and namespace. Deployments that already have this repository are shown as **Already assigned** and cannot be selected; **New** creates a rule, **Extend** adds the repository to an existing rule.
+3. Nothing is selected at first. The header checkbox selects the current page, **Select all filtered matches** selects every match of the current filter. The selection survives page changes and is cleared when you choose another repository.
+4. Check the summary, for example "284 new, 12 to extend, 31 already assigned", and confirm **Assign 296 deployments**.
+
+You can confirm up to 2,000 deployments at a time. For larger sets, clear the selection and use the cluster or namespace filters to select smaller groups.
+
+The assignment adds only the chosen repository to exactly the selected deployments. Other repositories of existing rules, such as a sidecar, stay untouched. Deployments that appear later are not adopted automatically. If the inventory or a rule changed since the preview, nothing is saved; reload the preview and confirm again.
+
 The CVE list and exports show **Mixed** when visible findings include both teams. The detail page shows ownership per image. **Unknown** means responsibility could not be determined; reload before creating a remediation. An assignment never grants access. Existing namespace permissions, risk acceptance and escalation delivery still apply. Removing a rule preserves existing workflows, does not resolve them, and returns those images to the namespace team. Automatic closure waits until the CVE disappears from the whole cluster and namespace pair.
 
 ## Remediation Lifecycle

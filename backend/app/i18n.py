@@ -341,6 +341,19 @@ MESSAGES: dict[str, dict[str, str]] = {
         "de": "Das StackRox-Inventar kann derzeit nicht gelesen werden",
         "en": "The StackRox inventory cannot be read right now",
     },
+    "responsibility_repository_invalid": {
+        "de": "Bitte ein exaktes Image-Repository ohne Tag oder Digest angeben",
+        "en": "Please specify an exact image repository without tag or digest",
+    },
+    "responsibility_bulk_duplicate_targets": {
+        "de": "Die Auswahl enthält ein Deployment mehrfach",
+        "en": "The selection contains a deployment more than once",
+    },
+    "responsibility_bulk_conflict": {
+        "de": "Inventar oder Zuordnungen haben sich seit der Vorschau geändert. Nichts wurde gespeichert, "
+        "bitte die Vorschau neu laden.",
+        "en": "The inventory or assignments changed since the preview. Nothing was saved. Please reload the preview.",
+    },
     # Suppression rules
     "suppression_duplicate": {
         "de": "Für dieses Ziel existiert bereits eine aktive Unterdrückungsregel",

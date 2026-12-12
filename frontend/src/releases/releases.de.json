@@ -10,6 +10,11 @@
           "text": "Das Security-Team kann einzelne Deployment-Images dem Plattformteam zuordnen. Behebungen für Plattform und Anwendung lassen sich auch bei derselben CVE im selben Namespace getrennt verfolgen."
         },
         {
+          "id": "bulk-responsibility-assignment",
+          "kind": "feature",
+          "text": "Das Security-Team kann ein Image-Repository wie Grafana mit einer Bestätigung vielen Deployments zuordnen. Eine Vorschau zeigt alle aktuellen Deployments mit diesem Repository, lässt sich nach Cluster und Namespace filtern und markiert bereits zugeordnete Deployments. Bestehende Zuordnungen werden nur ergänzt, nicht ersetzt."
+        },
+        {
           "id": "dashboard-current-cve-set",
           "kind": "fix",
           "text": "Das Dashboard zählt jetzt dieselben aktuellen CVEs wie die Schwachstellenliste. CVEs mit abgeschlossener Behebung (behoben oder wird nicht behoben) in jedem betroffenen Namespace des gewählten Scopes erscheinen nicht mehr in den CVE-Kennzahlen, den CVE-Tabellen und den aktuellen Diagrammen. Eskalationen und Risikoakzeptanzen werden unverändert gezählt. \"CVE-Bestand über Zeit\" behält den gespeicherten Tagesverlauf und kann solche CVEs daher weiter enthalten, solange RHACS sie meldet."

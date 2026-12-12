@@ -14,6 +14,8 @@ __all__ = [
     "INVENTORY_SEARCH_LIMIT",
     "get_cve_responsibility_rows",
     "get_deployment_inventory",
+    "get_image_name_deployments",
+    "get_repository_inventory_candidates",
     "search_deployment_inventory",
 ]
 
@@ -79,6 +81,48 @@ async def get_deployment_inventory(session: AsyncSession, deployment_ids: list[s
     """)
     result = await session.execute(sql, {"deployment_ids": list(deployment_ids)})
     return {row.deployment_id: _inventory_row(row) for row in result}
+
+
+async def get_image_name_deployments(session: AsyncSession, query: str) -> dict[str, set[str]]:
+    """Current container image names containing ``query`` (case-insensitive) with their deployment ids.
+
+    Covers images without CVEs. The caller derives repositories and applies the exact
+    repository filter.
+    """
+    sql = text("""
+        SELECT dc.image_name_fullname AS image_name,
+               ARRAY_AGG(DISTINCT CAST(d.id AS text)) AS deployment_ids
+        FROM deployments d
+        JOIN deployments_containers dc ON dc.deployments_id = d.id
+        WHERE dc.image_name_fullname ILIKE :pattern
+        GROUP BY dc.image_name_fullname
+    """)
+    result = await session.execute(sql, {"pattern": f"%{_escape_like(query.strip())}%"})
+    return {row.image_name: set(row.deployment_ids or []) for row in result if row.image_name}
+
+
+async def get_repository_inventory_candidates(session: AsyncSession, repository: str) -> list[dict]:
+    """All deployments with a container image name starting with ``repository``, no limit.
+
+    Each entry carries all image names of the deployment. The prefix also matches
+    longer repositories (``grafana`` vs ``grafana-agent``); the caller keeps only
+    deployments whose derived repositories contain ``repository`` exactly.
+    """
+    sql = text("""
+        SELECT CAST(d.id AS text) AS deployment_id, d.name AS deployment_name,
+               d.namespace, d.clustername AS cluster_name,
+               ARRAY_AGG(DISTINCT dc.image_name_fullname) AS image_names
+        FROM deployments d
+        JOIN deployments_containers dc ON dc.deployments_id = d.id
+        WHERE EXISTS (
+            SELECT 1 FROM deployments_containers dcs
+            WHERE dcs.deployments_id = d.id AND dcs.image_name_fullname LIKE :pattern
+        )
+        GROUP BY d.id, d.name, d.namespace, d.clustername
+        ORDER BY d.clustername, d.namespace, d.name, d.id
+    """)
+    result = await session.execute(sql, {"pattern": f"{_escape_like(repository)}%"})
+    return [_inventory_row(row) for row in result]
 
 
 async def get_cve_responsibility_rows(

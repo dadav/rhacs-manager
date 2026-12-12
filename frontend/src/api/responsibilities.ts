@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { ResponsibilityRule, ResponsibilityWorkload } from '../types'
+import type {
+  BulkAssignResult, BulkAssignTarget, RepositoryPreview, RepositorySuggestion, ResponsibilityRule, ResponsibilityWorkload,
+} from '../types'
 import { api } from './client'
 import { invalidateCveViews } from './invalidate'
 
@@ -14,6 +16,36 @@ export function useInventory(search: string) {
   return useQuery({
     queryKey: [...queryKey, 'inventory', search],
     queryFn: () => api.get<ResponsibilityWorkload[]>(`${path}/inventory?q=${encodeURIComponent(search)}`),
+  })
+}
+
+export function useRepositorySuggestions(search: string) {
+  return useQuery({
+    queryKey: [...queryKey, 'repositories', search],
+    queryFn: () => api.get<RepositorySuggestion[]>(`${path}/repositories?q=${encodeURIComponent(search)}`),
+    enabled: search.length >= 2,
+  })
+}
+
+export function useRepositoryPreview(repository: string | null) {
+  return useQuery({
+    queryKey: [...queryKey, 'preview', repository],
+    queryFn: () => api.get<RepositoryPreview>(`${path}/preview?repository=${encodeURIComponent(repository ?? '')}`),
+    enabled: repository !== null,
+  })
+}
+
+async function invalidateResponsibilityViews(client: ReturnType<typeof useQueryClient>) {
+  await Promise.all([client.invalidateQueries({ queryKey }), invalidateCveViews(client),
+    client.invalidateQueries({ queryKey: ['remediations'] }), client.invalidateQueries({ queryKey: ['escalations'] })])
+}
+
+export function useBulkAssign() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (body: { repository: string; targets: BulkAssignTarget[] }) =>
+      api.post<BulkAssignResult>(`${path}/bulk`, body),
+    onSettled: () => invalidateResponsibilityViews(client),
   })
 }
 
@@ -33,9 +65,6 @@ export function useChangeRule() {
       if (rule) await api.put(`${path}/${rule.id}`, { version: rule.version, repositories })
       else await api.post(path, { cluster_name, namespace, deployment_id, repositories })
     },
-    onSettled: async () => {
-      await Promise.all([client.invalidateQueries({ queryKey }), invalidateCveViews(client),
-        client.invalidateQueries({ queryKey: ['remediations'] }), client.invalidateQueries({ queryKey: ['escalations'] })])
-    },
+    onSettled: () => invalidateResponsibilityViews(client),
   })
 }

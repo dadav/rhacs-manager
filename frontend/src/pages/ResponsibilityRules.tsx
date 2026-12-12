@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Alert, Button, Checkbox, Flex, PageSection, SearchInput, Stack, Title } from '@patternfly/react-core'
 import { useChangeRule, useInventory, useRules } from '../api/responsibilities'
-import type { ResponsibilityRule, ResponsibilityWorkload } from '../types'
+import { BulkResponsibilityModal } from '../components/BulkResponsibilityModal'
+import type { BulkAssignResult, ResponsibilityRule, ResponsibilityWorkload } from '../types'
 
 function identity(workload: ResponsibilityWorkload) {
   return JSON.stringify([workload.cluster_name, workload.namespace, workload.deployment_id])
@@ -22,6 +23,8 @@ export function ResponsibilityRules() {
   const [editor, setEditor] = useState<{ workload: ResponsibilityWorkload; rule?: ResponsibilityRule }>()
   const [selected, setSelected] = useState<string[]>([])
   const [deleting, setDeleting] = useState<ResponsibilityRule>()
+  const [bulkOpen, setBulkOpen] = useState(false)
+  const [bulkResult, setBulkResult] = useState<BulkAssignResult>()
   const rules = useRules()
   const inventory = useInventory(search)
   const change = useChangeRule()
@@ -31,6 +34,7 @@ export function ResponsibilityRules() {
 
   function edit(workload: ResponsibilityWorkload, rule?: ResponsibilityRule) {
     change.reset()
+    setBulkResult(undefined)
     setDeleting(undefined)
     setSelected(workload.repositories.filter(repo => rule?.repositories.includes(repo)))
     setEditor({ workload, rule })
@@ -41,12 +45,20 @@ export function ResponsibilityRules() {
     setDeleting(undefined)
   }
 
+  function bulkDone(result: BulkAssignResult) {
+    change.reset()
+    setBulkOpen(false)
+    setBulkResult(result)
+  }
+
   return <PageSection>
     <Stack hasGutter>
       <Title headingLevel="h1">{t('ownership.title')}</Title>
       <p>{t('ownership.description')}</p>
       {error && <Alert isInline variant="danger" title={error.message} />}
       {change.isSuccess && <Alert isInline variant="success" title={t('ownership.saved')} />}
+      {bulkResult && <Alert isInline variant="success" title={t('ownership.bulk.saved', { created: bulkResult.created, extended: bulkResult.extended })} />}
+      {bulkOpen && <BulkResponsibilityModal onClose={() => setBulkOpen(false)} onDone={bulkDone} />}
       {editor ? <>
         <WorkloadName workload={editor.workload} />
         <fieldset disabled={disabled}>
@@ -75,7 +87,12 @@ export function ResponsibilityRules() {
           <Button variant="link" isDisabled={change.isPending} onClick={close}>{t('common.cancel')}</Button>
         </Flex>
       </> : <>
-        <Title headingLevel="h2">{t('ownership.confirmed')}</Title>
+        <Flex justifyContent={{ default: 'justifyContentSpaceBetween' }} alignItems={{ default: 'alignItemsCenter' }}>
+          <Title headingLevel="h2">{t('ownership.confirmed')}</Title>
+          <Button variant="secondary" isDisabled={disabled} onClick={() => { setBulkResult(undefined); setBulkOpen(true) }}>
+            {t('ownership.bulk.open')}
+          </Button>
+        </Flex>
         {rules.isPending && <p>{t('common.loading')}</p>}
         {rules.data?.length === 0 && <p>{t('ownership.empty')}</p>}
         {rules.data?.map(rule => <Flex key={rule.id} justifyContent={{ default: 'justifyContentSpaceBetween' }}>

@@ -6,7 +6,7 @@ import { availableTargets } from '../components/remediationTargets'
 import { ResponsibilityRules } from './ResponsibilityRules'
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
-vi.mock('../api/client', () => ({ api: { get: vi.fn(), post: vi.fn() } }))
+vi.mock('../api/client', () => ({ ApiRequestError: class extends Error {}, api: { get: vi.fn(), post: vi.fn() } }))
 
 const workload = { namespace: 'a', cluster_name: 'east', deployment_id: 'dep1', deployment_name: 'grafana', repositories: ['registry/grafana', 'registry/sidecar', 'registry/agent'] }
 
@@ -24,6 +24,17 @@ it('requires explicit selection and posts only the confirmed repositories', asyn
     namespace: 'a', cluster_name: 'east', deployment_id: 'dep1', repositories: ['registry/grafana', 'registry/agent'],
   }))
   expect(await screen.findByText('ownership.saved')).toBeInTheDocument()
+})
+
+it('opens the bulk assignment dialog from the rules page', async () => {
+  vi.mocked(api.get).mockImplementation(async () => [])
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(<QueryClientProvider client={client}><ResponsibilityRules /></QueryClientProvider>)
+  const open = await screen.findByRole('button', { name: 'ownership.bulk.open' })
+  await waitFor(() => expect(open).toBeEnabled())
+  fireEvent.click(open)
+  expect(await screen.findByRole('dialog')).toBeInTheDocument()
+  expect(screen.getByText('ownership.bulk.searchHint')).toBeInTheDocument()
 })
 
 it('excludes unknown, duplicate and covered targets but retains platform work in the same namespace', () => {

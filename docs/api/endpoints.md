@@ -229,6 +229,29 @@ A CVE rule limited to specific namespaces:
 - Active rules are unique per target: one active rule per `(component_name, version_pattern)` for component rules, one per `cve_id` and normalized scope for CVE rules.
 - Escalations, escalation warnings, and team CVE alerts skip each `(cluster, namespace)` that an approved rule covers.
 
+## Responsibility Rules
+
+Platform responsibility for confirmed deployment images. All routes require `sec_team`.
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/api/responsibility-rules` | List rules with their current inventory state |
+| GET | `/api/responsibility-rules/inventory?q=` | Search deployments by cluster, namespace, name, ID or image (first 50 matches) |
+| POST | `/api/responsibility-rules` | Create a rule for one deployment |
+| PUT | `/api/responsibility-rules/{id}` | Replace the repositories of a rule (`version` required) |
+| DELETE | `/api/responsibility-rules/{id}?version=` | Delete a rule |
+| GET | `/api/responsibility-rules/repositories?q=` | Distinct current image repositories containing `q` (at least 2 characters), with deployment counts |
+| GET | `/api/responsibility-rules/preview?repository=` | Every current deployment running the exact repository, without limit |
+| POST | `/api/responsibility-rules/bulk` | Add one repository to explicitly confirmed deployments |
+
+### Bulk assignment
+
+- `repository` must be an exact repository (`registry/path`, port preserved, no tag or digest); otherwise `400`.
+- Preview items carry `status` (`new`, `extend`, `assigned`) plus `rule_id` and `rule_version` of the rule the preview saw.
+- `POST /bulk` takes `{ "repository": ..., "targets": [{ "cluster_name", "namespace", "deployment_id", "rule_id", "rule_version" }] }` with the rule state copied from the preview. Supply 1 to 2,000 distinct targets. Invalid counts return `422`, duplicate targets return `400`.
+- The server never adds deployments that were not sent. It creates new rules, adds the repository to existing rules (id and other repositories kept, version incremented) and leaves already assigned rules unchanged. The response counts `created`, `extended` and `unchanged`.
+- All changes and their audit entries share one transaction. If any target no longer runs the repository, moved, or its rule changed since the preview, nothing is saved and the request fails with `409`. An unreadable StackRox inventory returns `503`.
+
 ## Priorities
 
 | Method | Path | Role | Description |

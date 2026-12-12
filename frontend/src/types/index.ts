@@ -823,3 +823,36 @@ export interface ResponsibilityRule {
   /** Confirmed repositories the deployment no longer runs (all of them when the deployment is gone). */
   missing_repositories: string[]
 }
+
+export interface RepositorySuggestion {
+  repository: string
+  deployment_count: number
+}
+
+/** `new`: no rule yet, `extend`: rule without this repository, `assigned`: rule already contains it. */
+export type RepositoryPreviewStatus = 'new' | 'extend' | 'assigned'
+
+export interface RepositoryPreviewItem extends ResponsibilityWorkload {
+  status: RepositoryPreviewStatus
+  rule_id: string | null
+  rule_version: number | null
+}
+
+export interface RepositoryPreview {
+  repository: string
+  items: RepositoryPreviewItem[]
+}
+
+export interface BulkAssignTarget {
+  cluster_name: string
+  namespace: string
+  deployment_id: string
+  rule_id: string | null
+  rule_version: number | null
+}
+
+export interface BulkAssignResult {
+  created: number
+  extended: number
+  unchanged: number
+}
