@@ -1,20 +1,12 @@
-import {
-  MenuToggle,
-  Select,
-  SelectList,
-  SelectOption,
-  Switch,
-  Tooltip,
-} from '@patternfly/react-core'
+import { Switch, Tooltip } from '@patternfly/react-core'
 import { FilterIcon } from '@patternfly/react-icons'
-import { useState, useMemo } from 'react'
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNamespaces } from '../../api/namespaces'
 import { useThresholds } from '../../api/settings'
 import { useAuth } from '../../hooks/useAuth'
 import { useScope } from '../../hooks/useScope'
-
-const ALLE = '__alle__'
+import { SearchableScopeSelect } from './SearchableScopeSelect'
 
 export function ScopeSelector() {
   const { t } = useTranslation()
@@ -25,9 +17,6 @@ export function ScopeSelector() {
   // Sec team never gets a threshold floor, and without configured thresholds there is nothing to ignore.
   const showThresholdSwitch = !isSecTeam && !!thresholds &&
     (thresholds.min_cvss_score > 0 || thresholds.min_epss_score > 0)
-
-  const [clusterOpen, setClusterOpen] = useState(false)
-  const [nsOpen, setNsOpen] = useState(false)
 
   const clusters = useMemo(() => {
     if (!nsList) return []
@@ -40,8 +29,7 @@ export function ScopeSelector() {
     return [...new Set(filtered.map(n => n.namespace))].sort()
   }, [nsList, cluster])
 
-  const onClusterSelect = (_: unknown, value: string | number | undefined) => {
-    const selected = value === ALLE ? undefined : String(value)
+  const onClusterSelect = (selected: string | undefined) => {
     let newNs = namespace
     if (selected && nsList) {
       const nsInCluster = nsList.filter(n => n.cluster_name === selected).map(n => n.namespace)
@@ -50,13 +38,10 @@ export function ScopeSelector() {
       }
     }
     setScope(selected, newNs)
-    setClusterOpen(false)
   }
 
-  const onNsSelect = (_: unknown, value: string | number | undefined) => {
-    const selected = value === ALLE ? undefined : String(value)
+  const onNsSelect = (selected: string | undefined) => {
     setScope(cluster, selected)
-    setNsOpen(false)
   }
 
   return (
@@ -67,58 +52,22 @@ export function ScopeSelector() {
           {t('scope.title')}
         </div>
       </Tooltip>
-      <Select
-        isOpen={clusterOpen}
-        onOpenChange={setClusterOpen}
+      <SearchableScopeSelect
+        options={clusters}
+        value={cluster}
+        allLabel={t('scope.allClusters')}
+        searchPlaceholder={t('scope.searchClusters')}
+        ariaLabel={t('scope.clusterLabel')}
         onSelect={onClusterSelect}
-        selected={cluster || ALLE}
-        isScrollable
-        toggle={(toggleRef) => (
-          <MenuToggle
-            ref={toggleRef}
-            onClick={() => setClusterOpen(o => !o)}
-            isExpanded={clusterOpen}
-            isFullWidth
-            size="sm"
-          >
-            {cluster || t('scope.allClusters')}
-          </MenuToggle>
-        )}
-        popperProps={{ maxWidth: '100%' }}
-      >
-        <SelectList style={{ maxHeight: 300, overflowY: 'auto' }}>
-          <SelectOption value={ALLE}>{t('scope.allClusters')}</SelectOption>
-          {clusters.map(c => (
-            <SelectOption key={c} value={c}>{c}</SelectOption>
-          ))}
-        </SelectList>
-      </Select>
-      <Select
-        isOpen={nsOpen}
-        onOpenChange={setNsOpen}
+      />
+      <SearchableScopeSelect
+        options={namespaces}
+        value={namespace}
+        allLabel={t('scope.allNamespaces')}
+        searchPlaceholder={t('scope.searchNamespaces')}
+        ariaLabel={t('scope.namespaceLabel')}
         onSelect={onNsSelect}
-        selected={namespace || ALLE}
-        isScrollable
-        toggle={(toggleRef) => (
-          <MenuToggle
-            ref={toggleRef}
-            onClick={() => setNsOpen(o => !o)}
-            isExpanded={nsOpen}
-            isFullWidth
-            size="sm"
-          >
-            {namespace || t('scope.allNamespaces')}
-          </MenuToggle>
-        )}
-        popperProps={{ maxWidth: '100%' }}
-      >
-        <SelectList style={{ maxHeight: 300, overflowY: 'auto' }}>
-          <SelectOption value={ALLE}>{t('scope.allNamespaces')}</SelectOption>
-          {namespaces.map(ns => (
-            <SelectOption key={ns} value={ns}>{ns}</SelectOption>
-          ))}
-        </SelectList>
-      </Select>
+      />
       {showThresholdSwitch && thresholds && (
         <Tooltip
           position="right"

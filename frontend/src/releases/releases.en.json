@@ -23,6 +23,11 @@
           "id": "trend-series-selection",
           "kind": "feature",
           "text": "In the CVE trend charts (CVE totals over time, Newly discovered CVEs and the CVE Discovery Timeline on the image detail page) you can now hide and show individual severities by clicking them in the legend. The axis adapts to the visible series, so small series such as \"Critical\" stay readable. \"Show all\" restores every severity."
+        },
+        {
+          "id": "searchable-scope-selectors",
+          "kind": "improvement",
+          "text": "The cluster and namespace menus in the sidebar now have a search field. Start typing as soon as a menu opens to filter even long lists by any part of the name, ignoring upper and lower case. \"All clusters\" and \"All namespaces\" always stay available, and both menus can be operated entirely with the keyboard."
         }
       ]
     },

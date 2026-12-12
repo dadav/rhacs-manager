@@ -17,6 +17,18 @@ If the **Session expired** dialog appears after inactivity, choose **Log in agai
 !!! note
     Wildcard all-namespace access changes visibility scope, not role. These users still follow the non-security-team CVSS/EPSS thresholds by default and cannot approve multi-team risk acceptances.
 
+## Selecting a scope
+
+The cluster and namespace menus at the top of the sidebar narrow most views to one cluster, one namespace, or both. They only offer clusters and namespaces you can access; when a cluster is selected, the namespace menu lists only that cluster's namespaces.
+
+- Opening a menu puts the cursor in its search field. Typing filters the list immediately by any part of the name, ignoring upper and lower case. The **x** button clears the search.
+- **All clusters** and **All namespaces** stay at the top of the menu, even when the search finds nothing and the menu shows **No results**.
+- Only choosing an entry changes the scope. Typed text is never applied as a cluster or namespace, and closing the menu discards the search but keeps the current selection.
+- Keyboard: arrow keys move from the search field into the list and between entries, Enter selects the focused entry, Escape closes the menu, and Tab leaves it without selecting anything.
+- Switching the cluster keeps the selected namespace when it also exists on the new cluster; otherwise the namespace resets to **All namespaces**.
+
+The selection is stored in the page URL (`cluster` and `ns`), so it survives navigation and can be shared as a link.
+
 ## Dashboard
 
 The **Dashboard** page is the operational starting point. Every card or chart is filtered to the namespaces the current user can access, except that `sec_team` sees the full fleet.

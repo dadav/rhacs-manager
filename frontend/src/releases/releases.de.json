@@ -23,6 +23,11 @@
           "id": "trend-series-selection",
           "kind": "feature",
           "text": "Sie können in den CVE-Verläufen (CVE-Gesamtzahl im Zeitverlauf, Neu entdeckte CVEs und CVE-Entdeckungsverlauf auf der Image-Detailseite) einzelne Schweregrade per Klick in der Legende aus- und wieder einblenden. Die Achse passt sich den sichtbaren Serien an, sodass auch kleine Serien wie \"Kritisch\" gut lesbar bleiben. \"Alle anzeigen\" stellt alle Schweregrade wieder her."
+        },
+        {
+          "id": "searchable-scope-selectors",
+          "kind": "improvement",
+          "text": "Die Auswahl für Cluster und Namespace in der Seitenleiste hat jetzt ein Suchfeld. Beim Öffnen können Sie sofort tippen, um auch lange Listen nach einem Teil des Namens zu filtern, unabhängig von Groß- und Kleinschreibung. \"Alle Cluster\" und \"Alle Namespaces\" bleiben immer wählbar, und beide Menüs lassen sich vollständig per Tastatur bedienen."
         }
       ]
     },
