@@ -176,15 +176,15 @@ def select_fix_first(
     return ranked, FixFirstExcluded(risk_accepted=risk_accepted, below_threshold=below_threshold)
 
 
-def count_flagged(cve_ids: list[str], signals: ThreatSignals, remediation_status: dict[str, str]) -> tuple[int, int]:
-    """(KEV, ransomware) counts over the current visible CVEs.
+def count_flagged(cve_ids: list[str], signals: ThreatSignals) -> tuple[int, int]:
+    """(KEV, ransomware) counts over ``cve_ids``.
 
-    Fully remediated CVEs are left out, exactly like the default /cves list that
-    the stat cards drill down to (``kev_only`` / ``ransomware_only``).
+    Callers pass the current dashboard set (suppressed and fully remediated CVEs
+    already removed), so the counts match the default /cves drilldown
+    (``kev_only`` / ``ransomware_only``).
     """
-    current = [cve_id for cve_id in cve_ids if remediation_status.get(cve_id) != "remediated"]
-    kev = sum(1 for cve_id in current if signals.get(cve_id).is_kev is True)
-    ransomware = sum(1 for cve_id in current if signals.get(cve_id).known_ransomware_campaign is True)
+    kev = sum(1 for cve_id in cve_ids if signals.get(cve_id).is_kev is True)
+    ransomware = sum(1 for cve_id in cve_ids if signals.get(cve_id).known_ransomware_campaign is True)
     return kev, ransomware
 
 
@@ -488,19 +488,23 @@ async def dashboard(
             if suppressed_cve_ids:
                 cves = [c for c in cves if c["cve_id"] not in suppressed_cve_ids]
 
-            # Remediation progress (scoped to the user's visible namespaces). This does
-            # NOT alter stat_total_cves or the chart datasets; it powers progress cards
-            # so a team member sees work move forward without changing the totals.
+            # Same classification as the default /cves list: CVEs whose every currently
+            # affected pair in this scope has a terminal remediation are not current and
+            # leave every counter, list and chart below. Partial coverage stays visible.
             rem_status = await compute_remediation_status(
                 app_db, sx_db, [c["cve_id"] for c in cves], ns_list_for_queries
             )
+            remediated_cve_ids = {cve_id for cve_id, status in rem_status.items() if status == "remediated"}
+            if remediated_cve_ids:
+                cves = [c for c in cves if c["cve_id"] not in remediated_cve_ids]
+            chart_exclude_cve_ids = suppressed_cve_ids | remediated_cve_ids
 
         enriched = _enrich_cves(cves, priorities, acceptances, signals)
-        stat_kev_cves, stat_ransomware_cves = count_flagged([c["cve_id"] for c in cves], signals, rem_status)
+        stat_kev_cves, stat_ransomware_cves = count_flagged([c["cve_id"] for c in cves], signals)
 
         # Stat cards
         total = len(cves)
-        stat_in_remediation = sum(1 for v in rem_status.values() if v == "in_progress")
+        stat_in_remediation = sum(1 for c in cves if rem_status.get(c["cve_id"]) == "in_progress")
         fixable_critical = sum(1 for c in cves if c.get("severity") == 4 and c.get("fixable"))
 
         fix_overdue_threshold_days = settings.fix_overdue_threshold_days if settings else 30
@@ -540,13 +544,13 @@ async def dashboard(
             aging_rows,
             fixability_data,
         ) = await asyncio.gather(
-            _sx_severity_distribution(ns_list_for_queries, min_cvss, min_epss, always_show, suppressed_cve_ids),
-            _sx_cves_per_namespace(ns_list_for_queries, min_cvss, min_epss, always_show, suppressed_cve_ids),
-            _sx_cve_trend(ns_list_for_queries, min_cvss, min_epss, always_show, suppressed_cve_ids),
-            _sx_epss_risk_matrix(ns_list_for_queries, min_cvss, min_epss, always_show, suppressed_cve_ids),
-            _sx_cluster_heatmap(ns_list_for_queries, min_cvss, min_epss, always_show, suppressed_cve_ids),
-            _sx_cve_aging(ns_list_for_queries, min_cvss, min_epss, always_show, suppressed_cve_ids),
-            _sx_fixability_breakdown(ns_list_for_queries, min_cvss, min_epss, always_show, suppressed_cve_ids),
+            _sx_severity_distribution(ns_list_for_queries, min_cvss, min_epss, always_show, chart_exclude_cve_ids),
+            _sx_cves_per_namespace(ns_list_for_queries, min_cvss, min_epss, always_show, chart_exclude_cve_ids),
+            _sx_cve_trend(ns_list_for_queries, min_cvss, min_epss, always_show, chart_exclude_cve_ids),
+            _sx_epss_risk_matrix(ns_list_for_queries, min_cvss, min_epss, always_show, chart_exclude_cve_ids),
+            _sx_cluster_heatmap(ns_list_for_queries, min_cvss, min_epss, always_show, chart_exclude_cve_ids),
+            _sx_cve_aging(ns_list_for_queries, min_cvss, min_epss, always_show, chart_exclude_cve_ids),
+            _sx_fixability_breakdown(ns_list_for_queries, min_cvss, min_epss, always_show, chart_exclude_cve_ids),
         )
     except BaseException:
         # Stop the panels and wait for them, so no session outlives the request.

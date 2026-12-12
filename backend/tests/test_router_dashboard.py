@@ -201,17 +201,29 @@ async def test_dashboard_remediation_stats_default_zero(sec_team_client: httpx.A
 
 
 async def test_dashboard_remediation_stats_counts(sec_team_client: httpx.AsyncClient, sx_mock):
-    """Progress stats reflect remediation status without altering stat_total_cves."""
+    """An in-progress CVE stays current and counts as in remediation."""
     with patch(
         "app.routers.dashboard.compute_remediation_status",
-        AsyncMock(return_value={"CVE-2024-0001": "in_progress", "CVE-2024-0002": "remediated"}),
+        AsyncMock(return_value={"CVE-2024-0001": "in_progress"}),
     ):
         resp = await sec_team_client.get("/api/dashboard")
     data = resp.json()
     assert data["stat_in_remediation"] == 1
-    # Remediated CVEs are NOT removed from the total; the list hides them, the
-    # dashboard tells the whole story via the progress cards.
     assert data["stat_total_cves"] == 1
+
+
+async def test_dashboard_excludes_fully_remediated_cves(sec_team_client: httpx.AsyncClient, sx_mock):
+    """Fully remediated CVEs leave the current set, like in the default /cves list."""
+    with patch(
+        "app.routers.dashboard.compute_remediation_status",
+        AsyncMock(return_value={"CVE-2024-0001": "remediated"}),
+    ):
+        data = (await sec_team_client.get("/api/dashboard")).json()
+    assert data["stat_total_cves"] == 0
+    assert data["stat_fixable_critical_cves"] == 0
+    assert data["stat_in_remediation"] == 0
+    assert data["fix_first_cves"] == []
+    assert data["high_epss_cves"] == []
 
 
 async def test_dashboard_fixability_breakdown(sec_team_client: httpx.AsyncClient, sx_mock):
@@ -441,7 +453,7 @@ async def test_dashboard_stat_cards_skip_remediated_cves(team_member_client, sx_
         data = (await team_member_client.get("/api/dashboard")).json()
 
     assert (data["stat_kev_cves"], data["stat_ransomware_cves"]) == (0, 0)
-    assert data["stat_total_cves"] == 1
+    assert data["stat_total_cves"] == 0
 
 
 async def test_dashboard_answers_503_without_threat_signals(team_member_client, sx_mock):

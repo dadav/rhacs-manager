@@ -486,13 +486,12 @@ def test_fix_first_order_and_unknown_equals_not_flagged():
     ]
 
 
-def test_dashboard_counts_skip_remediated_like_the_list(signals):
-    counts = dashboard_router.count_flagged(
-        ["CVE-KEV-LOW", "CVE-RANSOM", "CVE-UNKNOWN", "CVE-NOT"],
-        signals,
-        {"CVE-RANSOM": "remediated", "CVE-KEV-LOW": "in_progress"},
-    )
-    assert counts == (1, 0)
+def test_dashboard_counts_flags_only_true(signals):
+    # Callers pass the current set (remediated CVEs already removed); unknown and
+    # False never count.
+    counts = dashboard_router.count_flagged(["CVE-KEV-LOW", "CVE-RANSOM", "CVE-UNKNOWN", "CVE-NOT"], signals)
+    assert counts == (2, 1)
+    assert dashboard_router.count_flagged(["CVE-KEV-LOW", "CVE-UNKNOWN", "CVE-NOT"], signals) == (1, 0)
 
 
 # --- isolation: background consumers keep the old policy ------------------------------

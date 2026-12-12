@@ -5,6 +5,11 @@
       "date": "2026-12-11",
       "items": [
         {
+          "id": "dashboard-current-cve-set",
+          "kind": "fix",
+          "text": "Das Dashboard zählt jetzt dieselben aktuellen CVEs wie die Schwachstellenliste. CVEs mit abgeschlossener Behebung (behoben oder wird nicht behoben) in jedem betroffenen Namespace des gewählten Scopes erscheinen nicht mehr in den CVE-Kennzahlen, den CVE-Tabellen und den aktuellen Diagrammen. Eskalationen und Risikoakzeptanzen werden unverändert gezählt. \"CVE-Bestand über Zeit\" behält den gespeicherten Tagesverlauf und kann solche CVEs daher weiter enthalten, solange RHACS sie meldet."
+        },
+        {
           "id": "trend-series-selection",
           "kind": "feature",
           "text": "Sie können in den CVE-Verläufen (CVE-Gesamtzahl im Zeitverlauf, Neu entdeckte CVEs und CVE-Entdeckungsverlauf auf der Image-Detailseite) einzelne Schweregrade per Klick in der Legende aus- und wieder einblenden. Die Achse passt sich den sichtbaren Serien an, sodass auch kleine Serien wie \"Kritisch\" gut lesbar bleiben. \"Alle anzeigen\" stellt alle Schweregrade wieder her."

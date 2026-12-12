@@ -5,6 +5,11 @@
       "date": "2026-12-11",
       "items": [
         {
+          "id": "dashboard-current-cve-set",
+          "kind": "fix",
+          "text": "The dashboard now counts the same current CVEs as the vulnerability list. CVEs with a completed remediation (resolved or won't fix) in every affected namespace of the selected scope no longer appear in the CVE counters, the CVE tables or the current charts. Escalations and risk acceptances are counted as before. \"CVE totals over time\" keeps its stored daily history and can therefore still include such CVEs while RHACS reports them."
+        },
+        {
           "id": "trend-series-selection",
           "kind": "feature",
           "text": "In the CVE trend charts (CVE totals over time, Newly discovered CVEs and the CVE Discovery Timeline on the image detail page) you can now hide and show individual severities by clicking them in the legend. The axis adapts to the visible series, so small series such as \"Critical\" stay readable. \"Show all\" restores every severity."
