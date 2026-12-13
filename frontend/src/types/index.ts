@@ -236,6 +236,55 @@ export interface CveDetail extends CveListItem {
   escalation_level1_expected: string | null
   escalation_level2_expected: string | null
   escalation_level3_expected: string | null
+  /** True when the OpenShift Lightspeed impact analysis is configured (optional for older backends). */
+  lightspeed_enabled?: boolean
+}
+
+/** Neutral image label (A, B, ...) used in the Lightspeed payload instead of the image name. */
+export interface ImpactAnalysisImage {
+  label: string
+  image_id: string
+  image_name: string
+}
+
+export interface ImpactAnalysisFinding {
+  image_label: string
+  component_name: string | null
+  component_version: string | null
+  fixable: boolean
+  fixed_by: string | null
+}
+
+/** RHACS findings of one deployment plus the exact JSON object sent to Lightspeed. */
+export interface ImpactAnalysisPreview {
+  cve_id: string
+  deployment_id: string
+  deployment_name: string
+  namespace: string
+  cluster_name: string
+  severity: Severity
+  cvss: number
+  epss_probability: number
+  is_kev: boolean | null
+  images: ImpactAnalysisImage[]
+  findings: ImpactAnalysisFinding[]
+  transmitted: Record<string, unknown>
+  context_chars: number
+  max_context_chars: number
+}
+
+/** AI-generated text sections; always rendered as plain text. */
+export interface ImpactAnalysisSections {
+  summary: string
+  impacts: string[]
+  prerequisites: string[]
+  recommendations: string[]
+  open_questions: string[]
+}
+
+export interface ImpactAnalysisResult extends ImpactAnalysisPreview {
+  analysis: ImpactAnalysisSections
+  duration_ms: number
 }
 
 export interface EscalationContext {

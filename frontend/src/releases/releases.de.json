@@ -5,6 +5,11 @@
       "date": "2026-12-11",
       "items": [
         {
+          "id": "lightspeed-impact",
+          "kind": "feature",
+          "text": "Wenn OpenShift Lightspeed aktiviert ist, können Sie die möglichen Auswirkungen einer CVE pro Deployment einschätzen lassen. Vor dem Senden sehen Sie die Befunde aller betroffenen Images."
+        },
+        {
           "id": "platform-image-responsibility",
           "kind": "feature",
           "text": "Das Security-Team kann einzelne Deployment-Images dem Plattformteam zuordnen. Behebungen für Plattform und Anwendung lassen sich auch bei derselben CVE im selben Namespace getrennt verfolgen."

@@ -104,6 +104,14 @@
       "title": "CVE-Daten und Bewertung",
       "entries": [
         {
+          "id": "lightspeed-impact",
+          "question": "Was kann Lightspeed über die Auswirkungen einer CVE sagen?",
+          "answer": [
+            "Wenn die Funktion aktiviert ist, wählen Sie in der CVE-Detailansicht für ein betroffenes Deployment „Mit Lightspeed analysieren“. Prüfen Sie die Vorschau. Erst nach Ihrer Bestätigung sendet der Hub die CVE-Daten und Paketbefunde mit neutralen Image-Kürzeln an Lightspeed.",
+            "Die KI nennt mögliche Folgen und nächste Prüfschritte. Ein Scan belegt weder die tatsächliche Nutzung noch die Erreichbarkeit einer Schwachstelle. Die Analyse ändert keine Behebungen oder Risikoakzeptanzen. Der Manager speichert das Ergebnis nicht. Für Lightspeed und den Modellanbieter gelten eigene Aufbewahrungsregeln."
+          ]
+        },
+        {
           "id": "severity-source",
           "question": "Woher stammen Schweregrad und CVSS-Wert?",
           "answer": [

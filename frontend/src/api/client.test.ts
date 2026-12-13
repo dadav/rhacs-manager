@@ -117,6 +117,18 @@ describe('api client', () => {
     expect(new Headers(init.headers).get('Accept-Language')).toBeTruthy()
   })
 
+  it('POST passes an AbortSignal through with the JSON body', async () => {
+    const mockResponse = { ok: true, status: 200, json: () => Promise.resolve({}) }
+    vi.mocked(globalThis.fetch).mockResolvedValue(mockResponse as Response)
+    const controller = new AbortController()
+
+    await api.post('/cves/CVE-1/impact-analysis', { deployment_id: 'd' }, { signal: controller.signal })
+    const init = vi.mocked(globalThis.fetch).mock.calls[0][1] as RequestInit
+    expect(init.signal).toBe(controller.signal)
+    expect(init.method).toBe('POST')
+    expect(init.body).toBe('{"deployment_id":"d"}')
+  })
+
   it('merges custom headers with the defaults instead of replacing them', async () => {
     const mockResponse = { ok: true, status: 200, json: () => Promise.resolve({}) }
     vi.mocked(globalThis.fetch).mockResolvedValue(mockResponse as Response)

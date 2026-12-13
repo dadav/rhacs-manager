@@ -1,4 +1,5 @@
-import { Card, CardBody, CardTitle, Tooltip } from '@patternfly/react-core'
+import { useState } from 'react'
+import { Button, Card, CardBody, CardTitle, Tooltip } from '@patternfly/react-core'
 import { Table, Thead, Tbody, Tr, Th, Td } from '@patternfly/react-table'
 import { BanIcon, ShieldAltIcon, WrenchIcon } from '@patternfly/react-icons'
 import { useTranslation } from 'react-i18next'
@@ -9,6 +10,7 @@ import { formatDate } from '../utils/format'
 import { BRAND_BLUE, STATUS_COLORS } from '../tokens'
 import { type AffectedDeployment, RiskStatus } from '../types'
 import { FilteredListEmptyState, FilteredListPagination, FilteredListToolbar } from './common/FilteredListControls'
+import { ImpactAnalysisModal } from './ImpactAnalysisModal'
 
 // Small per-deployment coverage indicators: a CVE-level risk acceptance,
 // remediation, or false-positive may only cover a subset of the affected
@@ -76,9 +78,17 @@ function deploymentFixesUrl(d: { deployment_id: string; deployment_name: string;
   return `/vulnerabilities?${q.toString()}`;
 }
 
-export function CveAffectedDeployments({ deployments }: { deployments: AffectedDeployment[] }) {
+export function CveAffectedDeployments({ deployments, cveId, lightspeedEnabled = false }: {
+  deployments: AffectedDeployment[]
+  cveId: string
+  /** Offer the OpenShift Lightspeed impact analysis per deployment (ADR 0014). */
+  lightspeedEnabled?: boolean
+}) {
   const { t, i18n } = useTranslation()
-  const { scopeSearchString } = useScope()
+  const { scopeSearchString, scopeParams } = useScope()
+  // The modal belongs to the scope it was opened in; a scope change unmounts it and aborts the request.
+  const scopeKey = `${scopeParams.cluster ?? ''}|${scopeParams.namespace ?? ''}`
+  const [analysisTarget, setAnalysisTarget] = useState<{ deployment: AffectedDeployment; scopeKey: string } | null>(null)
   const scopedLink = (to: string) => buildScopedTo(to, scopeSearchString)
   const list = useFilteredPagination(deployments, deployment => [deployment.deployment_name, deployment.namespace, deployment.cluster_name, deployment.image_name])
   if (!deployments.length) return null
@@ -97,8 +107,9 @@ export function CveAffectedDeployments({ deployments }: { deployments: AffectedD
               <Th width={20}>{t('cves.deploymentName')}</Th>
               <Th width={15}>{t('cves.namespace')}</Th>
               <Th width={10}>{t('cves.cluster')}</Th>
-              <Th width={40}>{t('cves.imageName')}</Th>
+              <Th width={lightspeedEnabled ? 25 : 40}>{t('cves.imageName')}</Th>
               <Th width={15}>{t('cves.firstSeen')}</Th>
+              {lightspeedEnabled && <Th width={15} screenReaderText={t('impactAnalysis.actionColumn')} />}
             </Tr>
           </Thead>
           <Tbody>
@@ -174,13 +185,34 @@ export function CveAffectedDeployments({ deployments }: { deployments: AffectedD
                 >
                   {formatDate(d.first_seen, i18n.language)}
                 </Td>
+                {lightspeedEnabled && (
+                  <Td dataLabel={t('impactAnalysis.actionColumn')} style={{ fontSize: 11 }}>
+                    <Button
+                      variant="link"
+                      isInline
+                      size="sm"
+                      aria-label={t('impactAnalysis.actionLabel', { deployment: d.deployment_name })}
+                      onClick={() => setAnalysisTarget({ deployment: d, scopeKey })}
+                    >
+                      {t('impactAnalysis.action')}
+                    </Button>
+                  </Td>
+                )}
               </Tr>
             ))}
-            {!list.filteredCount && <FilteredListEmptyState colSpan={5} onClear={() => list.setSearch('')} />}
+            {!list.filteredCount && <FilteredListEmptyState colSpan={lightspeedEnabled ? 6 : 5} onClear={() => list.setSearch('')} />}
           </Tbody>
         </Table>
       </CardBody>
       {list.filteredCount > list.perPage && <CardBody><FilteredListPagination list={list} id="cve-deployments" label={title} position="bottom" /></CardBody>}
+      {lightspeedEnabled && analysisTarget && analysisTarget.scopeKey === scopeKey && (
+        <ImpactAnalysisModal
+          cveId={cveId}
+          deployment={analysisTarget.deployment}
+          scope={{ cluster: scopeParams.cluster, namespace: scopeParams.namespace }}
+          onClose={() => setAnalysisTarget(null)}
+        />
+      )}
     </Card>
   )
 }

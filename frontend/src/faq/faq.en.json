@@ -104,6 +104,14 @@
       "title": "CVE data and ratings",
       "entries": [
         {
+          "id": "lightspeed-impact",
+          "question": "What can Lightspeed tell me about the impact of a CVE?",
+          "answer": [
+            "If enabled, select Analyze with Lightspeed for an affected deployment on the CVE detail page. Review the preview. Only after you confirm does the hub send CVE data and package findings with neutral image labels to Lightspeed.",
+            "The AI suggests possible consequences and checks. A scan does not prove that vulnerable code runs or is reachable. Analysis does not change remediations or risk acceptances. The manager does not store the result. Lightspeed and the model provider have separate retention policies."
+          ]
+        },
+        {
           "id": "severity-source",
           "question": "Where do severity and CVSS come from?",
           "answer": [

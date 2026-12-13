@@ -215,6 +215,20 @@ async def test_get_cve_detail_returns_data(sec_team_client: httpx.AsyncClient, p
     assert data["cve_id"] == "CVE-2024-0001"
     assert "affected_deployments_list" in data
     assert "components" in data
+    assert data["lightspeed_enabled"] is False
+
+
+async def test_get_cve_detail_reports_lightspeed_enabled(sec_team_client, patch_sx, mock_app_db, monkeypatch):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "lightspeed_enabled", True)
+    patch_sx.get_cve_detail.return_value = _make_cve_detail_row()
+    patch_sx.list_namespaces.return_value = [{"namespace": "default", "cluster_name": "cluster-a"}]
+    patch_sx.get_affected_deployments.return_value = []
+    patch_sx.get_affected_components_with_origin.return_value = []
+    resp = await sec_team_client.get("/api/cves/CVE-2024-0001")
+    assert resp.status_code == 200
+    assert resp.json()["lightspeed_enabled"] is True
 
 
 async def test_get_cve_detail_team_member_no_namespaces(app, patch_sx, mock_app_db):

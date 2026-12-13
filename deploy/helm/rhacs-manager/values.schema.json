@@ -1907,6 +1907,59 @@
       "title": "global",
       "type": "object"
     },
+    "lightspeed": {
+      "additionalProperties": false,
+      "description": "CVE impact analysis with OpenShift Lightspeed (hub mode only, ADR 0014). Only the hub\nbackend deployment calls Lightspeed; worker and spokes get no Lightspeed access.",
+      "properties": {
+        "baseUrl": {
+          "default": "",
+          "description": "HTTPS base URL of the Lightspeed service, for example\nhttps://lightspeed-app-server.openshift-lightspeed.svc:8443. Required when enabled.",
+          "pattern": "^(https://[^/?#\\s]+(/[^?#\\s]*)?)?$",
+          "title": "baseUrl",
+          "type": "string"
+        },
+        "caBundleConfigMap": {
+          "default": "",
+          "description": "Existing ConfigMap in the release namespace with the PEM CA bundle that signed the\nLightspeed TLS certificate. Empty uses the system trust store of the backend image.",
+          "title": "caBundleConfigMap",
+          "type": "string"
+        },
+        "caBundleKey": {
+          "default": "ca-bundle.crt",
+          "description": "Key of the CA bundle inside caBundleConfigMap (service-ca.crt for an OpenShift\nservice CA injected ConfigMap).",
+          "title": "caBundleKey",
+          "type": "string"
+        },
+        "enabled": {
+          "default": false,
+          "description": "Enable the \"Analyze with Lightspeed\" action. Off by default; when off, no extra\nServiceAccount, RBAC, volume or setting is rendered.",
+          "title": "enabled",
+          "type": "boolean"
+        },
+        "queryClusterRole": {
+          "default": "",
+          "description": "Installed ClusterRole that allows Lightspeed queries (verify the name on your\ncluster, for example ols-user or lightspeed-operator-query-access). When set, the\nchart binds it to serviceAccountName. Empty means the binding is managed outside the chart.",
+          "title": "queryClusterRole",
+          "type": "string"
+        },
+        "serviceAccountName": {
+          "default": "rhacs-manager-lightspeed-client",
+          "description": "Dedicated ServiceAccount of the hub backend deployment while the integration is\nenabled. The worker keeps backend.serviceAccountName.",
+          "title": "serviceAccountName",
+          "type": "string"
+        },
+        "timeoutSeconds": {
+          "default": 90,
+          "description": "Timeout for one Lightspeed query in seconds. Must be lower than proxyTimeoutSeconds\non the hub and on every spoke.",
+          "minimum": 1,
+          "title": "timeoutSeconds",
+          "type": "integer"
+        }
+      },
+      "required": [],
+      "title": "lightspeed",
+      "type": "object"
+    },
     "mcp": {
       "additionalProperties": false,
       "description": "Optional MCP server for OpenShift Lightspeed integration (hub mode only).",

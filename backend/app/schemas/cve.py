@@ -148,6 +148,8 @@ class ContactLocation(BaseModel):
 
 
 class CveDetail(CveListItem):
+    # True when the OpenShift Lightspeed impact analysis is configured (ADR 0014).
+    lightspeed_enabled: bool = False
     first_system_occurrence: datetime | None = None
     affected_deployments_list: list[AffectedDeployment] = []
     components: list[AffectedComponent] = []

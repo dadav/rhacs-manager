@@ -82,6 +82,14 @@ The normal workflow starts in **Vulnerabilities**.
 
 **Show remediated** also lists CVEs no longer reported anywhere in your selected scope when a resolved (or legacy verified) remediation exists in a namespace and cluster you can see. These rows have a grey FIX badge and no affected deployment count or first-seen date. They bypass score thresholds and suppression; CVEs still reported below the thresholds are not considered fixed. Their links reopen the CVE detail page.
 
+### Check the impact on one deployment
+
+If the administrator has enabled the integration, select **Analyze with Lightspeed** on an affected deployment. Review the findings before you confirm. Opening the preview does not contact Lightspeed. The hub checks your access and the current findings again when you submit. The analysis covers all affected images of this deployment, not just the image in the selected row.
+
+The hub sends CVE details, scores, package and fix versions and neutral image labels. The mapping to actual image names stays in the manager. Compare the RHACS findings with the separate AI assessment and verify its recommendations. A scan does not prove that the application uses a vulnerable code path or that it is reachable. No remediation or risk acceptance changes automatically.
+
+Copy the result before closing if you need it later. Closing the dialog or changing scope discards the result and stops waiting for pending requests. This cannot recall data already sent. Retrying starts a new query. See [Lightspeed configuration and data handling](configuration.md#openshift-lightspeed-impact-analysis).
+
 ### Workflow status
 
 The **Workflow Status** card on the CVE detail page judges the CVE for the cluster and namespace selected in the sidebar, or for every namespace you can see when nothing is selected. The **Resolved** step is only reached when every affected deployment listed for that scope is covered by an approved risk acceptance or a completed remediation (`resolved`, `wont_fix`, or legacy `verified`).

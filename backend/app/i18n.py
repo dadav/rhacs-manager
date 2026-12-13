@@ -82,6 +82,44 @@ MESSAGES: dict[str, dict[str, str]] = {
         "de": "Diese CVE wurde im ausgewählten Scope nicht gefunden.",
         "en": "This CVE was not found in the selected scope.",
     },
+    "impact_analysis_not_affected": {
+        "de": "Dieses Deployment ist im ausgewählten Scope nicht oder nicht mehr von dieser CVE betroffen.",
+        "en": "This deployment is not, or no longer, affected by this CVE in the selected scope.",
+    },
+    "lightspeed_disabled": {
+        "de": "Die Analyse mit OpenShift Lightspeed ist nicht aktiviert.",
+        "en": "The OpenShift Lightspeed analysis is not enabled.",
+    },
+    "lightspeed_configuration_error": {
+        "de": (
+            "Die Anbindung an OpenShift Lightspeed ist nicht korrekt konfiguriert. "
+            "Bitte wenden Sie sich an den Betrieb."
+        ),
+        "en": "The OpenShift Lightspeed connection is not configured correctly. Please contact the operations team.",
+    },
+    "lightspeed_context_too_large": {
+        "de": (
+            "Die Befunde sind zu umfangreich für eine Analyse mit OpenShift Lightspeed. "
+            "Es wurde kein gekürztes Ergebnis erzeugt."
+        ),
+        "en": "The findings are too large for an OpenShift Lightspeed analysis. No truncated result was produced.",
+    },
+    "lightspeed_timeout": {
+        "de": "OpenShift Lightspeed hat nicht rechtzeitig geantwortet. Bitte versuchen Sie es später erneut.",
+        "en": "OpenShift Lightspeed did not respond in time. Please try again later.",
+    },
+    "lightspeed_unreachable": {
+        "de": "OpenShift Lightspeed ist nicht erreichbar.",
+        "en": "OpenShift Lightspeed is not reachable.",
+    },
+    "lightspeed_invalid_response": {
+        "de": "OpenShift Lightspeed hat keine verwertbare Antwort geliefert. Bitte analysieren Sie erneut.",
+        "en": "OpenShift Lightspeed did not return a usable answer. Please run the analysis again.",
+    },
+    "lightspeed_upstream_error": {
+        "de": "OpenShift Lightspeed hat die Anfrage mit einem Fehler beantwortet.",
+        "en": "OpenShift Lightspeed answered the request with an error.",
+    },
     "presence_entity_not_found": {"de": "Eintrag nicht gefunden", "en": "Entry not found"},
     "user_not_found": {"de": "Benutzer nicht gefunden", "en": "User not found"},
     "notification_category_unknown": {

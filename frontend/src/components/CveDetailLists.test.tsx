@@ -27,7 +27,7 @@ function renderLists() {
     <MemoryRouter initialEntries={['/?cluster=eu&ns=team&ignore_thresholds=1']}>
       <CveFixGuidance placements={placements} components={[]} />
       <CveEscalationStatus locations={locations} />
-      <CveAffectedDeployments deployments={deployments} />
+      <CveAffectedDeployments deployments={deployments} cveId="CVE-2024-0001" />
     </MemoryRouter>,
   )
 }
@@ -103,7 +103,7 @@ describe('CVE detail lists', () => {
   })
 
   it.each(['app-44', 'team-44', 'cluster-44', 'image-44:'])('retains deployment search by %s', value => {
-    render(<MemoryRouter><CveAffectedDeployments deployments={deployments} /></MemoryRouter>)
+    render(<MemoryRouter><CveAffectedDeployments deployments={deployments} cveId="CVE-2024-0001" /></MemoryRouter>)
     search('Affected Deployments', value)
     expect(rows('Affected Deployments')).toHaveLength(1)
     expect(screen.getByText('app-44')).toBeInTheDocument()

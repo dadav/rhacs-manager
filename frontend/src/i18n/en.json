@@ -1395,5 +1395,86 @@
         "unknown": "No ransomware information from RHACS scans. Unknown does not mean safe."
       }
     }
+  },
+  "impactAnalysis": {
+    "action": "Analyze with Lightspeed",
+    "actionLabel": "Analyze the impact on {{deployment}} with Lightspeed",
+    "actionColumn": "AI analysis",
+    "title": "Analyze CVE impact with OpenShift Lightspeed",
+    "description": "Lightspeed assesses possible impacts, prerequisites and next steps from the RHACS findings of this one deployment. Lightspeed does not access the cluster. The data is sent only after you confirm.",
+    "context": {
+      "cve": "CVE",
+      "deployment": "Deployment",
+      "cluster": "Cluster",
+      "namespace": "Namespace"
+    },
+    "steps": {
+      "label": "Analysis steps",
+      "selected": "Deployment selected",
+      "findings": "Determine images and components",
+      "analysis": "Lightspeed analysis",
+      "result": "Result"
+    },
+    "stepState": {
+      "done": "completed",
+      "running": "running",
+      "waiting": "waiting for your confirmation",
+      "pending": "pending",
+      "failed": "failed",
+      "cancelled": "cancelled"
+    },
+    "status": {
+      "loadingFindings": "Determining the images and components of this deployment.",
+      "previewFailed": "The RHACS findings for this deployment could not be determined.",
+      "ready": "Preview ready. Review the transmitted data and start the analysis.",
+      "running": "Lightspeed is analyzing the findings. This can take a few minutes.",
+      "done": "Analysis completed.",
+      "failed": "The analysis failed.",
+      "cancelled": "The analysis was cancelled."
+    },
+    "previewErrorTitle": "Findings unavailable",
+    "errorTitle": "Analysis failed",
+    "cancelled": "The analysis was cancelled. A result that arrives later is discarded.",
+    "facts": {
+      "title": "RHACS findings (evidence)",
+      "hint": "These details come from RHACS scans. A scan does not prove that a component is used or reachable at runtime.",
+      "imagesTable": "Affected images of this deployment",
+      "componentsTable": "Affected components of this deployment",
+      "label": "Label",
+      "image": "Image",
+      "component": "Component",
+      "version": "Version",
+      "fixedBy": "Fixed in",
+      "notFixable": "No known fix",
+      "cvss": "CVSS",
+      "epss": "EPSS"
+    },
+    "transmitted": {
+      "toggle": "Show transmitted data",
+      "hint": "Exactly this data is sent to Lightspeed. Deployment, cluster, namespace, registry and image names are not transmitted. Images appear only as neutral labels.",
+      "json": "Data transmitted to Lightspeed (JSON)",
+      "size": "Size: {{size}} of at most {{limit}} characters"
+    },
+    "retention": "Lightspeed and the connected model provider process and retain the request under their own rules. RHACS Manager stores neither the request nor the result.",
+    "ai": {
+      "title": "AI assessment by Lightspeed",
+      "disclaimerTitle": "AI-generated assessment",
+      "disclaimer": "This text is an automatically generated assessment and can be wrong or incomplete. Verify every statement before you act. Risk rating, remediations and risk acceptances stay unchanged.",
+      "summary": "Summary",
+      "impacts": "Possible impacts",
+      "prerequisites": "Prerequisites for exploitation",
+      "recommendations": "Recommended next steps",
+      "openQuestions": "Open checks",
+      "empty": "No details",
+      "duration": "Duration: {{seconds}} s"
+    },
+    "actions": {
+      "send": "Send data and analyze",
+      "cancel": "Cancel analysis",
+      "retry": "Analyze again",
+      "copy": "Copy result",
+      "copied": "Result copied to the clipboard.",
+      "copyFailed": "Copy not possible."
+    }
   }
 }

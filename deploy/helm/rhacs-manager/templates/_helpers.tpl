@@ -257,3 +257,19 @@ spec:
     {{- toYaml . | nindent 4 }}
   {{- end }}
 {{- end -}}
+
+{{/*
+Fail the render on an unusable Lightspeed configuration instead of deploying a broken
+integration. Only called when lightspeed.enabled is true in hub mode.
+*/}}
+{{- define "rhacs-manager.lightspeedValidate" -}}
+{{- if not (hasPrefix "https://" .Values.lightspeed.baseUrl) }}
+{{- fail "lightspeed.baseUrl must be an https:// URL when lightspeed.enabled is true" }}
+{{- end }}
+{{- if ge (int .Values.lightspeed.timeoutSeconds) (int .Values.proxyTimeoutSeconds) }}
+{{- fail "lightspeed.timeoutSeconds must be lower than proxyTimeoutSeconds" }}
+{{- end }}
+{{- if eq .Values.lightspeed.serviceAccountName .Values.backend.serviceAccountName }}
+{{- fail "lightspeed.serviceAccountName must differ from backend.serviceAccountName so the worker gets no Lightspeed access" }}
+{{- end }}
+{{- end -}}

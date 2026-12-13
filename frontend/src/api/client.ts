@@ -44,8 +44,8 @@ async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
 export const api = {
   /** `init` is optional and passes e.g. a TanStack Query AbortSignal through to fetch. */
   get: <T>(path: string, init?: RequestInit) => apiFetch<T>(path, init),
-  post: <T>(path: string, body?: unknown) =>
-    apiFetch<T>(path, { method: 'POST', body: body !== undefined ? JSON.stringify(body) : undefined }),
+  post: <T>(path: string, body?: unknown, init?: RequestInit) =>
+    apiFetch<T>(path, { ...init, method: 'POST', body: body !== undefined ? JSON.stringify(body) : undefined }),
   patch: <T>(path: string, body?: unknown) =>
     apiFetch<T>(path, { method: 'PATCH', body: body !== undefined ? JSON.stringify(body) : undefined }),
   put: <T>(path: string, body?: unknown) =>

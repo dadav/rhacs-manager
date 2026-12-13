@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime
 from uuid import UUID
 
@@ -7,8 +8,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from ..auth.middleware import CurrentUser, get_current_user, require_sec_team
+from ..config import settings as app_settings
 from ..deps import get_app_db, get_stackrox_db
-from ..i18n import ApiError
+from ..i18n import ApiError, get_language
 from ..mail import service as mail_svc
 from ..models.cve_comment import CveComment
 from ..models.cve_priority import CvePriority
@@ -37,7 +39,8 @@ from ..schemas.cve import (
 )
 from ..schemas.cve_alias import CveAliasesResponse, CveAliasesUpdate
 from ..schemas.fix_rollup import FixRollupResponse
-from ..services import comment_service
+from ..schemas.impact_analysis import ImpactAnalysisPreview, ImpactAnalysisRequest, ImpactAnalysisResult
+from ..services import comment_service, lightspeed_service
 from ..services import responsibility_service as rsp
 from ..services.audit_service import log_action
 from ..services.comment_content import enrich_segments
@@ -52,11 +55,14 @@ from ..services.cve_filter_service import (
 )
 from ..services.escalation_rules import escalation_locations, level_deadlines, pick_matching_rule
 from ..services.fix_rollup_service import build_fix_rollup
+from ..services.impact_analysis_service import ImpactContext, build_impact_context
 from ..services.risk_acceptance_service import deployment_covered_by_scope, user_can_access_ra
 from ..stackrox import queries as sx
 from ..stackrox.decoder import decode_cve_protobuf
 from ..stackrox.vuln_origin import origin_name, origin_names
 from ._scope import narrow_namespaces
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/cves", tags=["cves"])
 
@@ -624,8 +630,6 @@ async def get_cve(
             {(d["namespace"], d["cluster_name"]) for d in deployments if d.get("namespace") and d.get("cluster_name")}
         )
         if ns_cluster_pairs:
-            from ..config import settings as app_settings
-
             contact_result = await app_db.execute(
                 select(NamespaceContact).where(
                     tuple_(
@@ -720,6 +724,7 @@ async def get_cve(
         published_on=cve_data.get("published_on"),
         fix_available_since=cve_data.get("fix_available_since"),
         first_system_occurrence=first_system_occurrence,
+        lightspeed_enabled=app_settings.lightspeed_enabled,
         operating_system=cve_data.get("operating_system"),
         origins=[VulnOrigin(name) for name in origin_names(cve_data.get("origin_codes"))],
         component_placements=[ComponentPlacement(**p) for p in component_placements],
@@ -972,6 +977,76 @@ async def get_cve_deployments(
         )
         for d in deployments
     ]
+
+
+async def _impact_context(
+    cve_id: str,
+    deployment_id: UUID,
+    cluster: str | None,
+    namespace: str | None,
+    current_user: CurrentUser,
+    sx_db: AsyncSession,
+) -> ImpactContext:
+    """Findings of one deployment, rechecked against current access, scope and StackRox state.
+
+    Every rejection happens here, before Lightspeed is called. An empty result
+    covers missing access, a deployment outside the selected scope, a foreign
+    deployment id and a CVE the deployment no longer carries.
+    """
+    if not app_settings.lightspeed_enabled:
+        raise ApiError(404, "lightspeed_disabled")
+    ns = await _visible_detail_pairs(current_user, sx_db, cluster, namespace)
+    rows = await sx.get_deployment_cve_findings(sx_db, cve_id, str(deployment_id), ns) if ns else []
+    if not rows:
+        raise ApiError(404, "impact_analysis_not_affected")
+    signal = (await require_threat_signals()).get(cve_id)
+    deployment_pair = [(rows[0]["namespace"], rows[0]["cluster_name"])]
+    proto_row = await sx.get_cve_protobuf_data(sx_db, cve_id, deployment_pair)
+    description = None
+    if proto_row and proto_row.get("serialized"):
+        description = decode_cve_protobuf(proto_row["serialized"]).get("summary")
+    return build_impact_context(cve_id, rows, description=description, is_kev=signal.is_kev)
+
+
+@router.get("/{cve_id}/impact-analysis/preview", response_model=ImpactAnalysisPreview)
+async def preview_impact_analysis(
+    cve_id: str,
+    deployment_id: UUID = Query(...),
+    cluster: str | None = Query(None),
+    namespace: str | None = Query(None),
+    current_user: CurrentUser = Depends(get_current_user),
+    sx_db: AsyncSession = Depends(get_stackrox_db),
+) -> ImpactAnalysisPreview:
+    """Exactly the data a confirmed analysis would send, without calling Lightspeed."""
+    context = await _impact_context(cve_id, deployment_id, cluster, namespace, current_user, sx_db)
+    return context.preview
+
+
+@router.post("/{cve_id}/impact-analysis", response_model=ImpactAnalysisResult)
+async def run_impact_analysis(
+    cve_id: str,
+    body: ImpactAnalysisRequest,
+    cluster: str | None = Query(None),
+    namespace: str | None = Query(None),
+    current_user: CurrentUser = Depends(get_current_user),
+    sx_db: AsyncSession = Depends(get_stackrox_db),
+) -> ImpactAnalysisResult:
+    """Run one Lightspeed analysis for one deployment; nothing is persisted (ADR 0014)."""
+    context = await _impact_context(cve_id, body.deployment_id, cluster, namespace, current_user, sx_db)
+    await sx_db.close()
+    logger.info(
+        "Lightspeed impact analysis requested",
+        extra={
+            "event": "impact_analysis",
+            "cve_id": cve_id,
+            "user_id": current_user.id,
+            "images": len(context.preview.images),
+            "findings": len(context.preview.findings),
+            "context_chars": context.preview.context_chars,
+        },
+    )
+    analysis, duration_ms = await lightspeed_service.analyze(context.payload, language=get_language())
+    return ImpactAnalysisResult(**context.preview.model_dump(), analysis=analysis, duration_ms=duration_ms)
 
 
 @router.put("/{cve_id}/aliases", response_model=CveAliasesResponse)

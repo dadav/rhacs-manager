@@ -2250,3 +2250,56 @@ mcp:
     stringData:
       # REQUIRED when create is true: must match a backend SPOKE_API_KEYS entry
       MCP_API_KEY: ""
+
+# @schema
+# type: object
+# additionalProperties: false
+# @schema
+# -- CVE impact analysis with OpenShift Lightspeed (hub mode only, ADR 0014). Only the hub
+# backend deployment calls Lightspeed; worker and spokes get no Lightspeed access.
+lightspeed:
+  # @schema
+  # type: boolean
+  # @schema
+  # -- Enable the "Analyze with Lightspeed" action. Off by default; when off, no extra
+  # ServiceAccount, RBAC, volume or setting is rendered.
+  enabled: false
+  # @schema
+  # type: string
+  # pattern: ^(https://[^/?#\s]+(/[^?#\s]*)?)?$
+  # @schema
+  # -- HTTPS base URL of the Lightspeed service, for example
+  # https://lightspeed-app-server.openshift-lightspeed.svc:8443. Required when enabled.
+  baseUrl: ""
+  # @schema
+  # type: integer
+  # minimum: 1
+  # @schema
+  # -- Timeout for one Lightspeed query in seconds. Must be lower than proxyTimeoutSeconds
+  # on the hub and on every spoke.
+  timeoutSeconds: 90
+  # @schema
+  # type: string
+  # @schema
+  # -- Existing ConfigMap in the release namespace with the PEM CA bundle that signed the
+  # Lightspeed TLS certificate. Empty uses the system trust store of the backend image.
+  caBundleConfigMap: ""
+  # @schema
+  # type: string
+  # @schema
+  # -- Key of the CA bundle inside caBundleConfigMap (service-ca.crt for an OpenShift
+  # service CA injected ConfigMap).
+  caBundleKey: ca-bundle.crt
+  # @schema
+  # type: string
+  # @schema
+  # -- Dedicated ServiceAccount of the hub backend deployment while the integration is
+  # enabled. The worker keeps backend.serviceAccountName.
+  serviceAccountName: rhacs-manager-lightspeed-client
+  # @schema
+  # type: string
+  # @schema
+  # -- Installed ClusterRole that allows Lightspeed queries (verify the name on your
+  # cluster, for example ols-user or lightspeed-operator-query-access). When set, the
+  # chart binds it to serviceAccountName. Empty means the binding is managed outside the chart.
+  queryClusterRole: ""

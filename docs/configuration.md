@@ -157,6 +157,30 @@ The Helm chart runs the backend image as two deployments split by this flag:
 
 If escalation, digest, expiry, or auto-resolution behavior is missing in a cluster, confirm the **worker** deployment is running, not just the backend. The config default of `true` exists only for the single-process local dev workflow (`just dev`).
 
+## OpenShift Lightspeed impact analysis
+
+This optional hub feature is separate from the MCP server. The hub backend sends one request to `POST /v1/query` after a user confirms an analysis. Spokes use the hub API and need no Lightspeed credentials. The feature is off by default.
+
+Before enabling it, verify that the selected Lightspeed service and its model provider are approved for vulnerability and package data. Disable cluster introspection and all additional tools, including MCP, for this integration on the Lightspeed side. Do not enable analysis if you cannot enforce this restriction. Review prompt and response retention with both operators. The manager does not persist results, but this does not control upstream logs or retention.
+
+Example hub values (replace the endpoint and CA with those of your installation):
+
+```yaml
+lightspeed:
+  enabled: true
+  baseUrl: https://lightspeed-app-server.openshift-lightspeed.svc:8443
+  timeoutSeconds: 90
+  caBundleConfigMap: lightspeed-service-ca
+  caBundleKey: service-ca.crt
+  serviceAccountName: rhacs-manager-lightspeed-client
+  queryClusterRole: ""
+```
+
+- Use an HTTPS base URL without `/v1/query`. Leave `caBundleConfigMap` empty to trust the backend system CAs, or provide a PEM bundle in the release namespace. Keep the query timeout below `proxyTimeoutSeconds` on the hub and every spoke, and check route and ingress timeouts too.
+- The chart assigns a dedicated service account and a rotating projected token to the hub backend only. The worker keeps its existing identity. Check the installed Lightspeed query role and grant only query access. Set `queryClusterRole` to the verified role name for a chart-managed binding or leave it empty and bind the account separately. Do not grant cluster read access.
+- Test with synthetic findings from both hub and spoke. Check TLS, token renewal, access isolation, response format and the absence of tool calls. Each query starts a new conversation and may incur provider charges. Check duration and error class in backend logs, not prompt content.
+- To roll back, set `lightspeed.enabled: false` and upgrade the hub release. Remove any separately managed role binding. No database migration is needed.
+
 ## Observability
 
 | Variable | Default | Description |

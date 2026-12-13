@@ -146,6 +146,57 @@ async def get_affected_deployments(
     return [dict(row._mapping) for row in result]
 
 
+async def get_deployment_cve_findings(
+    session: AsyncSession,
+    cve_id: str,
+    deployment_id: str,
+    namespaces: list[tuple[str, str]],
+) -> list[dict]:
+    """Per (image, component) findings of one CVE in exactly one visible deployment.
+
+    Rows from several feeds collapse into one row per image and component
+    (fixability OR-ed, fix version picked version-aware). Scores are the
+    scope-independent effective values from CVE_ROWS_CTE. An empty result means
+    the deployment is not visible in ``namespaces`` or no longer affected.
+    """
+    if not namespaces:
+        return []
+
+    ns_fragment, ns_params = _namespace_filter(namespaces)
+
+    sql = text(f"""
+        WITH {CVE_ROWS_CTE}
+        SELECT
+            d.id::text                      AS deployment_id,
+            d.name                          AS deployment_name,
+            d.namespace,
+            d.clustername                   AS cluster_name,
+            ic.image_id                     AS image_id,
+            ic.image_name_fullname          AS image_name,
+            comp.name                       AS component_name,
+            comp.version                    AS component_version,
+            BOOL_OR(COALESCE(ic.isfixable, false)) AS fixable,
+            MAX(ic.severity)                AS severity,
+            MAX(COALESCE(ic.cvss, 0))       AS cvss,
+            MAX(COALESCE(ic.cvebaseinfo_epss_epssprobability, 0)) AS epss_probability,
+            {FIXED_BY_CANDIDATES_SQL}
+        FROM deployments d
+        JOIN cve_rows ic ON ic.deployments_id = d.id
+        LEFT JOIN image_component_v2 comp ON comp.id = ic.componentid
+        WHERE {ns_fragment}
+          AND d.id = CAST(:deployment_id AS uuid)
+          AND ic.cvebaseinfo_cve = :cve_id
+        GROUP BY d.id, d.name, d.namespace, d.clustername, ic.image_id, ic.image_name_fullname,
+                 comp.name, comp.version
+        ORDER BY ic.image_name_fullname, ic.image_id, comp.name, comp.version
+    """)
+    result = await session.execute(
+        sql,
+        {"cve_id": cve_id, "deployment_id": deployment_id, **ns_params, **await effective_score_params()},
+    )
+    return [_row_with_fixed_by(row) for row in result]
+
+
 async def _fetch_affected_components(
     session: AsyncSession,
     cve_id: str,
