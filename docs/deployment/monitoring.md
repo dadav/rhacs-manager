@@ -112,6 +112,60 @@ The location labels are named `affected_cluster` and `affected_namespace` on pur
 
 The audit and duration series are cumulative totals recomputed from the database, exported as gauges. `increase()` treats them like counters, which holds while they only grow. When a value drops (a remediation is reopened, a record is deleted), Prometheus reads that as a counter reset and overstates `increase()` for windows that span the drop. For exact numbers over a period, compare two points in time with `x - x offset 30d` instead.
 
+### Grafana dashboard
+
+An importable dashboard **RHACS Manager · Business Overview** visualizes the whole catalog above: [rhacs-manager-dashboard.json](rhacs-manager-dashboard.json). It is a classic Grafana dashboard JSON that uses only built-in panels (stat, time series, bar gauge, table) and no plugins or alert rules.
+
+**Prerequisites**
+
+- Grafana with a Prometheus data source scoped to one RHACS Manager installation. The dashboard was tested with Grafana 12.3.1 and Prometheus 3.8.0.
+- Prometheus must scrape the worker business metrics port: `backend.monitoring.enabled` and `worker.metrics.enabled` are `true`, and the Prometheus namespace matches `worker.metrics.allowedNamespaceSelector` (see [Helm Configuration](#helm-configuration)).
+
+**Import**
+
+1. In Grafana open **Dashboards > New > Import** and upload the JSON file.
+2. Select the Prometheus data source that holds the business metrics. Every panel is bound to this data source at import time.
+3. Import once per data source. The dashboard has the fixed UID `rhacs-manager-business`; to import it a second time for another Prometheus, change the name and UID in the import dialog.
+
+The dashboard opens with the last 30 days and refreshes every 5 minutes, matching the `business_metrics` refresh interval.
+
+**Sections**
+
+| Section | Content |
+| --- | --- |
+| Overview | Visible and critical CVEs (org-wide), overdue remediations, active escalations, weekly active users, age of the business metrics (orange after 15 minutes) |
+| Vulnerability Landscape | CVEs by severity, critical CVEs, total vs. visible, change of visible critical CVEs over 30 days (`x - x offset 30d`), top 10 namespaces by visible CVEs, snapshot date |
+| Remediation & Risk Management | Remediations by status, escalations by level, overdue remediations per namespace, risk acceptances by status (global and per target pair), mean exposure vs. workflow time, exposure table per location, resolutions by `auto`/`manual` |
+| Adoption & Self-Service | Users by role, visited vs. acted, active users by role, namespaces with active teams, top 10 active namespaces, audit actions by role and by action |
+| Data Quality | Collapsed: age of the business metrics and of the daily CVE snapshot over time |
+
+**Filters**
+
+- **Cluster** and **Namespace** (multi-select, default All) filter every location panel by `affected_cluster` and `affected_namespace`. The namespace list depends on the selected clusters. The same namespace name on several clusters stays separate: location panels always group by cluster and namespace and label entries as `cluster / namespace`.
+- **Activity Window** (`1d`, `7d` default, `30d`) applies to the activity panels. **Weekly Active Users** always uses `7d`.
+- Panels marked **(org-wide)** ignore the Cluster and Namespace filters. Org-wide CVE counts come only from the deduplicated `affected_cluster="*"`, `affected_namespace="*"` series; location panels exclude those series. Never add per-namespace CVE or active-user values up: one CVE or user can count in several namespaces.
+- Risk acceptances with `mode=all` appear only in the global panel. The location panel counts target pairs, so one acceptance with three targets counts three times.
+
+!!! warning "Filters are not access control"
+    The Cluster and Namespace filters only narrow the view. Anyone with access to the data source or the dashboard can select every cluster and namespace or query Prometheus directly. Restrict access to the data source as described in [Who can read these numbers](#business-metrics).
+
+**Cumulative values**
+
+Durations, resolutions and audit actions are all-time totals recomputed from the app database, marked *cumulative* in the panel titles. Mean durations divide the aggregated `_sum` by the aggregated positive `_count` and are shown in days; resolutions are counted once, via `span="workflow"`. The dashboard does not apply `increase()` or `rate()` to these gauges (see the note on counter resets above).
+
+**Empty data**
+
+- Before the first successful refresh every panel shows *No data*. Gaps in the time series mean missing measurements; they are never filled with zeros.
+- Only label combinations that occur are exported, so a location without remediations, escalations or active users does not appear in the bar gauges and tables.
+- Single-value panels query the end of the selected time range, not the last available sample anywhere in that range. Totals show `0` for an empty selection only when the exporter reports a successful refresh (CVE totals: when a daily snapshot exists); otherwise they stay empty.
+- The 30-day change stays empty until Prometheus holds 30 days of data.
+
+**Retention and daily snapshots**
+
+- History in the dashboard starts with the first scrape and ends at the retention of the Prometheus behind the data source. The 30-day default range and the 30-day comparison need at least 30 days of retention; on OpenShift User Workload Monitoring it is set in the `user-workload-monitoring-config` ConfigMap.
+- CVE panels read the newest daily `cve_snapshots` rows, which the worker re-exports on every refresh. CVE lines therefore change once per day, after the daily snapshot job; **CVE Snapshot Date** shows which day the values belong to, and **CVE Snapshot Age** in Data Quality rises above two days when a daily run was missed.
+- CVE history from before the first scrape is only available in the app dashboard trend (`cve_snapshots`).
+
 ## Helm Configuration
 
 The Helm chart deploys two Prometheus Operator resources, both gated by `backend.monitoring.enabled` (default `true`):
