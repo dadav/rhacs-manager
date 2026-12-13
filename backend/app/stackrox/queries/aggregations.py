@@ -123,7 +123,7 @@ async def get_cves_per_namespace(
         FROM deduped d
         JOIN cluster_counts cc ON cc.namespace = d.namespace
         GROUP BY d.namespace
-        ORDER BY count DESC
+        ORDER BY count DESC, d.namespace COLLATE "C"
     """)
     result = await session.execute(
         sql,
@@ -382,7 +382,7 @@ async def get_epss_risk_matrix(
         {where_clause}
         GROUP BY ic.cvebaseinfo_cve
         {VISIBILITY_HAVING}
-        ORDER BY severity DESC, cvss DESC
+        ORDER BY severity DESC, cvss DESC, ic.cvebaseinfo_cve COLLATE "C"
     """)
     result = await session.execute(
         sql,

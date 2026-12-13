@@ -10,6 +10,7 @@ from ._common import (
     EFFECTIVE_THRESHOLD_PRUNE,
     FIXED_BY_CANDIDATES_SQL,
     ORIGINS_SQL,
+    RAW_CVE_ROWS_CTE,
     _namespace_filter,
     _row_with_fixed_by,
 )
@@ -21,6 +22,8 @@ async def get_cves_for_namespaces(
     min_cvss: float = 0.0,
     min_epss: float = 0.0,
     always_show_cve_ids: set[str] | None = None,
+    *,
+    include_age_origin: bool = False,
 ) -> list[dict]:
     """Core CVE query: returns CVEs visible in the given namespaces."""
     if not namespaces:
@@ -40,6 +43,7 @@ async def get_cves_for_namespaces(
             MAX(COALESCE(ic.impactscore, 0)) AS impact_score,
             NULLIF(MAX(COALESCE(comp.operatingsystem, '')), '') AS operating_system,
             MIN(ic.firstimageoccurrence)    AS first_seen,
+            {_cve_age_column(include_age_origin)}
             MIN(ic.cvebaseinfo_publishedon) AS published_on,
             MIN(ic.fixavailabletimestamp)   AS fix_available_since,
             COUNT(DISTINCT ic.image_id)     AS affected_images,
@@ -59,7 +63,7 @@ async def get_cves_for_namespaces(
             )
             OR ic.cvebaseinfo_cve = ANY(:always_show)
         )
-        ORDER BY severity DESC, cvss DESC
+        ORDER BY severity DESC, cvss DESC, ic.cvebaseinfo_cve COLLATE "C"
     """)
 
     result = await session.execute(
@@ -434,6 +438,8 @@ async def get_all_cves(
     min_cvss: float = 0.0,
     min_epss: float = 0.0,
     always_show_cve_ids: set[str] | None = None,
+    *,
+    include_age_origin: bool = False,
 ) -> list[dict]:
     """All CVEs across all namespaces — for sec team."""
     always_show = list(always_show_cve_ids or [])
@@ -442,24 +448,7 @@ async def get_all_cves(
 
     sql = text(f"""
         WITH {CVE_ROWS_CTE}
-        SELECT
-            ic.cvebaseinfo_cve              AS cve_id,
-            MAX(ic.severity)                AS severity,
-            MAX(COALESCE(ic.cvss, 0))       AS cvss,
-            MAX(COALESCE(ic.cvebaseinfo_epss_epssprobability, 0)) AS epss_probability,
-            MAX(COALESCE(ic.impactscore, 0)) AS impact_score,
-            NULLIF(MAX(COALESCE(comp.operatingsystem, '')), '') AS operating_system,
-            MIN(ic.firstimageoccurrence)    AS first_seen,
-            MIN(ic.cvebaseinfo_publishedon) AS published_on,
-            MIN(ic.fixavailabletimestamp)   AS fix_available_since,
-            COUNT(DISTINCT ic.image_id)     AS affected_images,
-            COUNT(DISTINCT ic.deployments_id) AS affected_deployments,
-            BOOL_OR(COALESCE(ic.isfixable, false)) AS fixable,
-            {FIXED_BY_CANDIDATES_SQL},
-            {ORIGINS_SQL}
-        FROM deployments d
-        JOIN cve_rows ic ON ic.deployments_id = d.id
-        LEFT JOIN image_component_v2 comp ON comp.id = ic.componentid
+        {_org_cve_aggregate("cve_rows", include_age_origin)}
         {prune_clause}
         GROUP BY ic.cvebaseinfo_cve
         HAVING (
@@ -469,10 +458,50 @@ async def get_all_cves(
             )
             OR ic.cvebaseinfo_cve = ANY(:always_show)
         )
-        ORDER BY severity DESC, cvss DESC
+        ORDER BY severity DESC, cvss DESC, ic.cvebaseinfo_cve COLLATE "C"
     """)
     result = await session.execute(
         sql, {"min_cvss": min_cvss, "min_epss": min_epss, "always_show": always_show, **await effective_score_params()}
+    )
+    return [_row_with_fixed_by(row) for row in result]
+
+
+def _cve_age_column(include_age_origin: bool) -> str:
+    if include_age_origin:
+        return "MIN(ic.firstimageoccurrence) AT TIME ZONE current_setting('TimeZone') AS age_origin,"
+    return ""
+
+
+def _org_cve_aggregate(source: str, include_age_origin: bool) -> str:
+    return f"""SELECT
+            ic.cvebaseinfo_cve              AS cve_id,
+            MAX(ic.severity)                AS severity,
+            MAX(COALESCE(ic.cvss, 0))       AS cvss,
+            MAX(COALESCE(ic.cvebaseinfo_epss_epssprobability, 0)) AS epss_probability,
+            MAX(COALESCE(ic.impactscore, 0)) AS impact_score,
+            NULLIF(MAX(COALESCE(comp.operatingsystem, '')), '') AS operating_system,
+            MIN(ic.firstimageoccurrence)    AS first_seen,
+            {_cve_age_column(include_age_origin)}
+            MIN(ic.cvebaseinfo_publishedon) AS published_on,
+            MIN(ic.fixavailabletimestamp)   AS fix_available_since,
+            COUNT(DISTINCT ic.image_id)     AS affected_images,
+            COUNT(DISTINCT ic.deployments_id) AS affected_deployments,
+            BOOL_OR(COALESCE(ic.isfixable, false)) AS fixable,
+            {FIXED_BY_CANDIDATES_SQL},
+            {ORIGINS_SQL}
+        FROM deployments d
+        JOIN {source} ic ON ic.deployments_id = d.id
+        LEFT JOIN image_component_v2 comp ON comp.id = ic.componentid"""
+
+
+async def get_ui_cve_facts(session: AsyncSession) -> list[dict]:
+    result = await session.execute(
+        text(f"""
+            WITH {RAW_CVE_ROWS_CTE}
+            {_org_cve_aggregate("cve_rows_raw", True)}
+            GROUP BY ic.cvebaseinfo_cve
+            ORDER BY ic.cvebaseinfo_cve COLLATE "C"
+        """)
     )
     return [_row_with_fixed_by(row) for row in result]
 

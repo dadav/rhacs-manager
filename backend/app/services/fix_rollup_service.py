@@ -17,6 +17,8 @@ from ..routers._scope import narrow_namespaces
 from ..schemas.cve import CveListItem, SeverityLevel
 from ..schemas.fix_rollup import FixRollupCve, FixRollupImage, FixRollupItem, FixRollupResponse
 from ..stackrox import queries as sx
+from ..stackrox import ui_snapshots
+from ..stackrox.queries.fix_rollup import get_component_page_facts
 from .cve_filter_service import fetch_filtered_cves
 from .version_compare import rank_versions
 
@@ -31,6 +33,28 @@ SORT_KEYS = (
     "affected_deployments",
     "component_name",
 )
+
+
+@dataclass
+class _ComponentSummary:
+    component_name: str
+    component_version: str
+    operating_system: str
+    total_cves: int = 0
+    fixable_cves: int = 0
+    prioritized_cves: int = 0
+    max_epss: float = 0
+    max_cvss: float = 0
+    affected_images: int = 0
+    affected_deployments: int = 0
+
+    @property
+    def key(self) -> tuple[str, str, str]:
+        return self.component_name, self.component_version, self.operating_system
+
+
+def _component_key(row) -> tuple[str, str, str]:
+    return row["component_name"], row["component_version"], row["operating_system"]
 
 
 @dataclass
@@ -66,7 +90,7 @@ def aggregate_component_rows(rows: list[dict], visible: dict[str, CveListItem]) 
         cve = visible.get(row["cve_id"])
         if cve is None:
             continue
-        key = (row["component_name"], row["component_version"], row["operating_system"])
+        key = _component_key(row)
         acc = by_component.get(key)
         if acc is None:
             acc = _ComponentAccumulator(*key)
@@ -122,15 +146,92 @@ def _to_item(acc: _ComponentAccumulator) -> FixRollupItem:
     )
 
 
-def sort_items(items: list[FixRollupItem], sort_by: str, sort_desc: bool) -> list[FixRollupItem]:
+def sort_items[T: (FixRollupItem, _ComponentSummary)](items: list[T], sort_by: str, sort_desc: bool) -> list[T]:
     """Components holding prioritized CVEs always come first (same rule as /cves)."""
     if sort_by not in SORT_KEYS:
         sort_by = "fixable_cves"
     # Stable multi-pass sort: tie-breakers first, primary key last.
-    items = sorted(items, key=lambda i: (i.component_name, i.component_version))
+    items = sorted(items, key=lambda i: (i.component_name, i.component_version, i.operating_system))
     items = sorted(items, key=lambda i: i.max_epss, reverse=True)
     items = sorted(items, key=lambda i: getattr(i, sort_by), reverse=sort_desc)
     return sorted(items, key=lambda i: i.prioritized_cves == 0)
+
+
+async def _component_page(
+    sx_db: AsyncSession,
+    visible: dict[str, CveListItem],
+    namespaces: list[tuple[str, str]] | None,
+    *,
+    image_id: str | None,
+    deployment_name: str | None,
+    deployment_id: str | None,
+    fixable_only: bool,
+    sort_by: str,
+    sort_desc: bool,
+    start: int,
+    page_size: int,
+    use_snapshot: bool,
+) -> tuple[list[FixRollupItem], int, int]:
+    scope = dict(image_id=image_id, deployment_name=deployment_name, deployment_id=deployment_id)
+    snapshot = ui_snapshots.get_snapshot(ui_snapshots.COMPONENTS) if use_snapshot else None
+    cve_ids = list(visible)
+    rows = snapshot.rows if snapshot else await get_component_page_facts(sx_db, cve_ids, namespaces, **scope)
+    summaries: dict[tuple[str, str, str], _ComponentSummary] = {}
+    mapped = set()
+    for row in rows:
+        cve = visible.get(row["cve_id"])
+        if cve is None:
+            continue
+        mapped.add(cve.cve_id)
+        key = _component_key(row)
+        if key not in summaries:
+            summaries[key] = _ComponentSummary(*key, max_epss=cve.epss_probability, max_cvss=cve.cvss)
+        summary = summaries[key]
+        summary.total_cves += 1
+        summary.fixable_cves += bool(row["fixable"])
+        summary.prioritized_cves += cve.has_priority
+        summary.max_epss = max(summary.max_epss, cve.epss_probability)
+        summary.max_cvss = max(summary.max_cvss, cve.cvss)
+    if fixable_only:
+        summaries = {key: summary for key, summary in summaries.items() if summary.fixable_cves}
+    if sort_by in ("affected_images", "affected_deployments") and summaries:
+        counts = await get_component_page_facts(sx_db, cve_ids, namespaces, count_locations=True, **scope)
+        for row in counts:
+            summary = summaries.get(_component_key(row))
+            if summary:
+                summary.affected_images = row["affected_images"]
+                summary.affected_deployments = row["affected_deployments"]
+    ordered = sort_items(list(summaries.values()), sort_by, sort_desc)
+    page_keys = [summary.key for summary in ordered[start : start + page_size]]
+    details = (
+        await get_component_page_facts(sx_db, cve_ids, namespaces, group_keys=page_keys, **scope) if page_keys else []
+    )
+    items = {
+        (item.component_name, item.component_version, item.operating_system): item
+        for item in aggregate_component_rows(details, visible)
+    }
+    if snapshot and (
+        not snapshot.is_fresh
+        or any(
+            key not in items
+            or items[key].total_cves != summaries[key].total_cves
+            or items[key].fixable_cves != summaries[key].fixable_cves
+            for key in page_keys
+        )
+    ):
+        return await _component_page(
+            sx_db,
+            visible,
+            namespaces,
+            **scope,
+            fixable_only=fixable_only,
+            sort_by=sort_by,
+            sort_desc=sort_desc,
+            start=start,
+            page_size=page_size,
+            use_snapshot=False,
+        )
+    return [items[key] for key in page_keys if key in items], len(ordered), len(set(visible) - mapped)
 
 
 async def build_fix_rollup(
@@ -145,6 +246,7 @@ async def build_fix_rollup(
     image_id: str | None,
     fixable_only: bool,
     filters: dict,
+    use_ui_snapshot: bool = False,
 ) -> FixRollupResponse:
     """Build one page of the component roll-up.
 
@@ -161,45 +263,82 @@ async def build_fix_rollup(
         restrict = await sx.get_image_namespaces(sx_db, image_id)
     elif deployment_id:
         restrict = await sx.get_deployment_namespaces(sx_db, deployment_id)
+    use_group_snapshot = (
+        use_ui_snapshot
+        and current_user.can_see_all_namespaces
+        and image_id is None
+        and not fixable_only
+        and filters.get("fixable") is None
+        and not any(
+            value is not None and value is not False and value != ""
+            for key, value in filters.items()
+            if key != "include_kev"
+        )
+    )
     if restrict == []:
         visible_items = []
     else:
-        visible_items = await fetch_filtered_cves(current_user, app_db, sx_db, restrict_namespaces=restrict, **filters)
+        visible_items = await fetch_filtered_cves(
+            current_user,
+            app_db,
+            sx_db,
+            restrict_namespaces=restrict,
+            include_component_names=False,
+            **({"use_ui_snapshot": True} if use_group_snapshot else {}),
+            **filters,
+        )
     visible = {i.cve_id: i for i in visible_items}
     namespaces = await resolve_scope_namespaces(current_user, sx_db, filters.get("cluster"), filters.get("namespace"))
 
-    rows = await sx.get_component_cve_rows(
-        sx_db,
-        list(visible),
-        namespaces,
-        image_id=image_id,
-        deployment_name=filters.get("deployment"),
-        deployment_id=deployment_id,
-    )
-    items = aggregate_component_rows(rows, visible)
-    if fixable_only:
-        items = [i for i in items if i.fixable_cves > 0]
-    items = sort_items(items, sort_by, sort_desc)
-
-    mapped = {row["cve_id"] for row in rows}
+    start = (page - 1) * page_size
+    if use_ui_snapshot:
+        items, total, unmapped = await _component_page(
+            sx_db,
+            visible,
+            namespaces,
+            image_id=image_id,
+            deployment_name=filters.get("deployment"),
+            deployment_id=deployment_id,
+            fixable_only=fixable_only,
+            sort_by=sort_by,
+            sort_desc=sort_desc,
+            start=start,
+            page_size=page_size,
+            use_snapshot=use_group_snapshot and namespaces is None,
+        )
+    else:
+        rows = await sx.get_component_cve_rows(
+            sx_db,
+            list(visible),
+            namespaces,
+            image_id=image_id,
+            deployment_name=filters.get("deployment"),
+            deployment_id=deployment_id,
+        )
+        items = aggregate_component_rows(rows, visible)
+        if fixable_only:
+            items = [i for i in items if i.fixable_cves > 0]
+        items = sort_items(items, sort_by, sort_desc)
+        total = len(items)
+        items = items[start : start + page_size]
+        unmapped = len(set(visible) - {row["cve_id"] for row in rows})
     # With image_id the visible set covers the image's namespaces, not only the
     # image, so "visible but not in any row" is not meaningful there.
-    unmapped = 0 if image_id else len(set(visible) - mapped)
+    unmapped = 0 if image_id else unmapped
     logger.info(
         "fix_rollup_built",
         extra={
             "user_id": current_user.id,
             "visible_cves": len(visible),
-            "components": len(items),
+            "components": total,
             "unmapped_cves": unmapped,
             "image_id": image_id,
             "deployment_id": deployment_id,
         },
     )
-    start = (page - 1) * page_size
     return FixRollupResponse(
-        items=items[start : start + page_size],
-        total=len(items),
+        items=items,
+        total=total,
         page=page,
         page_size=page_size,
         visible_cves=len(visible),

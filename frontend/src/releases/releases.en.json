@@ -5,6 +5,11 @@
       "date": "2026-12-11",
       "items": [
         {
+          "id": "faster-cve-views",
+          "kind": "fix",
+          "text": "The organization-wide dashboard and CVE views load faster. Precomputed RHACS findings are at most five minutes old. Switching scope no longer shows CVEs from the previous scope while loading."
+        },
+        {
           "id": "excel-import-expiry-and-conflicts",
           "kind": "fix",
           "text": "The Excel preview flags invalid or conflicting expiry dates and existing risk acceptances. Affected entries are not imported."

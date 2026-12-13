@@ -238,8 +238,10 @@ async def get_cve_aging(
             **await effective_score_params(),
         },
     )
-    rows = [r.age_days for r in result if r.age_days is not None]
+    return bucket_cve_ages([r.age_days for r in result if r.age_days is not None])
 
+
+def bucket_cve_ages(rows: list) -> list[dict]:
     buckets = [
         ("0-7", 0, 7),
         ("8-30", 8, 30),

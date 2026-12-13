@@ -36,8 +36,22 @@ def _make_cve_detail_row(cve_id: str = "CVE-2024-0001") -> dict:
 
 @pytest.fixture
 def patch_cve_filter():
-    """Patch fetch_filtered_cves which is the main data source for GET /api/cves."""
-    with patch("app.routers.cves.fetch_filtered_cves") as mock_fetch:
+    """Patch the shared CVE filter core behind GET /api/cves and the image views.
+
+    Tests set ``return_value`` to the filtered, sorted CVE list and read the filter
+    keywords from ``call_args``; pagination and page enrichment run for real.
+    """
+    from app.services.cve_filter_service import _FilteredCves
+
+    mock_fetch = MagicMock(return_value=[])
+
+    async def _filter(*args, **kwargs):
+        return _FilteredCves(items=list(mock_fetch(*args, **kwargs)), scope_pairs=[], component_names_loaded=True)
+
+    with (
+        patch("app.services.cve_filter_service._filter_cves", side_effect=_filter),
+        patch("app.services.cve_filter_service._apply_responsibility_labels", AsyncMock()),
+    ):
         yield mock_fetch
 
 

@@ -47,6 +47,7 @@ from ..services.comment_content import enrich_segments
 from ..services.cve_access import has_visible_remediation, user_can_access_cve
 from ..services.cve_alias_service import enrich_aliases, load_aliases, matching_alias_cve_ids, replace_aliases
 from ..services.cve_filter_service import (
+    fetch_filtered_cve_page,
     fetch_filtered_cves,
     is_location_suppressed,
     require_threat_signals,
@@ -55,8 +56,10 @@ from ..services.cve_filter_service import (
 )
 from ..services.escalation_rules import escalation_locations, level_deadlines, pick_matching_rule
 from ..services.fix_rollup_service import build_fix_rollup
+from ..services.image_groups import get_cached_image_groups
 from ..services.impact_analysis_service import ImpactContext, build_impact_context
 from ..services.risk_acceptance_service import deployment_covered_by_scope, user_can_access_ra
+from ..services.ui_requests import is_ui_request
 from ..stackrox import queries as sx
 from ..stackrox.decoder import decode_cve_protobuf
 from ..stackrox.vuln_origin import origin_name, origin_names
@@ -162,11 +165,15 @@ async def list_cves(
     current_user: CurrentUser = Depends(get_current_user),
     app_db: AsyncSession = Depends(get_app_db),
     sx_db: AsyncSession = Depends(get_stackrox_db),
+    use_ui_snapshot: bool = Depends(is_ui_request),
 ) -> PaginatedResponse[CveListItem]:
-    items = await fetch_filtered_cves(
+    items, total = await fetch_filtered_cve_page(
         current_user,
         app_db,
         sx_db,
+        page=page,
+        page_size=page_size,
+        use_ui_snapshot=use_ui_snapshot is True,
         search=search,
         severity=severity,
         fixable=fixable,
@@ -193,13 +200,10 @@ async def list_cves(
         include_kev=True,
         kev_only=kev_only,
         ransomware_only=ransomware_only,
-        include_responsibility=True,
     )
 
-    total = len(items)
-    start = (page - 1) * page_size
     return PaginatedResponse(
-        items=items[start : start + page_size],
+        items=items,
         total=total,
         page=page,
         page_size=page_size,
@@ -240,6 +244,7 @@ async def list_component_fixes(
     current_user: CurrentUser = Depends(get_current_user),
     app_db: AsyncSession = Depends(get_app_db),
     sx_db: AsyncSession = Depends(get_stackrox_db),
+    use_ui_snapshot: bool = Depends(is_ui_request),
 ) -> FixRollupResponse:
     """CVEs grouped by installed component version, with the version that fixes them.
 
@@ -255,6 +260,7 @@ async def list_component_fixes(
         sort_desc=sort_desc,
         image_id=image_id,
         fixable_only=fixable_only,
+        use_ui_snapshot=use_ui_snapshot is True,
         filters={
             "search": search,
             "severity": severity,
@@ -302,12 +308,12 @@ async def list_cves_by_image(
     current_user: CurrentUser = Depends(get_current_user),
     app_db: AsyncSession = Depends(get_app_db),
     sx_db: AsyncSession = Depends(get_stackrox_db),
+    use_ui_snapshot: bool = Depends(is_ui_request),
 ) -> list[ImageCveGroup]:
     """Group CVEs by container image to show which images have the most CVEs.
 
-    Membership comes from the canonical /cves set of the same scope (thresholds with
-    the KEV bypass, suppression, remediated hiding, ``kev_only`` / ``ransomware_only``);
-    the per-image filters and aggregations below stay in SQL.
+    Membership comes from the canonical /cves set of the same scope, including
+    thresholds, suppression, remediation, and threat-signal filters.
     """
     signals = await require_threat_signals()
     settings = await _get_settings(app_db)
@@ -340,6 +346,15 @@ async def list_cves_by_image(
     )
     always_show = threshold_bypass_ids(always_show, {row[0] for row in ra_result})
 
+    use_image_snapshot = (
+        use_ui_snapshot is True
+        and namespaces_list is None
+        and not any((search, component, image_name, origin, kev_only, ransomware_only, ignore_thresholds))
+        and cvss_min is None
+        and epss_min is None
+        and severity is None
+        and fixable is None
+    )
     candidates = await fetch_filtered_cves(
         current_user,
         app_db,
@@ -351,27 +366,35 @@ async def list_cves_by_image(
         kev_only=kev_only,
         ransomware_only=ransomware_only,
         threat_signals=signals,
+        include_component_names=False,
+        **({"use_ui_snapshot": True} if use_image_snapshot else {}),
     )
     if not candidates:
         return []
 
-    rows = await sx.get_cves_grouped_by_image(
-        sx_db,
-        namespaces_list,
-        min_cvss,
-        min_epss,
-        always_show,
-        search=search,
-        alias_cve_ids=await matching_alias_cve_ids(app_db, search),
-        severity=severity,
-        fixable=fixable,
-        cvss_min=cvss_min,
-        epss_min=epss_min,
-        component=component,
-        image_name=image_name,
-        origin=origin.value if origin else None,
-        allowed_cve_ids=[c.cve_id for c in candidates],
+    rows = (
+        await get_cached_image_groups({c.cve_id for c in candidates}, min_cvss, min_epss, always_show)
+        if use_image_snapshot
+        else None
     )
+    if rows is None:
+        rows = await sx.get_cves_grouped_by_image(
+            sx_db,
+            namespaces_list,
+            min_cvss,
+            min_epss,
+            always_show,
+            search=search,
+            alias_cve_ids=await matching_alias_cve_ids(app_db, search),
+            severity=severity,
+            fixable=fixable,
+            cvss_min=cvss_min,
+            epss_min=epss_min,
+            component=component,
+            image_name=image_name,
+            origin=origin.value if origin else None,
+            allowed_cve_ids=[c.cve_id for c in candidates],
+        )
     return [
         ImageCveGroup(
             image_name=r["image_name"] or "unknown",
@@ -462,6 +485,7 @@ async def list_cves_for_image(
         kev_only=kev_only,
         ransomware_only=ransomware_only,
         threat_signals=signals,
+        include_component_names=False,
     )
     if not candidates:
         return []

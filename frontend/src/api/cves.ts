@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from './client'
 import { invalidateMyComments } from './comments'
 import type { Paginated, CveListItem, CveDetail, AffectedDeployment, CveComment, CommentInput, ImageCveGroup, ImageCveDetail, FixRollupResponse } from '../types'
@@ -62,12 +62,19 @@ function buildQuery(params: CveListParams): string {
   return s ? `?${s}` : ''
 }
 
-export function useCves(params: CveListParams = {}, scope: ScopeParams = {}) {
+function sameListScope(previousKey: readonly unknown[] | undefined, scope: ScopeParams) {
+  const previous = previousKey?.[2] as ReturnType<typeof scopeApiParams> | undefined
+  return previous?.cluster === scope.cluster && previous?.namespace === scope.namespace &&
+    Boolean(previous?.ignore_thresholds) === Boolean(scope.ignoreThresholds)
+}
+
+export function useCves(params: CveListParams = {}, scope: ScopeParams = {}, enabled = true) {
   const merged = { ...params, ...scopeApiParams(scope) }
   return useQuery({
     queryKey: cveKeys.list(merged as Record<string, unknown>),
-    queryFn: () => api.get<Paginated<CveListItem>>(`/cves${buildQuery(merged)}`),
-    placeholderData: keepPreviousData,
+    queryFn: ({ signal }) => api.get<Paginated<CveListItem>>(`/cves${buildQuery(merged)}`, { signal }),
+    enabled,
+    placeholderData: (data, previous) => sameListScope(previous?.queryKey, scope) ? data : undefined,
   })
 }
 
@@ -75,7 +82,7 @@ export function useCveDetail(cveId: string, scope: ScopeParams = {}) {
   const params = detailScope(scope)
   return useQuery({
     queryKey: cveKeys.detail(cveId, params),
-    queryFn: () => api.get<CveDetail>(`/cves/${encodeURIComponent(cveId)}${buildQuery(params)}`),
+    queryFn: ({ signal }) => api.get<CveDetail>(`/cves/${encodeURIComponent(cveId)}${buildQuery(params)}`, { signal }),
     enabled: !!cveId,
   })
 }
@@ -84,7 +91,8 @@ export function useCveDeployments(cveId: string, scope: ScopeParams = {}) {
   const params = detailScope(scope)
   return useQuery({
     queryKey: cveKeys.deployments(cveId, params),
-    queryFn: () => api.get<AffectedDeployment[]>(`/cves/${encodeURIComponent(cveId)}/deployments${buildQuery(params)}`),
+    queryFn: ({ signal }) =>
+      api.get<AffectedDeployment[]>(`/cves/${encodeURIComponent(cveId)}/deployments${buildQuery(params)}`, { signal }),
     enabled: !!cveId,
   })
 }
@@ -115,16 +123,16 @@ export function useCvesByImage(scope: ScopeParams = {}, filters: ImageFilterPara
   const merged = { ...filters, ...scopeApiParams(scope) }
   return useQuery({
     queryKey: ['cves', 'by-image', merged],
-    queryFn: () => api.get<ImageCveGroup[]>(`/cves/by-image${buildQuery(merged)}`),
+    queryFn: ({ signal }) => api.get<ImageCveGroup[]>(`/cves/by-image${buildQuery(merged)}`, { signal }),
     enabled,
-    placeholderData: keepPreviousData,
+    placeholderData: (data, previous) => sameListScope(previous?.queryKey, scope) ? data : undefined,
   })
 }
 
 export function useCvesForImage(imageId: string, scope: ScopeParams = {}, filters: Record<string, string | number | boolean | undefined> = {}) {
   return useQuery({
     queryKey: ['cves', 'by-image', imageId, scope, filters],
-    queryFn: () => {
+    queryFn: ({ signal }) => {
       const q = new URLSearchParams()
       if (scope.cluster) q.set('cluster', scope.cluster)
       if (scope.namespace) q.set('namespace', scope.namespace)
@@ -133,10 +141,9 @@ export function useCvesForImage(imageId: string, scope: ScopeParams = {}, filter
         if (v !== undefined && v !== '') q.set(k, String(v))
       }
       const s = q.toString()
-      return api.get<ImageCveDetail[]>(`/cves/by-image/${encodeURIComponent(imageId)}/cves${s ? `?${s}` : ''}`)
+      return api.get<ImageCveDetail[]>(`/cves/by-image/${encodeURIComponent(imageId)}/cves${s ? `?${s}` : ''}`, { signal })
     },
     enabled: !!imageId,
-    placeholderData: keepPreviousData,
   })
 }
 
@@ -154,9 +161,9 @@ export function useCveFixes(params: CveFixesParams, scope: ScopeParams = {}, ena
   const merged = { ...params, ...scopeApiParams(scope) }
   return useQuery({
     queryKey: ['cves', 'fixes', merged],
-    queryFn: () => api.get<FixRollupResponse>(`/cves/fixes${buildQuery(merged)}`),
+    queryFn: ({ signal }) => api.get<FixRollupResponse>(`/cves/fixes${buildQuery(merged)}`, { signal }),
     enabled,
-    placeholderData: keepPreviousData,
+    placeholderData: (data, previous) => sameListScope(previous?.queryKey, scope) ? data : undefined,
   })
 }
 

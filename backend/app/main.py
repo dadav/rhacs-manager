@@ -40,6 +40,7 @@ from .stackrox.effective_scores import run_refresh_loop
 from .stackrox.namespace_access import run_refresh_loop as run_namespace_access_refresh_loop
 from .stackrox.schema_check import SCHEMA_PROBE_TIMEOUT_SECONDS, probe_stackrox_schema
 from .stackrox.threat_signals import run_refresh_loop as run_threat_signal_refresh_loop
+from .stackrox.ui_snapshots import run_ui_snapshot_refresh_loop
 from .tasks.scheduler import run_escalation_check, setup_scheduler
 
 configure_logging(app_settings.log_level, app_settings.log_format)
@@ -129,6 +130,9 @@ async def lifespan(app: FastAPI):
     # Per-process, read-only cache of CISA KEV / ransomware flags (RHACS 5.0+). Its own
     # task and lock: a failure here never affects scores or background automation.
     threat_signal_task = asyncio.create_task(run_threat_signal_refresh_loop(), name="threat-signal-refresh")
+    ui_snapshot_task = None
+    if not app_settings.scheduler_enabled or app_settings.dev_mode:
+        ui_snapshot_task = asyncio.create_task(run_ui_snapshot_refresh_loop(), name="ui-snapshot-refresh")
     # Per-process, read-only index of namespace annotations on peer clusters
     # (CROSS_CLUSTER_ACCESS_SETS). Only needed when cross-cluster access is configured.
     namespace_access_task = None
@@ -136,7 +140,13 @@ async def lifespan(app: FastAPI):
         namespace_access_task = asyncio.create_task(
             run_namespace_access_refresh_loop(), name="namespace-access-refresh"
         )
-    yield
+    try:
+        yield
+    finally:
+        if ui_snapshot_task:
+            ui_snapshot_task.cancel()
+            with suppress(asyncio.CancelledError):
+                await ui_snapshot_task
     score_refresh_task.cancel()
     with suppress(asyncio.CancelledError):
         await score_refresh_task

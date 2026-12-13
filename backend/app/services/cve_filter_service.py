@@ -2,8 +2,10 @@
 
 import logging
 from collections.abc import Iterable
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from fnmatch import fnmatch
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import select
@@ -23,6 +25,7 @@ from ..models.suppression_rule import (
 from ..routers._scope import narrow_namespaces
 from ..schemas.cve import CveListItem, SeverityLevel, VulnOrigin
 from ..stackrox import queries as sx
+from ..stackrox import ui_snapshots
 from ..stackrox.threat_signals import ThreatSignals, ThreatSignalsUnavailable, get_threat_signals
 from ..stackrox.vuln_origin import origin_names
 from . import responsibility_service as rsp
@@ -317,7 +320,7 @@ def _build_cve_item(
         fix_available_since=c.get("fix_available_since"),
         operating_system=c.get("operating_system"),
         origins=[VulnOrigin(name) for name in origin_names(c.get("origin_codes"))],
-        component_names=sorted(set(component_map.get(c["cve_id"], []))) if component_map else [],
+        component_names=_component_names(component_map, c["cve_id"]),
         has_priority=p is not None,
         priority_level=p.priority.value if p else None,
         priority_deadline=p.deadline if p else None,
@@ -570,11 +573,83 @@ async def _fixed_cve_items(
     return items
 
 
+@dataclass(frozen=True)
+class _FilteredCves:
+    items: list[CveListItem]
+    # Concrete (namespace, cluster) pairs of the resolved scope (empty if nothing is visible).
+    scope_pairs: list[tuple[str, str]]
+    component_names_loaded: bool
+
+
+_NOTHING_VISIBLE = _FilteredCves(items=[], scope_pairs=[], component_names_loaded=True)
+
+
 async def fetch_filtered_cves(
     current_user: CurrentUser,
     app_db: AsyncSession,
     sx_db: AsyncSession,
     *,
+    include_responsibility: bool = False,
+    include_component_names: bool = True,
+    **filters: Any,
+) -> list[CveListItem]:
+    """Fetch, filter, and sort the full CVE list (pre-pagination).
+
+    Returns the complete sorted list of CveListItem matching all filters (see
+    ``_filter_cves`` for the filter keywords). Used by exports and by grouped views
+    that only need the canonical membership.
+
+    ``include_component_names=False`` skips the per-CVE component name lookup when
+    the caller never reads ``component_names`` (grouped views). A ``component``
+    filter still loads them, because it matches on them. The CVE set, order and all
+    other fields are identical either way.
+    """
+    result = await _filter_cves(current_user, app_db, sx_db, load_component_names=include_component_names, **filters)
+    if include_responsibility and result.items:
+        await _apply_responsibility_labels(app_db, sx_db, result.items, result.scope_pairs)
+    return result.items
+
+
+async def fetch_filtered_cve_page(
+    current_user: CurrentUser,
+    app_db: AsyncSession,
+    sx_db: AsyncSession,
+    *,
+    page: int,
+    page_size: int,
+    **filters: Any,
+) -> tuple[list[CveListItem], int]:
+    """One page of the /cves list plus the total match count.
+
+    Membership, filters and order are computed over all candidates exactly as in
+    ``fetch_filtered_cves``. Only the page-local enrichments (component names when
+    no ``component`` filter needed them, responsibility labels) are resolved for
+    the returned page, in the same scope, so every returned item is identical to
+    the same item in the full list.
+    """
+    result = await _filter_cves(current_user, app_db, sx_db, load_component_names=False, **filters)
+    start = (page - 1) * page_size
+    page_items = result.items[start : start + page_size]
+    if page_items and not result.component_names_loaded:
+        component_map = await sx.get_cve_component_map(sx_db, [i.cve_id for i in page_items], result.scope_pairs)
+        for item in page_items:
+            item.component_names = _component_names(component_map, item.cve_id)
+    if page_items:
+        await _apply_responsibility_labels(app_db, sx_db, page_items, result.scope_pairs)
+    return page_items, len(result.items)
+
+
+def _component_names(component_map: dict[str, list[str]] | None, cve_id: str) -> list[str]:
+    return sorted(set(component_map.get(cve_id, []))) if component_map else []
+
+
+async def _filter_cves(
+    current_user: CurrentUser,
+    app_db: AsyncSession,
+    sx_db: AsyncSession,
+    *,
+    load_component_names: bool,
+    use_ui_snapshot: bool = False,
     search: str | None = None,
     severity: int | None = None,
     fixable: bool | None = None,
@@ -603,12 +678,12 @@ async def fetch_filtered_cves(
     kev_only: bool = False,
     ransomware_only: bool = False,
     threat_signals: ThreatSignals | None = None,
-    include_responsibility: bool = False,
-) -> list[CveListItem]:
+) -> _FilteredCves:
     """Fetch, filter, and sort the full CVE list (pre-pagination).
 
-    Returns the complete sorted list of CveListItem matching all filters.
-    Used by both the paginated list endpoint and export endpoints.
+    ``load_component_names`` resolves ``component_names`` for every candidate. A
+    ``component`` filter always loads them; otherwise items keep an empty list and
+    ``component_names_loaded`` is False.
 
     ``restrict_namespaces`` narrows the query to those (namespace, cluster) pairs,
     intersected with what the user may see. Callers that already know the
@@ -650,12 +725,12 @@ async def fetch_filtered_cves(
             allowed = restrict_namespaces
         else:
             if not current_user.has_namespaces:
-                return []
+                return _NOTHING_VISIBLE
             visible_ns = set(current_user.namespaces)
             allowed = [ns for ns in restrict_namespaces if ns in visible_ns]
         ns_for_components = narrow_namespaces(allowed, cluster, namespace)
         if not ns_for_components:
-            return []
+            return _NOTHING_VISIBLE
         ra_pairs: list[tuple[str, str]] | None = ns_for_components
     elif current_user.can_see_all_namespaces:
         all_ns = await sx.list_namespaces(sx_db)
@@ -668,7 +743,7 @@ async def fetch_filtered_cves(
             ra_pairs = None
     else:
         if not current_user.has_namespaces:
-            return []
+            return _NOTHING_VISIBLE
         ns_for_components = narrow_namespaces(current_user.namespaces, cluster, namespace)
         ra_pairs = ns_for_components
 
@@ -676,13 +751,18 @@ async def fetch_filtered_cves(
     always_show = threshold_bypass_ids(priorities.keys(), acceptances.keys())
 
     if ra_pairs is None:
-        cves = await sx.get_all_cves(sx_db, min_cvss, min_epss, always_show)
+        cves = await ui_snapshots.get_cached_cves(min_cvss, min_epss, always_show) if use_ui_snapshot else None
+        if cves is None:
+            cves = await sx.get_all_cves(sx_db, min_cvss, min_epss, always_show)
     else:
         cves = await sx.get_cves_for_namespaces(sx_db, ns_for_components, min_cvss, min_epss, always_show)
 
-    # Batch fetch component names for all CVEs
     cve_ids_all = [c["cve_id"] for c in cves]
-    component_map = await sx.get_cve_component_map(sx_db, cve_ids_all, ns_for_components) if cve_ids_all else {}
+    # The component filter matches on the names, so it always needs them for every candidate.
+    component_names_loaded = load_component_names or bool(component)
+    component_map: dict[str, list[str]] = {}
+    if component_names_loaded and cve_ids_all:
+        component_map = await sx.get_cve_component_map(sx_db, cve_ids_all, ns_for_components)
 
     # Load suppression rules and compute suppressed CVE sets (shared with dashboard)
     suppressed_cve_ids, suppression_requested_cve_ids = await compute_suppression_sets(
@@ -853,10 +933,7 @@ async def fetch_filtered_cves(
     # Always keep prioritized CVEs at the top
     items.sort(key=lambda x: 0 if x.has_priority else 1)
 
-    if include_responsibility and items:
-        await _apply_responsibility_labels(app_db, sx_db, items, ns_for_components)
-
-    return items
+    return _FilteredCves(items=items, scope_pairs=ns_for_components, component_names_loaded=component_names_loaded)
 
 
 async def _apply_responsibility_labels(

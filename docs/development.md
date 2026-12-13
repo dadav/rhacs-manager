@@ -251,6 +251,18 @@ The recipe needs `protoc` and `protoc-gen-go`. If the generated `cve_pb2.py` dem
 
 The probe resolves each table through the connection's `search_path` with `to_regclass`, the same way the app's unqualified queries do, so a non-default `search_path` does not cause false alarms. Connection acquisition and the query share one time budget (5 s at startup, 3 s in `/ready`). A stalled or unreachable database at startup is logged and startup continues; `/ready` then reports the state.
 
+### UI snapshot warmup
+
+The API lifespan starts `app.stackrox.ui_snapshots.run_ui_snapshot_refresh_loop()` in each Helm API replica and in dev mode. The dedicated scheduler worker skips the UI refresh. Each dataset is refreshed after 180 seconds and expires at 300 seconds from fetch start. Loads use one Central session at a time and retry failures after 60 seconds. Missing or expired datasets use live reads.
+
+An in-process ASGI harness can call `await app.stackrox.ui_snapshots.refresh_ui_snapshots()` to warm the due CVE, dashboard location, dashboard trend, image and component snapshots without starting the lifespan. The call coalesces with any running load and respects the retry cooldown. It returns after the pass, even if an individual dataset failed. Use `get_snapshot(name)` and the module's dataset constants to check freshness. Effective scores and threat signals have independent warmup and failure behavior.
+
+Snapshot reads require an authorized organization-wide scope and the browser fetch headers `Sec-Fetch-Site: same-origin`, `Sec-Fetch-Mode: cors` and `Sec-Fetch-Dest: empty`. The grouped routes reuse snapshots for unfiltered views. Component page details and location-based sorting still query Central. Every request applies current application rules and data. Access to these snapshots is local to the API process.
+
+From `backend/`, run `uv run python -m scripts.benchmark_ui --compare` against **static local development databases**. This read-only ASGI benchmark reports five-run medians without UI snapshots, with warm snapshots and with all four requests in parallel. Scores and threat signals are warmed independently. `--compare` checks the four JSON responses against live reads. Use `--mode cached` to skip the slow cold series. The benchmark does not include network latency or browser rendering.
+
+Size each API process for the dataset, concurrent requests, and concurrent old and new snapshots during refresh. Check Linux `VmHWM` and container memory at representative load before rollout. The benchmark's live comparison can require more memory than the cached series alone.
+
 ## Frontend Error Handling
 
 Always use `getErrorMessage(error)` from `frontend/src/utils/errors.ts` for user-visible errors:

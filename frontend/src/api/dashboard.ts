@@ -19,7 +19,7 @@ function scopeQuery(scope: ScopeParams): string {
 export function useDashboard(scope: ScopeParams = {}) {
   return useQuery({
     queryKey: dashboardKeys.main(scope),
-    queryFn: () => api.get<DashboardData>(`/dashboard${scopeQuery(scope)}`),
+    queryFn: ({ signal }) => api.get<DashboardData>(`/dashboard${scopeQuery(scope)}`, { signal }),
     refetchInterval: 5 * 60 * 1000,
   })
 }

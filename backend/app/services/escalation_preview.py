@@ -11,6 +11,7 @@ from ..models.escalation import Escalation
 from ..models.global_settings import GlobalSettings
 from ..models.risk_acceptance import RiskAcceptance, RiskStatus
 from ..stackrox import queries as sx
+from ..stackrox import ui_snapshots
 from .cve_alias_service import enrich_aliases, matches_cve_search
 from .cve_filter_service import load_approved_suppression_rules
 from .escalation_rules import escalation_candidate_rows, level_deadlines, pick_matching_rule
@@ -70,6 +71,8 @@ async def compute_upcoming_escalations(
     app_db: AsyncSession,
     namespaces: list[tuple[str, str]] | None,
     settings: GlobalSettings,
+    *,
+    use_ui_snapshot: bool = False,
 ) -> list[UpcomingEscalation]:
     """Compute CVEs approaching escalation thresholds within warning_days window.
 
@@ -122,7 +125,11 @@ async def compute_upcoming_escalations(
         existing_escalations.setdefault(cve_id, set()).add(level)
 
     # CVEs visible in scope under the global thresholds (None = org-wide).
-    cves = await sx.get_cve_escalation_inputs(sx_db, namespaces, min_cvss, min_epss, always_show)
+    cves = None
+    if use_ui_snapshot and namespaces is None:
+        cves = await ui_snapshots.get_cached_cves(min_cvss, min_epss, always_show)
+    if cves is None:
+        cves = await sx.get_cve_escalation_inputs(sx_db, namespaces, min_cvss, min_epss, always_show)
 
     # Mirror the scheduler: a CVE is upcoming only if at least one location in
     # scope survives escalation_candidate_rows, and its deadline anchors come from

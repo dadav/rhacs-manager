@@ -375,7 +375,7 @@
                   "type": "string"
                 },
                 "memory": {
-                  "default": "512Mi",
+                  "default": "1536Mi",
                   "title": "memory",
                   "type": "string"
                 }

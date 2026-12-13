@@ -248,7 +248,7 @@ export function CveList() {
     namespace: urlNamespace || scopeParams.namespace,
     ignoreThresholds: scopeParams.ignoreThresholds,
   }
-  const { data, isLoading, error } = useCves(params, scopeOverrides)
+  const { data, isLoading, error } = useCves(params, scopeOverrides, urlViewMode === 'cve')
   const imageFilters = {
     search: debouncedSearch || undefined,
     severity: urlSeverity ? Number(urlSeverity) : undefined,

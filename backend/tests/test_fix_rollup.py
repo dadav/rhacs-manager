@@ -245,7 +245,7 @@ async def test_unknown_deployment_id_returns_nothing(team_member_client: httpx.A
 
 
 async def test_cve_list_passes_deployment_id_filter(team_member_client: httpx.AsyncClient):
-    with patch("app.routers.cves.fetch_filtered_cves", AsyncMock(return_value=[])) as fetch:
+    with patch("app.routers.cves.fetch_filtered_cve_page", AsyncMock(return_value=([], 0))) as fetch:
         resp = await team_member_client.get("/api/cves", params={"deployment_id": "dep-123"})
 
     assert resp.status_code == 200

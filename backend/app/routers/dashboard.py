@@ -35,11 +35,16 @@ from ..services.cve_filter_service import (
     resolve_view_thresholds,
     threshold_bypass_ids,
 )
+from ..services.dashboard_aggregates import summarize_cves, summarize_locations, summarize_trend, trend_cutoff
 from ..services.escalation_preview import compute_upcoming_escalations
 from ..services.escalation_workspace import count_active_workspace
 from ..services.mttr_service import mttr_by_severity
 from ..services.risk_acceptance_service import user_can_access_ra
+from ..services.ui_requests import is_ui_request
 from ..stackrox import queries as sx
+from ..stackrox import ui_snapshots
+from ..stackrox.effective_scores import effective_cve_scores
+from ..stackrox.queries.ui_dashboard import get_dashboard_locations
 from ..stackrox.threat_signals import ThreatSignals
 from ._scope import narrow_namespaces
 
@@ -360,14 +365,46 @@ async def _empty_mttr() -> list[MttrSeverity]:
     return []
 
 
+async def _ui_location_and_trend(
+    namespaces: list[tuple[str, str]] | None,
+    min_cvss: float,
+    min_epss: float,
+    always_show: set[str],
+    exclude: set[str],
+) -> tuple[list[dict], list[dict], list[dict]]:
+    if namespaces == []:
+        return [], [], []
+    scores = await effective_cve_scores()
+    locations = ui_snapshots.get_snapshot(ui_snapshots.LOCATIONS) if namespaces is None else None
+    if locations is None:
+        async with _stackrox_semaphore, StackRoxSessionLocal() as db:
+            location_rows = await get_dashboard_locations(db, namespaces)
+    else:
+        location_rows = locations.rows
+    namespace_rows, heatmap_rows = summarize_locations(location_rows, scores, min_cvss, min_epss, always_show, exclude)
+
+    since = trend_cutoff(ui_snapshots.TREND_DAYS)
+    trend = ui_snapshots.get_snapshot(ui_snapshots.TREND) if namespaces is None else None
+    if (
+        trend is None
+        or trend.trend_since is None
+        or not (0 <= (since - trend.trend_since).total_seconds() < ui_snapshots.MAX_AGE_SECONDS)
+    ):
+        trend_rows = await _sx_cve_trend(namespaces, min_cvss, min_epss, always_show, exclude)
+    else:
+        trend_rows = summarize_trend(trend.rows, scores, since, min_cvss, min_epss, always_show, exclude)
+    return namespace_rows, heatmap_rows, trend_rows
+
+
 async def _upcoming_escalations(
     namespaces: list[tuple[str, str]] | None,
     settings: GlobalSettings | None,
+    use_ui_snapshot: bool = False,
 ) -> list:
     if not settings:
         return []
     async with _stackrox_semaphore, StackRoxSessionLocal() as sx_db, AppSessionLocal() as app_db:
-        return await compute_upcoming_escalations(sx_db, app_db, namespaces, settings)
+        return await compute_upcoming_escalations(sx_db, app_db, namespaces, settings, use_ui_snapshot=use_ui_snapshot)
 
 
 async def _ra_pipeline(current_user: CurrentUser) -> RiskAcceptancePipeline:
@@ -392,6 +429,7 @@ async def dashboard(
     ignore_thresholds: bool = Query(False),
     current_user: CurrentUser = Depends(get_current_user),
     app_db: AsyncSession = Depends(get_app_db),
+    use_ui_snapshot: bool = Depends(is_ui_request),
 ) -> DashboardData:
     settings = await _get_settings(app_db)
     min_cvss, min_epss = resolve_view_thresholds(current_user, settings, ignore_thresholds)
@@ -448,7 +486,7 @@ async def dashboard(
     # its own sessions and never touches the request's app_db.
     independent_panels = asyncio.gather(
         _cve_history(ns_list_for_queries, use_visible_counts=not (current_user.is_sec_team or ignore_thresholds)),
-        _upcoming_escalations(upcoming_ns, settings),
+        _upcoming_escalations(upcoming_ns, settings, use_ui_snapshot is True and org_wide),
         _ra_pipeline(current_user),
         mttr_by_severity(ns_list_for_queries) if current_user.is_sec_team else _empty_mttr(),
     )
@@ -469,11 +507,17 @@ async def dashboard(
         # Open a dedicated StackRox session for the initial CVE query and release
         # it before the parallel phase so we don't hold an idle connection during
         # asyncio.gather (which opens its own sessions via the semaphore).
+        ui_view = use_ui_snapshot is True
+        age_columns = {"include_age_origin": True} if ui_view else {}
         async with StackRoxSessionLocal() as sx_db:
             if org_wide:
-                cves = await sx.get_all_cves(sx_db, min_cvss, min_epss, always_show)
+                cves = await ui_snapshots.get_cached_cves(min_cvss, min_epss, always_show) if ui_view else None
+                if cves is None:
+                    cves = await sx.get_all_cves(sx_db, min_cvss, min_epss, always_show, **age_columns)
             else:
-                cves = await sx.get_cves_for_namespaces(sx_db, namespaces, min_cvss, min_epss, always_show)
+                cves = await sx.get_cves_for_namespaces(
+                    sx_db, namespaces, min_cvss, min_epss, always_show, **age_columns
+                )
 
             # Drop CVEs fully covered by approved suppression rules so dashboard panels
             # match the default /cves list (show_suppressed=False). The same set is fed
@@ -534,24 +578,25 @@ async def dashboard(
             )
             open_ra = sum(1 for ra in open_ra_rows.scalars().all() if user_can_access_ra(current_user, ra))
 
-        # Run all chart queries concurrently
-        (
-            sev_dist,
-            ns_counts,
-            trend,
-            matrix_rows,
-            heatmap_rows,
-            aging_rows,
-            fixability_data,
-        ) = await asyncio.gather(
-            _sx_severity_distribution(ns_list_for_queries, min_cvss, min_epss, always_show, chart_exclude_cve_ids),
-            _sx_cves_per_namespace(ns_list_for_queries, min_cvss, min_epss, always_show, chart_exclude_cve_ids),
-            _sx_cve_trend(ns_list_for_queries, min_cvss, min_epss, always_show, chart_exclude_cve_ids),
-            _sx_epss_risk_matrix(ns_list_for_queries, min_cvss, min_epss, always_show, chart_exclude_cve_ids),
-            _sx_cluster_heatmap(ns_list_for_queries, min_cvss, min_epss, always_show, chart_exclude_cve_ids),
-            _sx_cve_aging(ns_list_for_queries, min_cvss, min_epss, always_show, chart_exclude_cve_ids),
-            _sx_fixability_breakdown(ns_list_for_queries, min_cvss, min_epss, always_show, chart_exclude_cve_ids),
-        )
+        if ui_view:
+            chart_cves = [cve for cve in cves if cve["cve_id"] not in chart_exclude_cve_ids]
+            sev_dist, matrix_rows, aging_rows, fixability_data = summarize_cves(
+                chart_cves, empty_scope=ns_list_for_queries == []
+            )
+            ns_counts, heatmap_rows, trend = await _ui_location_and_trend(
+                ns_list_for_queries, min_cvss, min_epss, always_show, chart_exclude_cve_ids
+            )
+        else:
+            chart_args = (ns_list_for_queries, min_cvss, min_epss, always_show, chart_exclude_cve_ids)
+            (sev_dist, ns_counts, trend, matrix_rows, heatmap_rows, aging_rows, fixability_data) = await asyncio.gather(
+                _sx_severity_distribution(*chart_args),
+                _sx_cves_per_namespace(*chart_args),
+                _sx_cve_trend(*chart_args),
+                _sx_epss_risk_matrix(*chart_args),
+                _sx_cluster_heatmap(*chart_args),
+                _sx_cve_aging(*chart_args),
+                _sx_fixability_breakdown(*chart_args),
+            )
     except BaseException:
         # Stop the panels and wait for them, so no session outlives the request.
         independent_panels.cancel()

@@ -13,7 +13,7 @@ vi.mock('./client', () => ({
   },
 }))
 
-import { cveKeys, useCveDeployments, useCveDetail } from './cves'
+import { cveKeys, useCveDeployments, useCveDetail, useCves, useCveFixes, useCvesByImage } from './cves'
 import { getErrorMessage } from '../utils/errors'
 
 function wrapperFor(qc: QueryClient) {
@@ -33,14 +33,16 @@ describe('CVE detail scope', () => {
       { wrapper: wrapperFor(qc) },
     )
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
-    expect(mockGet).toHaveBeenCalledWith('/cves/CVE-2024-1234?cluster=cluster-a&namespace=payments')
+    expect(mockGet).toHaveBeenCalledWith('/cves/CVE-2024-1234?cluster=cluster-a&namespace=payments', {
+      signal: expect.any(AbortSignal),
+    })
   })
 
   it('sends no query string without a scope', async () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const { result } = renderHook(() => useCveDetail('CVE-2024-1234'), { wrapper: wrapperFor(qc) })
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
-    expect(mockGet).toHaveBeenCalledWith('/cves/CVE-2024-1234')
+    expect(mockGet).toHaveBeenCalledWith('/cves/CVE-2024-1234', { signal: expect.any(AbortSignal) })
   })
 
   it('scopes the deployments request', async () => {
@@ -49,7 +51,9 @@ describe('CVE detail scope', () => {
       wrapper: wrapperFor(qc),
     })
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
-    expect(mockGet).toHaveBeenCalledWith('/cves/CVE-2024-1234/deployments?namespace=payments')
+    expect(mockGet).toHaveBeenCalledWith('/cves/CVE-2024-1234/deployments?namespace=payments', {
+      signal: expect.any(AbortSignal),
+    })
   })
 
   it('caches each scope separately while the id prefix still matches all of them', () => {
@@ -79,5 +83,52 @@ describe('CVE detail scope', () => {
     await waitFor(() => expect(result.current.isError).toBe(true))
     expect(result.current.data).toBeUndefined()
     expect(getErrorMessage(result.current.error)).toBe(scopeMessage)
+  })
+})
+
+describe('CVE list requests', () => {
+  it('retains rows across pages but never across cluster, namespace or threshold changes', async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const initialProps = { cluster: 'east', namespace: 'one', ignoreThresholds: true, page: 1 }
+    const { result, rerender } = renderHook(({ page, ...scope }: typeof initialProps) => [
+      useCves({ page }, scope).data,
+      useCvesByImage(scope).data,
+      useCveFixes({ page }, scope).data,
+    ], { wrapper: wrapperFor(qc), initialProps })
+    await waitFor(() => expect(result.current).toEqual([{}, {}, {}]))
+    mockGet.mockImplementation(() => new Promise(() => {}))
+    rerender({ ...initialProps, page: 2 })
+    expect(result.current).toEqual([{}, {}, {}])
+    for (const change of [{ cluster: 'west' }, { namespace: 'two' }, { ignoreThresholds: false }]) {
+      rerender({ ...initialProps, ...change })
+      expect(result.current).toEqual([undefined, undefined, undefined])
+    }
+  })
+
+  it('sends nothing while the list view is hidden', () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const { result } = renderHook(() => useCves({ page: 1 }, {}, false), { wrapper: wrapperFor(qc) })
+    expect(result.current.fetchStatus).toBe('idle')
+    expect(mockGet).not.toHaveBeenCalled()
+  })
+
+  it('aborts the superseded request when the filters change', async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const signals: AbortSignal[] = []
+    mockGet.mockImplementation((_path: string, init: { signal: AbortSignal }) => {
+      signals.push(init.signal)
+      return new Promise(() => {})
+    })
+    const { rerender } = renderHook(({ page }: { page: number }) => useCves({ page }), {
+      wrapper: wrapperFor(qc),
+      initialProps: { page: 1 },
+    })
+    await waitFor(() => expect(signals).toHaveLength(1))
+
+    rerender({ page: 2 })
+
+    await waitFor(() => expect(signals).toHaveLength(2))
+    await waitFor(() => expect(signals[0].aborted).toBe(true))
+    expect(signals[1].aborted).toBe(false)
   })
 })

@@ -1,9 +1,57 @@
+from collections.abc import Mapping
+
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..effective_scores import effective_score_params
 from ..vuln_origin import origin_filter_sql
-from ._common import CVE_ROWS_CTE, FIXED_BY_CANDIDATES_SQL, _namespace_filter, _row_with_fixed_by
+from ._common import (
+    CVE_ROWS_CTE,
+    FIXED_BY_CANDIDATES_SQL,
+    _namespace_filter,
+    _row_with_fixed_by,
+    scan_findings_cte,
+    scan_images_cte,
+)
+
+
+async def get_ui_image_facts(session: AsyncSession) -> tuple[tuple[Mapping, ...], list[dict]]:
+    # One statement keeps scan membership and findings consistent during Central writes.
+    columns = """
+        ic.cvebaseinfo_cve AS cve_id, ic.severity, ic.cvss,
+        ic.cvebaseinfo_epss_epssprobability AS epss, ic.isfixable
+    """
+    sql = text(f"""
+        WITH {scan_images_cte()}, {scan_findings_cte(columns)},
+        scan_cves AS (
+            SELECT is_v2, scan_id, cve_id,
+                   MAX(COALESCE(ic.cvss::float8, 0)) AS cvss,
+                   MAX(COALESCE(ic.epss::float8, 0)) AS epss,
+                   BOOL_OR(COALESCE(ic.isfixable, false)) AS fixable,
+                   BOOL_OR(ic.severity = 4) AS critical,
+                   BOOL_OR(ic.severity = 3) AS high,
+                   BOOL_OR(ic.severity = 2) AS medium,
+                   BOOL_OR(ic.severity <= 1) AS low
+            FROM scan_findings ic
+            GROUP BY is_v2, scan_id, cve_id
+        )
+        SELECT is_v2, scan_id, cve_id, cvss, epss, fixable, critical, high, medium, low, NULL::json AS location
+        FROM scan_cves
+        UNION ALL
+        SELECT NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, row_to_json(l)
+        FROM scan_locations l WHERE l.image_id IS NOT NULL
+    """)
+    findings, locations = [], []
+    result = await session.stream(sql, execution_options={"yield_per": 2048})
+    try:
+        async for row in result.mappings():
+            if row["location"] is None:
+                findings.append(row)
+            else:
+                locations.append(row["location"])
+    finally:
+        await result.close()
+    return tuple(findings), locations
 
 
 def _cve_search_pattern(search: str) -> str:
@@ -94,11 +142,11 @@ async def get_cves_grouped_by_image(
         ns_fragment, ns_params = _namespace_filter(namespaces)
         where_conditions.append(ns_fragment)
     if allowed_cve_ids is not None:
-        where_conditions.append("ic.cvebaseinfo_cve = ANY(:allowed_cve_ids)")
+        # A semi-join can hash the full candidate list once for the joined CVE rows.
+        where_conditions.append("ic.cvebaseinfo_cve IN (SELECT unnest(CAST(:allowed_cve_ids AS text[])))")
         ns_params["allowed_cve_ids"] = list(allowed_cve_ids)
     where_clause = f"WHERE {' AND '.join(where_conditions)}" if where_conditions else ""
 
-    # Build additional CTE-level filters for user-facing filters
     cte_extra_joins = ""
     cte_extra_having = ""
     params: dict = {
@@ -140,7 +188,7 @@ async def get_cves_grouped_by_image(
         cte_extra_having += f"\n                AND BOOL_OR({origin_predicate})"
         params.update(origin_params)
 
-    # Build outer WHERE for namespace + image_name filtering
+    # Apply the name filter after testing visibility across all scoped scans of the digest.
     outer_conditions: list[str] = []
     if namespaces:
         outer_conditions.append(ns_fragment)
@@ -177,15 +225,17 @@ async def get_cves_grouped_by_image(
             MAX(COALESCE(ic.cvebaseinfo_epss_epssprobability, 0)) AS max_epss,
             COUNT(DISTINCT vc.cve_id) FILTER (WHERE COALESCE(ic.isfixable, false)) AS fixable_cves,
             COUNT(DISTINCT d.id)                AS affected_deployments,
-            ARRAY_AGG(DISTINCT d.namespace)     AS namespaces,
-            ARRAY_AGG(DISTINCT d.clustername)    AS clusters
+            ARRAY_REMOVE(ARRAY_AGG(DISTINCT d.namespace COLLATE "C" ORDER BY d.namespace COLLATE "C"), NULL)
+                AS namespaces,
+            ARRAY_REMOVE(ARRAY_AGG(DISTINCT d.clustername COLLATE "C" ORDER BY d.clustername COLLATE "C"), NULL)
+                AS clusters
         FROM visible_cves vc
         JOIN cve_rows ic ON ic.cvebaseinfo_cve = vc.cve_id
             AND ic.image_id = vc.image_id
         JOIN deployments d ON d.id = ic.deployments_id
         {outer_where}
         GROUP BY ic.image_name_fullname, ic.image_id
-        ORDER BY total_cves DESC
+        ORDER BY total_cves DESC, ic.image_name_fullname COLLATE "C" NULLS LAST, ic.image_id COLLATE "C"
     """)
     result = await session.execute(sql, {**params, **await effective_score_params()})
     return [dict(row._mapping) for row in result]

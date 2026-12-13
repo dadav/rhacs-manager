@@ -5,6 +5,11 @@
       "date": "2026-12-11",
       "items": [
         {
+          "id": "faster-cve-views",
+          "kind": "fix",
+          "text": "Das Dashboard und die CVE-Ansichten laden organisationsweit schneller. Vorberechnete RHACS-Befunde sind höchstens fünf Minuten alt. Beim Wechsel des Geltungsbereichs sehen Sie keine CVEs aus der vorherigen Ansicht mehr."
+        },
+        {
           "id": "excel-import-expiry-and-conflicts",
           "kind": "fix",
           "text": "Die Excel-Vorschau meldet ungültige oder widersprüchliche Ablaufdaten und bereits bestehende Risikoakzeptanzen. Betroffene Einträge werden nicht importiert."

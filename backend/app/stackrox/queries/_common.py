@@ -57,10 +57,12 @@ EFFECTIVE_SCORES_CTE = """effective_scores AS (
             GROUP BY cve
         )"""
 
-CVE_ROWS_CTE = (
-    EFFECTIVE_SCORES_CTE
-    + """,
-        cve_rows_raw AS (
+LEGACY_SCAN_FALLBACK = """NOT EXISTS (
+    SELECT 1 FROM images_v2 iv
+    WHERE iv.id = dc.image_idv2 AND iv.scanstats_componentcount > 0
+)"""
+
+RAW_CVE_ROWS_CTE = f"""cve_rows_raw AS (
             SELECT dc.deployments_id, dc.image_id, dc.image_name_fullname,
                    ic.cvebaseinfo_cve, ic.severity, ic.cvss,
                    ic.cvebaseinfo_epss_epssprobability, ic.impactscore,
@@ -78,11 +80,10 @@ CVE_ROWS_CTE = (
                    ic.origin
             FROM deployments_containers dc
             JOIN image_cves_v2 ic ON ic.imageid = dc.image_id
-            WHERE NOT EXISTS (
-                SELECT 1 FROM images_v2 iv
-                WHERE iv.id = dc.image_idv2 AND iv.scanstats_componentcount > 0
-            )
-        ),
+            WHERE {LEGACY_SCAN_FALLBACK}
+        )"""
+
+CVE_ROWS_CTE = f"""{EFFECTIVE_SCORES_CTE}, {RAW_CVE_ROWS_CTE},
         cve_rows AS (
             SELECT r.deployments_id, r.image_id, r.image_name_fullname,
                    r.cvebaseinfo_cve,
@@ -96,7 +97,50 @@ CVE_ROWS_CTE = (
             FROM cve_rows_raw r
             LEFT JOIN effective_scores es ON es.cve = r.cvebaseinfo_cve
         )"""
-)
+
+
+def scan_images_cte(where_clause: str = "") -> str:
+    """Resolve scan identities once, retaining the deployments for later enrichment."""
+    return f"""
+        scoped_containers AS (
+            SELECT DISTINCT d.id AS deployment_id, d.namespace, d.clustername,
+                   dc.image_id, dc.image_idv2, dc.image_name_fullname
+            FROM deployments d
+            JOIN deployments_containers dc ON dc.deployments_id = d.id
+            {where_clause}
+        ),
+        scan_locations AS (
+            SELECT dc.deployment_id, dc.namespace, dc.clustername, dc.image_id, dc.image_name_fullname,
+                   true AS is_v2, dc.image_idv2::text AS scan_id
+            FROM scoped_containers dc
+            WHERE dc.image_idv2 IS NOT NULL
+            UNION ALL
+            SELECT dc.deployment_id, dc.namespace, dc.clustername, dc.image_id, dc.image_name_fullname,
+                   false AS is_v2, dc.image_id::text AS scan_id
+            FROM scoped_containers dc
+            WHERE dc.image_id IS NOT NULL AND {LEGACY_SCAN_FALLBACK}
+        ),
+        scan_keys AS (
+            SELECT DISTINCT is_v2, scan_id FROM scan_locations
+        )
+    """
+
+
+def scan_findings_cte(select_columns: str, joins: str = "", where: str = "") -> str:
+    """Read each referenced scan once before expanding to locations."""
+    return f"""scan_findings AS (
+        SELECT sk.is_v2, sk.scan_id, {select_columns}
+        FROM scan_keys sk
+        JOIN image_cves_v2 ic ON sk.is_v2 AND ic.imageidv2 = sk.scan_id
+        {joins}
+        {where}
+        UNION ALL
+        SELECT sk.is_v2, sk.scan_id, {select_columns}
+        FROM scan_keys sk
+        JOIN image_cves_v2 ic ON NOT sk.is_v2 AND ic.imageid = sk.scan_id
+        {joins}
+        {where}
+    )"""
 
 
 # Row-level WHERE pruning for org-wide queries that GROUP BY CVE and filter with

@@ -31,6 +31,7 @@ import logging
 import time
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from types import MappingProxyType
 from typing import Any
 
 from sqlalchemy import text
@@ -83,6 +84,7 @@ class EffectiveScores:
 
     feed_scores: dict[tuple[str, int], Score]
     cve_params: dict[str, list[Any]]
+    cve_scores: Mapping[str, Score]
     loaded_at: float
 
 
@@ -122,7 +124,9 @@ def build_effective_scores(rows: Iterable[Mapping[str, Any]], loaded_at: float) 
         params["es_severity"].append(score.severity)
         params["es_cvss"].append(score.cvss)
         params["es_epss"].append(score.epss)
-    return EffectiveScores(feed_scores=feed_scores, cve_params=params, loaded_at=loaded_at)
+    return EffectiveScores(
+        feed_scores=feed_scores, cve_params=params, cve_scores=MappingProxyType(cve_scores), loaded_at=loaded_at
+    )
 
 
 def set_effective_scores(rows: Iterable[Mapping[str, Any]]) -> EffectiveScores:
@@ -207,6 +211,12 @@ def feed_score(cve_id: str, origin: int | None) -> Score | None:
     if snapshot is None or origin is None:
         return None
     return snapshot.feed_scores.get((cve_id, origin))
+
+
+async def effective_cve_scores() -> Mapping[str, Score]:
+    """Use the same current scores and raw-score fallback as the SQL queries."""
+    snapshot = _state or await _load_on_demand()
+    return snapshot.cve_scores if snapshot is not None else {}
 
 
 async def run_refresh_loop(interval_seconds: int = REFRESH_INTERVAL_SECONDS) -> None:

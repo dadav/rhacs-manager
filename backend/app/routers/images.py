@@ -103,6 +103,7 @@ async def get_image_detail(
             ignore_thresholds=ignore_thresholds,
             include_kev=True,
             threat_signals=signals,
+            include_component_names=False,
         )
         if candidates:
             cve_rows = await sx.get_cves_for_image(

@@ -21,6 +21,8 @@ Downgrade to 034 is refused while rules, platform workflows or duplicate legacy 
 
 ## Required Configuration
 
+Each API replica keeps its own UI snapshots. The default backend memory request is `512Mi` and its limit is `1536Mi`. If you override `backend.resources`, check your limit before upgrading. Four concurrent organization-wide requests exceeded `512Mi` in local testing. Allow headroom for refreshes and live fallback queries. See [UI snapshot warmup](../development.md#ui-snapshot-warmup) for the read-only benchmark.
+
 The backend expects these core values in `backend.secret.stringData`:
 
 - `APP_DB_URL` or split vars (`APP_DB_HOST`, `APP_DB_USER`, `APP_DB_PASSWORD`, `APP_DB_NAME`)

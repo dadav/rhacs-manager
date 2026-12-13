@@ -230,6 +230,21 @@ describe('CveList', () => {
     expect(imageRowOrder()).toEqual(['img-most-high', 'img-most-total', 'img-most-critical'])
   })
 
+  it.each([
+    ['/vulnerabilities', [true, false, false]],
+    ['/vulnerabilities?view=image', [false, true, false]],
+    ['/vulnerabilities?view=component', [false, false, true]],
+  ])('enables only the request of the visible view (%s)', (url, [list, image, component]) => {
+    mockUseCves.mockReturnValue({ data: { items: [], total: 0, page: 1, page_size: 50 }, isLoading: false, error: null })
+    mockUseCveFixes.mockReturnValue({ data: undefined, isLoading: true, error: null })
+
+    render(<CveList />, { wrapper: createWrapper(url) })
+
+    expect(mockUseCves.mock.lastCall?.[2]).toBe(list)
+    expect(mockUseCvesByImage.mock.lastCall?.[2]).toBe(image)
+    expect(mockUseCveFixes.mock.lastCall?.[2]).toBe(component)
+  })
+
   it('shows empty state when no CVEs', () => {
     const paginated: Paginated<CveListItem> = { items: [], total: 0, page: 1, page_size: 50 }
     mockUseCves.mockReturnValue({ data: paginated, isLoading: false, error: null })

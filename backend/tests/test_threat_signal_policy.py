@@ -289,8 +289,6 @@ async def test_prioritized_cves_stay_first_with_kev_filter(stackrox, signals, mo
 
 @pytest.fixture
 def patched_fetch(monkeypatch):
-    from app.routers import cves as cves_router
-
     item = CveListItem(
         cve_id="CVE-RANSOM",
         severity=SeverityLevel.CRITICAL,
@@ -305,8 +303,10 @@ def patched_fetch(monkeypatch):
         is_kev=True,
         known_ransomware_campaign=True,
     )
-    fetch = AsyncMock(return_value=[item, item.model_copy(update={"cve_id": "CVE-2"})])
-    monkeypatch.setattr(cves_router, "fetch_filtered_cves", fetch)
+    items = [item, item.model_copy(update={"cve_id": "CVE-2"})]
+    fetch = AsyncMock(return_value=svc._FilteredCves(items=items, scope_pairs=[], component_names_loaded=True))
+    monkeypatch.setattr(svc, "_filter_cves", fetch)
+    monkeypatch.setattr(svc, "_apply_responsibility_labels", AsyncMock())
     return fetch
 
 
