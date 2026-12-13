@@ -4,6 +4,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Query
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -316,7 +317,7 @@ async def update_risk_acceptance(
     normalized_scope = _validate_and_resolve_scope(body.scope, deployments)
     new_scope_key = _scope_key(normalized_scope)
 
-    if new_scope_key != ra.scope_key:
+    if new_scope_key != ra.scope_key or ra.status == RiskStatus.rejected:
         existing = await db.execute(
             select(RiskAcceptance).where(
                 RiskAcceptance.cve_id == ra.cve_id,
@@ -339,6 +340,20 @@ async def update_risk_acceptance(
     ra.status = RiskStatus.approved if single_team else RiskStatus.requested
     ra.reviewed_by = None
     ra.reviewed_at = datetime.utcnow() if single_team else None
+
+    try:
+        await db.flush()
+    except IntegrityError as exc:
+        await db.rollback()
+        original = exc.orig
+        while original is not None:
+            if (
+                getattr(original, "sqlstate", None) == "23505"
+                and getattr(original, "constraint_name", None) == "uq_risk_acceptances_active_scope"
+            ):
+                raise ApiError(409, "ra_duplicate_scope") from exc
+            original = original.__cause__
+        raise
 
     await log_action(db, current_user.id, "risk_acceptance_updated", "risk_acceptance", str(ra.id))
     if single_team:

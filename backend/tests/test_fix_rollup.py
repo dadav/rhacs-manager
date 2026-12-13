@@ -1,8 +1,10 @@
 """Component fix roll-up: aggregation, ordering, and consistency with the /cves set."""
 
+from itertools import permutations
 from unittest.mock import AsyncMock, patch
 
 import httpx
+import pytest
 
 from app.schemas.cve import CveListItem, SeverityLevel
 from app.services.fix_rollup_service import aggregate_component_rows, sort_items
@@ -101,6 +103,18 @@ def test_non_comparable_fix_candidates_are_kept_and_flag_uncertainty():
     assert item.fix_versions == ["1.0", "%%%"]
     assert item.target_uncertain is True
     assert item.cves[0].fix_candidates == ["1.0", "%%%"]
+
+
+@pytest.mark.parametrize("versions", list(permutations(["1.0rc2", "1.0", "1.0rc1-1.el9"])))
+def test_mixed_versions_across_cves_never_produce_a_certain_target(versions):
+    visible = {f"CVE-{index}": _cve(f"CVE-{index}") for index in range(3)}
+    rows = [_row(cve_id, fixed=(version,)) for cve_id, version in zip(visible, versions, strict=True)]
+
+    [item] = aggregate_component_rows(rows, visible)
+
+    assert item.target_version == "1.0rc2"
+    assert item.fix_versions == ["1.0rc2", "1.0rc1-1.el9", "1.0"]
+    assert item.target_uncertain is True
 
 
 def test_rows_for_cves_outside_the_visible_set_are_ignored():

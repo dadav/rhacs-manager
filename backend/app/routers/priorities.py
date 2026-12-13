@@ -121,7 +121,7 @@ async def update_priority(
         priority.priority = body.priority
     if body.reason is not None:
         priority.reason = body.reason
-    if body.deadline is not None:
+    if "deadline" in body.model_fields_set:
         priority.deadline = body.deadline
     priority.updated_at = datetime.utcnow()
 

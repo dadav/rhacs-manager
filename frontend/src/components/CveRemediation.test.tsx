@@ -42,7 +42,7 @@ vi.mock('../api/auth', () => ({
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, opts?: { count?: number }) => (opts?.count !== undefined ? `${key}:${opts.count}` : key),
+    t: (key: string, opts?: { count?: number; date?: string }) => (opts?.count !== undefined ? `${key}:${opts.count}` : key === 'cveDetail.dueLabel' ? `${key}:${opts?.date}` : key),
     i18n: { language: 'en', changeLanguage: vi.fn() },
   }),
 }))
@@ -90,6 +90,11 @@ function renderCard(item: RemediationItem) {
 // --- Tests ---
 
 describe('RemediationCard assignment', () => {
+  it('shows the calendar target date without a time zone shift', () => {
+    renderCard(makeItem({ target_date: '2026-12-13' }))
+    expect(screen.getByText('cveDetail.dueLabel:12/13/2026')).toBeInTheDocument()
+  })
+
   beforeEach(() => {
     mockPatch.mockReset()
     mockPatch.mockResolvedValue({})

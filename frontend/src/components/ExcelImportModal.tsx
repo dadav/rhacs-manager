@@ -10,7 +10,7 @@ import {
   Spinner,
 } from '@patternfly/react-core'
 import { useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   importExcel,
@@ -35,15 +35,21 @@ export function ExcelImportModal({ isOpen, onClose }: Props) {
   const [preview, setPreview] = useState<ImportPreviewResult | null>(null)
   const [result, setResult] = useState<ImportConfirmResult | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const requestId = useRef(0)
+  const previewFile = useRef<File | null>(null)
 
-  function reset() {
+  const reset = useCallback(() => {
+    requestId.current += 1
+    previewFile.current = null
     setFile(null)
     setFilename('')
     setPreview(null)
     setResult(null)
     setError(null)
     setLoading(false)
-  }
+  }, [])
+
+  useEffect(() => reset, [isOpen, reset])
 
   function handleClose() {
     reset()
@@ -51,6 +57,8 @@ export function ExcelImportModal({ isOpen, onClose }: Props) {
   }
 
   async function handleFileChange(_: unknown, selectedFile: File) {
+    const currentRequest = ++requestId.current
+    previewFile.current = null
     setFile(selectedFile)
     setFilename(selectedFile.name)
     setPreview(null)
@@ -61,28 +69,34 @@ export function ExcelImportModal({ isOpen, onClose }: Props) {
     setLoading(true)
     try {
       const res = await importExcel(selectedFile, false)
+      if (currentRequest !== requestId.current) return
+      previewFile.current = selectedFile
       setPreview(res as ImportPreviewResult)
     } catch (e) {
+      if (currentRequest !== requestId.current) return
       setError(getErrorMessage(e))
     } finally {
-      setLoading(false)
+      if (currentRequest === requestId.current) setLoading(false)
     }
   }
 
   async function handleConfirm() {
-    if (!file) return
+    if (!isOpen || !file || previewFile.current !== file || !preview || preview.total_valid === 0 || loading) return
+    const currentRequest = ++requestId.current
     setLoading(true)
     setError(null)
     try {
       const res = await importExcel(file, true)
-      setResult(res as ImportConfirmResult)
       // Invalidate caches
       queryClient.invalidateQueries({ queryKey: ['cves'] })
       queryClient.invalidateQueries({ queryKey: ['risk-acceptances'] })
+      if (currentRequest !== requestId.current) return
+      setResult(res as ImportConfirmResult)
     } catch (e) {
+      if (currentRequest !== requestId.current) return
       setError(getErrorMessage(e))
     } finally {
-      setLoading(false)
+      if (currentRequest === requestId.current) setLoading(false)
     }
   }
 

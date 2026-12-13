@@ -379,16 +379,17 @@ def parse_import_excel(file_bytes: bytes, lang: str = "de") -> list[dict]:
         # Parse expires_at
         expires_at_idx = col_map.get(EXPIRY_KEY)
         expires_at = None
+        expiry_invalid = False
         if expires_at_idx is not None:
             raw_date = row[expires_at_idx]
-            if raw_date:
+            if raw_date is not None:
                 raw_str = str(raw_date).strip()
                 if raw_str:
                     try:
-                        expires_at = datetime.strptime(raw_str[:10], "%Y-%m-%d")
+                        parsed_date = datetime.fromisoformat(raw_str)
+                        expires_at = datetime.combine(parsed_date.date(), datetime.min.time())
                     except ValueError:
-                        if isinstance(raw_date, datetime):
-                            expires_at = raw_date
+                        expiry_invalid = True
 
         cve_id_idx = col_map.get("CVE-ID")
         cve_id = str(row[cve_id_idx] or "").strip() if cve_id_idx is not None else ""
@@ -400,6 +401,8 @@ def parse_import_excel(file_bytes: bytes, lang: str = "de") -> list[dict]:
                 "expires_at": expires_at,
             }
         )
+        if expiry_invalid:
+            results[-1]["expiry_invalid"] = True
 
     wb.close()
     return results

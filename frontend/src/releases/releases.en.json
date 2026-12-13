@@ -5,6 +5,31 @@
       "date": "2026-12-11",
       "items": [
         {
+          "id": "excel-import-expiry-and-conflicts",
+          "kind": "fix",
+          "text": "The Excel preview flags invalid or conflicting expiry dates and existing risk acceptances. Affected entries are not imported."
+        },
+        {
+          "id": "mixed-fix-versions",
+          "kind": "fix",
+          "text": "Recommended target versions are marked as uncertain when the available versions follow different ordering rules."
+        },
+        {
+          "id": "risk-resubmission-and-deadlines",
+          "kind": "fix",
+          "text": "Resubmitting a rejected risk acceptance now reports an existing request for the same scope. You can also clear priority deadlines through the API."
+        },
+        {
+          "id": "excel-preview-file-selection",
+          "kind": "fix",
+          "text": "Excel imports now confirm only the currently selected file after its preview succeeds. Responses for replaced or cleared files and closed dialogs are discarded."
+        },
+        {
+          "id": "remediation-calendar-date",
+          "kind": "fix",
+          "text": "Remediation target dates now show the selected calendar day in every time zone, including in the list and CVE details."
+        },
+        {
           "id": "lightspeed-impact",
           "kind": "feature",
           "text": "When OpenShift Lightspeed is enabled, you can assess the possible impact of a CVE on one deployment. Preview findings for all affected images before sending them."

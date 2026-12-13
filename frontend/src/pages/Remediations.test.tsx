@@ -86,6 +86,11 @@ function renderPage(item: RemediationItem) {
 }
 
 describe('Remediations row actions', () => {
+  it('shows the calendar target date without a time zone shift', async () => {
+    renderPage(makeItem({ target_date: '2026-12-13' }))
+    expect(await screen.findByText('12/13/2026')).toBeInTheDocument()
+  })
+
   beforeEach(() => {
     mockPatch.mockReset()
     mockPatch.mockResolvedValue({})

@@ -2,7 +2,7 @@
 
 Scanner fix versions come from many ecosystems (PyPI/semver ``3.0.9``, ``1.0rc1``,
 Go ``v1.22.3``, RPM ``0:1.1.1w-150700.9.37``, Debian ``2.47-1ubuntu0.24.04.1``).
-No single spec covers all of them, so ordering is layered:
+No single spec covers all of them, so pairwise ordering is layered:
 
 1. Both strings parse as PEP 440 (``packaging.version``): compare with it. This
    ranks pre-releases below the final release (``1.0rc1`` < ``1.0``).
@@ -15,6 +15,8 @@ No single spec covers all of them, so ordering is layered:
 
 SQL ``MAX(fixedby)`` compares strings lexically and gets ``1.9`` > ``1.10``
 wrong; use this module wherever a single target is picked.
+Groups use PEP 440 only when every comparable candidate parses with it;
+otherwise all comparable candidates use RPM ordering. Mixed groups are uncertain.
 """
 
 import functools
@@ -84,6 +86,10 @@ def compare_versions(a: str, b: str) -> int:
     pa, pb = _pep440(a), _pep440(b)
     if pa is not None and pb is not None:
         return (pa > pb) - (pa < pb)
+    return _compare_rpm_versions(a, b)
+
+
+def _compare_rpm_versions(a: str, b: str) -> int:
     epoch_a, rest_a = _split_epoch(a)
     epoch_b, rest_b = _split_epoch(b)
     if epoch_a != epoch_b:
@@ -98,15 +104,20 @@ def rank_versions(candidates: list[str | None]) -> tuple[str | None, list[str], 
     - ``best``: highest comparable candidate, or None if there is none.
     - ``ordered``: all distinct non-empty candidates; comparable ones first
       (highest first), then non-comparable ones in lexical order.
-    - ``uncertain``: True if any candidate is not comparable, so ``best`` may
-      not be the version that fixes everything.
+    - ``uncertain``: True if any candidate is not comparable or the group mixes
+      PEP 440 and fallback versions, so ``best`` may not fix everything.
     """
     distinct = sorted({c.strip() for c in candidates if c and c.strip()})
     comparable = [c for c in distinct if is_comparable(c)]
     other = [c for c in distinct if not is_comparable(c)]
-    comparable.sort(key=functools.cmp_to_key(compare_versions), reverse=True)
+    pep_versions = {candidate: parsed for candidate in comparable if (parsed := _pep440(candidate)) is not None}
+    mixed = 0 < len(pep_versions) < len(comparable)
+    if len(pep_versions) == len(comparable):
+        comparable.sort(key=pep_versions.__getitem__, reverse=True)
+    else:
+        comparable.sort(key=functools.cmp_to_key(_compare_rpm_versions), reverse=True)
     best = comparable[0] if comparable else None
-    return best, comparable + other, bool(other)
+    return best, comparable + other, bool(other) or mixed
 
 
 def highest_version(versions: list[str | None]) -> str | None:

@@ -1,5 +1,7 @@
 """Ordering of scanner fix-version strings."""
 
+from itertools import permutations
+
 import pytest
 
 from app.services.version_compare import (
@@ -87,3 +89,16 @@ def test_pick_fixed_by_empty_inputs():
     assert pick_fixed_by(None) is None
     assert pick_fixed_by([]) is None
     assert pick_fixed_by([None, "", "  "]) is None
+
+
+@pytest.mark.parametrize("candidates", list(permutations(["1.0rc2", "1.0", "1.0rc1-1.el9"])))
+def test_mixed_version_group_uses_consistent_order_and_flags_uncertainty(candidates):
+    assert rank_versions(list(candidates)) == (
+        "1.0rc2",
+        ["1.0rc2", "1.0rc1-1.el9", "1.0"],
+        True,
+    )
+
+
+def test_fallback_only_group_is_certain():
+    assert rank_versions(["1.0-1.el9", "1.0-2.el9"]) == ("1.0-2.el9", ["1.0-2.el9", "1.0-1.el9"], False)

@@ -5,6 +5,31 @@
       "date": "2026-12-11",
       "items": [
         {
+          "id": "excel-import-expiry-and-conflicts",
+          "kind": "fix",
+          "text": "Die Excel-Vorschau meldet ungültige oder widersprüchliche Ablaufdaten und bereits bestehende Risikoakzeptanzen. Betroffene Einträge werden nicht importiert."
+        },
+        {
+          "id": "mixed-fix-versions",
+          "kind": "fix",
+          "text": "Wenn Versionsangaben unterschiedlichen Regeln folgen, wird die empfohlene Zielversion als unsicher gekennzeichnet."
+        },
+        {
+          "id": "risk-resubmission-and-deadlines",
+          "kind": "fix",
+          "text": "Beim erneuten Einreichen einer abgelehnten Risikoakzeptanz wird ein bestehender Antrag für denselben Geltungsbereich gemeldet. Prioritätsfristen lassen sich über die API entfernen."
+        },
+        {
+          "id": "excel-preview-file-selection",
+          "kind": "fix",
+          "text": "Beim Excel-Import können Sie nur die aktuell ausgewählte Datei nach erfolgreicher Vorschau bestätigen. Antworten für ersetzte oder entfernte Dateien und geschlossene Dialoge werden verworfen."
+        },
+        {
+          "id": "remediation-calendar-date",
+          "kind": "fix",
+          "text": "Zieldaten für Behebungen zeigen in jeder Zeitzone den gewählten Kalendertag, auch in der Liste und den CVE-Details."
+        },
+        {
           "id": "lightspeed-impact",
           "kind": "feature",
           "text": "Wenn OpenShift Lightspeed aktiviert ist, können Sie die möglichen Auswirkungen einer CVE pro Deployment einschätzen lassen. Vor dem Senden sehen Sie die Befunde aller betroffenen Images."

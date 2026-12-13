@@ -43,6 +43,8 @@ _IMPORT_MESSAGES: dict[str, dict[str, str]] = {
         "cve_not_found": "CVE in Ihren Namespaces nicht gefunden",
         "scope_failed": "Scope konnte nicht aufgelöst werden",
         "duplicate_ra": "Aktive Risikoakzeptanz für diesen Scope existiert bereits",
+        "invalid_expiry": "Ungültiges Ablaufdatum (JJJJ-MM-TT erwartet)",
+        "conflicting_expiry": "Widersprüchliche Ablaufdaten innerhalb der Gruppe",
         "namespace_label": "Namespace(s)",
         "error_prefix": "Fehler",
     },
@@ -56,6 +58,8 @@ _IMPORT_MESSAGES: dict[str, dict[str, str]] = {
         "cve_not_found": "CVE not found in your namespaces",
         "scope_failed": "Could not resolve scope",
         "duplicate_ra": "Active risk acceptance for this scope already exists",
+        "invalid_expiry": "Invalid expiry date (expected YYYY-MM-DD)",
+        "conflicting_expiry": "Conflicting expiry dates within the group",
         "namespace_label": "namespace(s)",
         "error_prefix": "Error",
     },
@@ -265,8 +269,11 @@ async def import_excel(
         elif len(justification) > 5000:
             errors.append(m["justification_too_long"])
 
-        # Get expires_at from first row (all rows in group should have same)
         expires_at = group_rows[0].get("expires_at")
+        if any(row.get("expiry_invalid") for row in group_rows):
+            errors.append(m["invalid_expiry"])
+        if len({row.get("expires_at") for row in group_rows}) > 1:
+            errors.append(m["conflicting_expiry"])
 
         # Determine scope: namespace scope from user's affected namespaces
         scope_summary = ""
@@ -312,6 +319,23 @@ async def import_excel(
 
         preview_items.append(item)
 
+    candidates = [item for item in preview_items if item["valid"] and item.get("_resolved_scope")]
+    if candidates:
+        existing = await app_db.execute(
+            select(RiskAcceptance).where(
+                RiskAcceptance.cve_id.in_({item["cve_id"] for item in candidates}),
+                RiskAcceptance.status.in_([RiskStatus.requested, RiskStatus.approved]),
+            )
+        )
+        occupied = {(ra.cve_id, ra.scope_key) for ra in existing.scalars().all()}
+        for item in candidates:
+            key = (item["cve_id"], scope_key(item["_resolved_scope"]))
+            if key in occupied:
+                item["valid"] = False
+                item["errors"].append(m["duplicate_ra"])
+            else:
+                occupied.add(key)
+
     aliases = await load_aliases(app_db, [item["cve_id"] for item in preview_items if item.get("_resolved_scope")])
     for item in preview_items:
         item["aliases"] = aliases.get(item["cve_id"], []) if item.get("_resolved_scope") else []
@@ -343,24 +367,6 @@ async def import_excel(
             continue
 
         sk = scope_key(resolved_scope)
-
-        # Check for existing active acceptance
-        existing = await app_db.execute(
-            select(RiskAcceptance).where(
-                RiskAcceptance.cve_id == item["cve_id"],
-                RiskAcceptance.scope_key == sk,
-                RiskAcceptance.status.in_([RiskStatus.requested, RiskStatus.approved]),
-            )
-        )
-        if existing.scalar_one_or_none():
-            failed.append(
-                {
-                    "cve_id": item["cve_id"],
-                    "error": m["duplicate_ra"],
-                    "aliases": item["aliases"],
-                }
-            )
-            continue
 
         # Same rule as the create endpoint: single-team scopes auto-approve.
         single_team = is_single_team_scope(resolved_scope)
