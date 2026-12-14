@@ -1,0 +1,150 @@
+.impact-analysis-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--pf-t--global--spacer--sm);
+  padding-block: var(--pf-t--global--spacer--md);
+  text-align: center;
+}
+
+.impact-analysis-loading__network {
+  display: block;
+  inline-size: min(100%, 16rem);
+  block-size: auto;
+  aspect-ratio: 240 / 100;
+  overflow: visible;
+}
+
+.impact-analysis-loading__links line {
+  stroke: var(--pf-t--global--color--brand--default);
+  stroke-opacity: 0.3;
+  stroke-width: 1;
+}
+
+.impact-analysis-loading__pulse {
+  stroke: var(--pf-t--global--color--brand--hover);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 8 200;
+  stroke-dashoffset: 8;
+  opacity: 0;
+  filter: drop-shadow(0 0 2px var(--pf-t--global--color--brand--default));
+}
+
+.impact-analysis-loading__node {
+  fill: var(--pf-t--global--color--brand--default);
+  opacity: 0.85;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.impact-analysis-loading__node.is-hub {
+  fill: var(--pf-t--global--color--brand--hover);
+  opacity: 1;
+}
+
+.impact-analysis-loading__halo {
+  fill: none;
+  stroke: var(--pf-t--global--color--brand--default);
+  stroke-width: 1;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.impact-analysis-loading__message {
+  inline-size: 100%;
+  max-inline-size: 34rem;
+  min-block-size: 3em;
+  margin: 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.impact-analysis-loading__cursor {
+  position: absolute;
+  block-size: 1.2em;
+  margin-block-start: 0.15em;
+  border-inline-start: 2px solid var(--pf-t--global--color--brand--default);
+  display: none;
+}
+
+.impact-analysis-loading__elapsed {
+  margin: 0;
+  color: var(--pf-t--global--text--color--subtle);
+  font-size: var(--pf-t--global--font--size--sm);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .impact-analysis-loading__rest {
+    visibility: hidden;
+  }
+
+  .impact-analysis-loading__pulse {
+    opacity: 1;
+    animation: impactAnalysisSignal 2.6s linear infinite;
+  }
+
+  .impact-analysis-loading__node {
+    animation: impactAnalysisNodePulse 2.8s ease-in-out infinite;
+  }
+
+  .impact-analysis-loading__halo {
+    animation: impactAnalysisHalo 2.8s ease-out infinite;
+  }
+
+  .impact-analysis-loading__cursor {
+    display: inline;
+    animation: impactAnalysisCursorBlink 1s linear infinite;
+  }
+
+  .impact-analysis-loading__message {
+    transition: opacity 0.35s ease-out;
+  }
+
+  .impact-analysis-loading__message.is-leaving {
+    opacity: 0;
+  }
+}
+
+@keyframes impactAnalysisSignal {
+  from {
+    stroke-dashoffset: 8;
+  }
+  to {
+    stroke-dashoffset: -100;
+  }
+}
+
+@keyframes impactAnalysisNodePulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.25);
+  }
+}
+
+@keyframes impactAnalysisHalo {
+  from {
+    transform: scale(1);
+    opacity: 0.5;
+  }
+  to {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+
+@keyframes impactAnalysisCursorBlink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}

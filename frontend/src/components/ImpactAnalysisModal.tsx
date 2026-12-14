@@ -13,6 +13,7 @@ import { getErrorMessage } from '../utils/errors'
 import { formatCvss, formatEpssPercent } from '../utils/format'
 import { SeverityBadge } from './common/SeverityBadge'
 import { ThreatSignalLabels } from './common/ThreatSignalLabels'
+import { ImpactAnalysisLoading } from './ImpactAnalysisLoading'
 import './ImpactAnalysisModal.css'
 
 type RunState =
@@ -304,7 +305,7 @@ export function ImpactAnalysisModal({ cveId, deployment, scope, onClose }: Props
       <ModalHeader title={t('impactAnalysis.title')} labelId={titleId} description={t('impactAnalysis.description')} />
       <ModalBody>
         <Stack hasGutter>
-          <DescriptionList isHorizontal isCompact columnModifier={{ default: '2Col' }}>
+          <DescriptionList isHorizontal isCompact columnModifier={{ default: '1Col', md: '2Col' }}>
             <DescriptionListGroup>
               <DescriptionListTerm>{t('impactAnalysis.context.cve')}</DescriptionListTerm>
               <DescriptionListDescription className="impact-analysis-mono">{cveId}</DescriptionListDescription>
@@ -341,6 +342,10 @@ export function ImpactAnalysisModal({ cveId, deployment, scope, onClose }: Props
 
           <div role="status" aria-live="polite" className="pf-v6-screen-reader">{statusMessage}</div>
 
+          {run.status === 'running' && (
+            <ImpactAnalysisLoading cveId={cveId} deploymentName={deployment.deployment_name} />
+          )}
+
           {preview.isPending && (
             <div aria-hidden="true">
               <Skeleton width="60%" screenreaderText={t('impactAnalysis.status.loadingFindings')} />
@@ -360,14 +365,6 @@ export function ImpactAnalysisModal({ cveId, deployment, scope, onClose }: Props
             <Alert isInline isPlain variant="info" title={t('impactAnalysis.retention')} />
           )}
 
-          {run.status === 'running' && (
-            <div className="impact-analysis-placeholder">
-              <Skeleton width="40%" screenreaderText={t('impactAnalysis.status.running')} />
-              <Skeleton width="95%" />
-              <Skeleton width="85%" />
-              <Skeleton width="70%" />
-            </div>
-          )}
           {run.status === 'failed' && (
             <Alert isInline variant="danger" title={t('impactAnalysis.errorTitle')}>
               {getErrorMessage(run.error)}

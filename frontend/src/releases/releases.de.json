@@ -1,6 +1,22 @@
 {
   "releases": [
     {
+      "version": "0.55.0",
+      "date": "2026-12-14",
+      "items": [
+        {
+          "id": "impact-analysis-progress",
+          "kind": "improvement",
+          "text": "Während die Auswirkungsanalyse mit OpenShift Lightspeed läuft, zeigt der Dialog jetzt statt eines leeren Platzhalters an, welcher Aspekt gerade geprüft wird und wie lange die Analyse schon dauert. Dauert die Antwort länger, weist der Dialog darauf hin."
+        },
+        {
+          "id": "impact-analysis-narrow-layout",
+          "kind": "improvement",
+          "text": "Auf schmalen Bildschirmen listet der Dialog der Auswirkungsanalyse die Angaben zu CVE und Deployment einspaltig auf."
+        }
+      ]
+    },
+    {
       "version": "0.54.2",
       "date": "2026-12-14",
       "items": [

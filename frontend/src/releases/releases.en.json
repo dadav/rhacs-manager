@@ -1,6 +1,22 @@
 {
   "releases": [
     {
+      "version": "0.55.0",
+      "date": "2026-12-14",
+      "items": [
+        {
+          "id": "impact-analysis-progress",
+          "kind": "improvement",
+          "text": "While the OpenShift Lightspeed impact assessment is running, the dialog now shows which aspect is currently being examined and how long the analysis has been running, instead of an empty placeholder. If the answer takes longer, the dialog says so."
+        },
+        {
+          "id": "impact-analysis-narrow-layout",
+          "kind": "improvement",
+          "text": "On narrow screens, the impact assessment dialog lists the CVE and deployment details in a single column."
+        }
+      ]
+    },
+    {
       "version": "0.54.2",
       "date": "2026-12-14",
       "items": [

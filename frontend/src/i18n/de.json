@@ -1432,6 +1432,19 @@
       "failed": "Die Analyse ist fehlgeschlagen.",
       "cancelled": "Die Analyse wurde abgebrochen."
     },
+    "loading": {
+      "elapsed": "Verstrichene Zeit {{time}}",
+      "messages": {
+        "relevance": "Wie relevant ist {{cveId}} für {{deployment}}?",
+        "components": "Welche Komponenten sind von der Schwachstelle betroffen?",
+        "prerequisites": "Unter welchen Voraussetzungen könnte die Schwachstelle ausgenutzt werden?",
+        "impact": "Welche Auswirkungen könnte das auf {{deployment}} haben?",
+        "measures": "Welche Maßnahmen können das Risiko reduzieren?",
+        "nextSteps": "Welche nächsten Schritte sind sinnvoll?",
+        "slow": "Die Analyse benötigt etwas mehr Zeit.",
+        "stillWaiting": "Wir warten weiterhin auf die Antwort von OpenShift Lightspeed."
+      }
+    },
     "previewErrorTitle": "Befunde nicht verfügbar",
     "errorTitle": "Analyse fehlgeschlagen",
     "cancelled": "Die Analyse wurde abgebrochen. Ein später eintreffendes Ergebnis wird verworfen.",

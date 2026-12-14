@@ -186,6 +186,57 @@ describe('ImpactAnalysisModal', () => {
   })
 })
 
+describe('ImpactAnalysisModal waiting animation', () => {
+  const loading = () => document.querySelector('.impact-analysis-loading')
+  const loadingMessage = () => document.querySelector('.impact-analysis-loading__message')?.textContent
+  const loadingElapsed = () => document.querySelector('.impact-analysis-loading__elapsed')?.textContent
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
+  })
+  afterEach(() => { vi.useRealTimers() })
+
+  it('shows the animation only while running and switches straight to the result', async () => {
+    const runs = deferRuns()
+    renderModal()
+    expect(loading()).toBeNull()
+    fireEvent.click(button('Send data and analyze'))
+    expect(loadingMessage()).toBe('How relevant is CVE-2024-0001 for payments-api?')
+    act(() => { vi.advanceTimersByTime(6000) })
+    expect(loadingMessage()).toBe('Which components are affected by the vulnerability?')
+    await act(async () => { runs[0].resolve(result('Fast answer')) })
+    expect(screen.getByText('Fast answer')).toBeInTheDocument()
+    expect(loading()).toBeNull()
+  })
+
+  it('starts the sequence and the elapsed time over on retry', async () => {
+    const runs = deferRuns()
+    renderModal()
+    fireEvent.click(button('Send data and analyze'))
+    act(() => { vi.advanceTimersByTime(20000) })
+    expect(loadingElapsed()).toBe('Elapsed time 00:20')
+    expect(loadingMessage()).toBe('What impact could this have on payments-api?')
+    await act(async () => { runs[0].reject(new ApiRequestError(504, 'Lightspeed did not answer in time')) })
+    expect(loading()).toBeNull()
+    fireEvent.click(button('Analyze again'))
+    expect(loadingMessage()).toBe('How relevant is CVE-2024-0001 for payments-api?')
+    expect(loadingElapsed()).toBe('Elapsed time 00:00')
+  })
+
+  it('removes the animation on cancel and ignores a late answer', async () => {
+    const runs = deferRuns()
+    renderModal()
+    fireEvent.click(button('Send data and analyze'))
+    act(() => { vi.advanceTimersByTime(3000) })
+    fireEvent.click(button('Cancel analysis'))
+    expect(loading()).toBeNull()
+    await act(async () => { runs[0].resolve(result('Too late')) })
+    act(() => { vi.advanceTimersByTime(60000) })
+    expect(loading()).toBeNull()
+    expect(screen.queryByText('Too late')).not.toBeInTheDocument()
+  })
+})
+
 describe('CveAffectedDeployments Lightspeed action', () => {
   function renderList(lightspeedEnabled: boolean) {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })

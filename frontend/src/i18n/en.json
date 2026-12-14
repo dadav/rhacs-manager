@@ -1432,6 +1432,19 @@
       "failed": "The analysis failed.",
       "cancelled": "The analysis was cancelled."
     },
+    "loading": {
+      "elapsed": "Elapsed time {{time}}",
+      "messages": {
+        "relevance": "How relevant is {{cveId}} for {{deployment}}?",
+        "components": "Which components are affected by the vulnerability?",
+        "prerequisites": "Under which conditions could the vulnerability be exploited?",
+        "impact": "What impact could this have on {{deployment}}?",
+        "measures": "Which measures can reduce the risk?",
+        "nextSteps": "Which next steps make sense?",
+        "slow": "The analysis is taking a little longer.",
+        "stillWaiting": "We are still waiting for the response from OpenShift Lightspeed."
+      }
+    },
     "previewErrorTitle": "Findings unavailable",
     "errorTitle": "Analysis failed",
     "cancelled": "The analysis was cancelled. A result that arrives later is discarded.",
