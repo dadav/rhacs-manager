@@ -1,6 +1,17 @@
 {
   "releases": [
     {
+      "version": "0.55.1",
+      "date": "2026-12-14",
+      "items": [
+        {
+          "id": "impact-analysis-result-placement",
+          "kind": "fix",
+          "text": "Im Dialog der Auswirkungsanalyse erscheinen Fortschrittsanzeige und KI-Einschätzung jetzt direkt unter den RHACS-Befunden, statt oberhalb bzw. am Ende des Dialogs. Nach jeder Analyse rückt der Dialog die neue Einschätzung samt Hinweis in den sichtbaren Bereich."
+        }
+      ]
+    },
+    {
       "version": "0.55.0",
       "date": "2026-12-14",
       "items": [

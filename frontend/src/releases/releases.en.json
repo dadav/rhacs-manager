@@ -1,6 +1,17 @@
 {
   "releases": [
     {
+      "version": "0.55.1",
+      "date": "2026-12-14",
+      "items": [
+        {
+          "id": "impact-analysis-result-placement",
+          "kind": "fix",
+          "text": "In the impact assessment dialog, the progress display and the AI assessment now appear directly below the RHACS findings instead of at the top or the end of the dialog. After every analysis, the dialog scrolls the new assessment and its notice into view."
+        }
+      ]
+    },
+    {
       "version": "0.55.0",
       "date": "2026-12-14",
       "items": [

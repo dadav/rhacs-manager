@@ -192,8 +192,8 @@ function AiSection({ analysis, durationMs, headingRef }: {
   const { t } = useTranslation()
   // All AI text is rendered as React text nodes; it never becomes HTML or markup.
   return (
-    <section aria-labelledby="impact-ai-title" className="impact-analysis-ai">
-      <Title headingLevel="h3" size="md" id="impact-ai-title" ref={headingRef} tabIndex={-1}>
+    <section aria-labelledby="impact-ai-title">
+      <Title headingLevel="h3" size="md" id="impact-ai-title" className="impact-analysis-ai-title" ref={headingRef} tabIndex={-1}>
         {t('impactAnalysis.ai.title')}
       </Title>
       <Stack hasGutter>
@@ -231,7 +231,10 @@ export function ImpactAnalysisModal({ cveId, deployment, scope, onClose }: Props
   useEffect(() => abortCurrent, [abortCurrent])
 
   useEffect(() => {
-    if (run.status === 'done') resultHeadingRef.current?.focus()
+    if (run.status !== 'done') return
+    const heading = resultHeadingRef.current
+    heading?.focus({ preventScroll: true })
+    heading?.scrollIntoView?.({ block: 'nearest', behavior: 'instant' })
   }, [run.status])
 
   const start = useCallback(() => {
@@ -342,10 +345,6 @@ export function ImpactAnalysisModal({ cveId, deployment, scope, onClose }: Props
 
           <div role="status" aria-live="polite" className="pf-v6-screen-reader">{statusMessage}</div>
 
-          {run.status === 'running' && (
-            <ImpactAnalysisLoading cveId={cveId} deploymentName={deployment.deployment_name} />
-          )}
-
           {preview.isPending && (
             <div aria-hidden="true">
               <Skeleton width="60%" screenreaderText={t('impactAnalysis.status.loadingFindings')} />
@@ -360,11 +359,18 @@ export function ImpactAnalysisModal({ cveId, deployment, scope, onClose }: Props
           )}
 
           {facts && <FactsSection preview={facts} />}
-          {preview.data && run.status !== 'done' && <TransmittedSection preview={preview.data} />}
-          {preview.data && (
-            <Alert isInline isPlain variant="info" title={t('impactAnalysis.retention')} />
-          )}
 
+          {run.status === 'running' && (
+            <ImpactAnalysisLoading cveId={cveId} deploymentName={deployment.deployment_name} />
+          )}
+          {run.status === 'done' && (
+            <Stack hasGutter className="impact-analysis-result">
+              <Alert isInline variant="warning" title={t('impactAnalysis.ai.disclaimerTitle')}>
+                {t('impactAnalysis.ai.disclaimer')}
+              </Alert>
+              <AiSection analysis={run.result.analysis} durationMs={run.result.duration_ms} headingRef={resultHeadingRef} />
+            </Stack>
+          )}
           {run.status === 'failed' && (
             <Alert isInline variant="danger" title={t('impactAnalysis.errorTitle')}>
               {getErrorMessage(run.error)}
@@ -373,13 +379,9 @@ export function ImpactAnalysisModal({ cveId, deployment, scope, onClose }: Props
           {run.status === 'cancelled' && (
             <Alert isInline variant="warning" title={t('impactAnalysis.cancelled')} />
           )}
-          {run.status === 'done' && (
-            <>
-              <Alert isInline variant="warning" title={t('impactAnalysis.ai.disclaimerTitle')}>
-                {t('impactAnalysis.ai.disclaimer')}
-              </Alert>
-              <AiSection analysis={run.result.analysis} durationMs={run.result.duration_ms} headingRef={resultHeadingRef} />
-            </>
+          {preview.data && run.status !== 'done' && <TransmittedSection preview={preview.data} />}
+          {preview.data && (
+            <Alert isInline isPlain variant="info" title={t('impactAnalysis.retention')} />
           )}
         </Stack>
       </ModalBody>

@@ -209,6 +209,29 @@ describe('ImpactAnalysisModal waiting animation', () => {
     expect(loading()).toBeNull()
   })
 
+  it('replaces the loader with a fresh warning and assessment together after every successful run', async () => {
+    const runs = deferRuns()
+    renderModal()
+    const facts = screen.getByRole('region', { name: 'RHACS findings (evidence)' })
+    const resultBlock = () => document.querySelector<HTMLElement>('.impact-analysis-result')
+
+    for (const action of ['Send data and analyze', 'Analyze again']) {
+      fireEvent.click(button(action))
+      expect(resultBlock()).toBeNull()
+      expect(facts.nextElementSibling).toBe(loading())
+      const summary = `Answer ${runs.length}`
+      await act(async () => { runs.at(-1)!.resolve(result(summary)) })
+
+      expect(facts).toBeInTheDocument()
+      expect(loading()).toBeNull()
+      const block = resultBlock()!
+      expect(facts.nextElementSibling).toBe(block)
+      expect(within(block).getByText('AI-generated assessment')).toBeInTheDocument()
+      expect(within(block).getByRole('region', { name: 'AI assessment' })).toHaveTextContent(summary)
+      expect(within(block).getByRole('heading', { name: 'AI assessment' })).toHaveFocus()
+    }
+  })
+
   it('starts the sequence and the elapsed time over on retry', async () => {
     const runs = deferRuns()
     renderModal()

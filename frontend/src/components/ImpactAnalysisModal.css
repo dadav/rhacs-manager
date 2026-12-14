@@ -47,18 +47,20 @@
   align-self: center;
 }
 
-/* The result fades in only when the user allows motion; the skeleton is PatternFly's own and
-   already switches to its reduced-motion variant. */
+.impact-analysis-ai-title {
+  scroll-margin-block: var(--pf-t--global--spacer--md);
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  .impact-analysis-ai {
-    animation: impactAnalysisFadeIn 0.25s ease-out both;
+  .impact-analysis-result {
+    animation: impactAnalysisFadeIn 350ms ease-out;
   }
 }
 
 @keyframes impactAnalysisFadeIn {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
