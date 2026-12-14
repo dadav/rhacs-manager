@@ -1,6 +1,22 @@
 {
   "releases": [
     {
+      "version": "0.54.0",
+      "date": "2026-12-14",
+      "items": [
+        {
+          "id": "lightspeed-impact-reliability",
+          "kind": "fix",
+          "text": "The OpenShift Lightspeed impact assessment fails less often because of an unusable answer format."
+        },
+        {
+          "id": "lightspeed-service-ca",
+          "kind": "improvement",
+          "text": "On OpenShift, the connection to Lightspeed now trusts the cluster service CA automatically. Administrators no longer need to provide a CA bundle for the in-cluster Lightspeed service."
+        }
+      ]
+    },
+    {
       "version": "0.53.0",
       "date": "2026-12-11",
       "items": [
