@@ -1,5 +1,8 @@
 {{- if and (eq (default "hub" .Values.mode) "hub") .Values.backend.enabled }}
 {{- $lightspeed := .Values.lightspeed.enabled }}
+{{- /* Empty caBundleConfigMap uses the chart-managed service CA bundle (lightspeed-cabundle-configmap.yaml). */}}
+{{- $lightspeedCaConfigMap := .Values.lightspeed.caBundleConfigMap | default "rhacs-manager-lightspeed-cabundle" }}
+{{- $lightspeedCaKey := ternary "service-ca.crt" .Values.lightspeed.caBundleKey (empty .Values.lightspeed.caBundleConfigMap) }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -97,21 +100,17 @@ spec:
               value: {{ .Values.lightspeed.timeoutSeconds | quote }}
             - name: LIGHTSPEED_TOKEN_PATH
               value: /var/run/secrets/lightspeed/token
-            {{- if .Values.lightspeed.caBundleConfigMap }}
             - name: LIGHTSPEED_CA_BUNDLE
               value: /etc/pki/lightspeed/ca.crt
-            {{- end }}
             {{- end }}
           {{- if $lightspeed }}
           volumeMounts:
             - name: lightspeed-token
               mountPath: /var/run/secrets/lightspeed
               readOnly: true
-            {{- if .Values.lightspeed.caBundleConfigMap }}
             - name: lightspeed-ca
               mountPath: /etc/pki/lightspeed
               readOnly: true
-            {{- end }}
           {{- end }}
           {{- with .Values.backend.securityContext }}
           securityContext:
@@ -155,14 +154,13 @@ spec:
               - serviceAccountToken:
                   path: token
                   expirationSeconds: 3600
-        {{- if .Values.lightspeed.caBundleConfigMap }}
+        # A missing key keeps the pod pending instead of bypassing TLS verification.
         - name: lightspeed-ca
           configMap:
-            name: {{ .Values.lightspeed.caBundleConfigMap }}
+            name: {{ $lightspeedCaConfigMap }}
             items:
-              - key: {{ .Values.lightspeed.caBundleKey }}
+              - key: {{ $lightspeedCaKey }}
                 path: ca.crt
-        {{- end }}
       {{- end }}
       {{- with .Values.backend.nodeSelector }}
       nodeSelector:

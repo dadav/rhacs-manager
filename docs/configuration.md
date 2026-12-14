@@ -163,20 +163,30 @@ This optional hub feature is separate from the MCP server. The hub backend sends
 
 Before enabling it, verify that the selected Lightspeed service and its model provider are approved for vulnerability and package data. Disable cluster introspection and all additional tools, including MCP, for this integration on the Lightspeed side. Do not enable analysis if you cannot enforce this restriction. Review prompt and response retention with both operators. The manager does not persist results, but this does not control upstream logs or retention.
 
-Example hub values (replace the endpoint and CA with those of your installation):
+Example hub values (replace the endpoint with that of your installation):
 
 ```yaml
 lightspeed:
   enabled: true
   baseUrl: https://lightspeed-app-server.openshift-lightspeed.svc:8443
   timeoutSeconds: 90
-  caBundleConfigMap: lightspeed-service-ca
-  caBundleKey: service-ca.crt
   serviceAccountName: rhacs-manager-lightspeed-client
   queryClusterRole: ""
 ```
 
-- Use an HTTPS base URL without `/v1/query`. Leave `caBundleConfigMap` empty to trust the backend system CAs, or provide a PEM bundle in the release namespace. Keep the query timeout below `proxyTimeoutSeconds` on the hub and every spoke, and check route and ingress timeouts too.
+- Use an HTTPS base URL without `/v1/query`. Keep the query timeout below `proxyTimeoutSeconds` on the hub and every spoke, and check route and ingress timeouts too.
+- TLS trust: with `caBundleConfigMap` empty (default) the chart creates the ConfigMap `rhacs-manager-lightspeed-cabundle` with the annotation `service.beta.openshift.io/inject-cabundle: "true"`. The OpenShift service CA operator injects `service-ca.crt`, which the backend mounts as `/etc/pki/lightspeed/ca.crt` (`LIGHTSPEED_CA_BUNDLE`). This fits the in-cluster Lightspeed service, whose certificate is signed by the service CA. `caBundleKey` is ignored in this mode.
+- If the injection does not happen (for example outside OpenShift), the key is missing and the backend pod stays in `ContainerCreating` instead of skipping TLS verification. Check the ConfigMap and the service CA operator.
+- Before upgrading: earlier chart versions trusted the system CAs of the backend image when `caBundleConfigMap` was empty. The default now trusts only the OpenShift service CA. If another issuer signed the Lightspeed certificate (for example a route with a public or enterprise CA), provide an explicit PEM bundle before the upgrade:
+
+    ```yaml
+    lightspeed:
+      caBundleConfigMap: lightspeed-ca   # existing ConfigMap in the release namespace
+      caBundleKey: ca-bundle.crt         # key holding the PEM bundle (default)
+    ```
+
+    The chart then creates no CA ConfigMap and mounts the given key. A missing ConfigMap or key keeps the backend pod waiting as well. The backend reads the bundle for every request, so CA rotations apply after the kubelet syncs the volume.
+
 - The chart assigns a dedicated service account and a rotating projected token to the hub backend only. The worker keeps its existing identity. Check the installed Lightspeed query role and grant only query access. Set `queryClusterRole` to the verified role name for a chart-managed binding or leave it empty and bind the account separately. Do not grant cluster read access.
 - Test with synthetic findings from both hub and spoke. Check TLS, token renewal, access isolation, response format and the absence of tool calls. Each query starts a new conversation and may incur provider charges. Check duration and error class in backend logs, not prompt content.
 - To roll back, set `lightspeed.enabled: false` and upgrade the hub release. Remove any separately managed role binding. No database migration is needed.

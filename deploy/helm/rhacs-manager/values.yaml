@@ -2282,13 +2282,15 @@ lightspeed:
   # type: string
   # @schema
   # -- Existing ConfigMap in the release namespace with the PEM CA bundle that signed the
-  # Lightspeed TLS certificate. Empty uses the system trust store of the backend image.
+  # Lightspeed TLS certificate. Empty (default) makes the chart create
+  # rhacs-manager-lightspeed-cabundle with the OpenShift service CA (service-ca.crt).
+  # Set it when another issuer signed the Lightspeed certificate.
   caBundleConfigMap: ""
   # @schema
   # type: string
   # @schema
-  # -- Key of the CA bundle inside caBundleConfigMap (service-ca.crt for an OpenShift
-  # service CA injected ConfigMap).
+  # -- Key of the CA bundle inside caBundleConfigMap. Ignored while caBundleConfigMap is
+  # empty (the chart-managed bundle always uses service-ca.crt).
   caBundleKey: ca-bundle.crt
   # @schema
   # type: string

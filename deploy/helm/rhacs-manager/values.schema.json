@@ -1920,13 +1920,13 @@
         },
         "caBundleConfigMap": {
           "default": "",
-          "description": "Existing ConfigMap in the release namespace with the PEM CA bundle that signed the\nLightspeed TLS certificate. Empty uses the system trust store of the backend image.",
+          "description": "Existing ConfigMap in the release namespace with the PEM CA bundle that signed the\nLightspeed TLS certificate. Empty (default) makes the chart create\nrhacs-manager-lightspeed-cabundle with the OpenShift service CA (service-ca.crt).\nSet it when another issuer signed the Lightspeed certificate.",
           "title": "caBundleConfigMap",
           "type": "string"
         },
         "caBundleKey": {
           "default": "ca-bundle.crt",
-          "description": "Key of the CA bundle inside caBundleConfigMap (service-ca.crt for an OpenShift\nservice CA injected ConfigMap).",
+          "description": "Key of the CA bundle inside caBundleConfigMap. Ignored while caBundleConfigMap is\nempty (the chart-managed bundle always uses service-ca.crt).",
           "title": "caBundleKey",
           "type": "string"
         },
