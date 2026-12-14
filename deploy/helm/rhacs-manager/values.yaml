@@ -2255,53 +2255,31 @@ mcp:
 # type: object
 # additionalProperties: false
 # @schema
-# -- CVE impact analysis with OpenShift Lightspeed (hub mode only, ADR 0014). Only the hub
-# backend deployment calls Lightspeed; worker and spokes get no Lightspeed access.
-lightspeed:
-  # @schema
-  # type: boolean
-  # @schema
-  # -- Enable the "Analyze with Lightspeed" action. Off by default; when off, no extra
-  # ServiceAccount, RBAC, volume or setting is rendered.
+# -- Direct CVE impact analysis via an OpenAI-compatible Chat Completions endpoint (hub only).
+llm:
+  # -- Only the hub backend receives the API key. Worker and spokes never call the model.
   enabled: false
-  # @schema
-  # type: string
-  # pattern: ^(https://[^/?#\s]+(/[^?#\s]*)?)?$
-  # @schema
-  # -- HTTPS base URL of the Lightspeed service, for example
-  # https://lightspeed-app-server.openshift-lightspeed.svc:8443. Required when enabled.
+  # -- HTTPS API root including any gateway path and version, e.g. https://gateway.example/v1.
   baseUrl: ""
+  # -- Served model name. Required when enabled.
+  model: ""
+  # -- Existing Secret in the hub namespace containing a bearer token without the Bearer prefix.
+  existingSecret: ""
+  # -- Key in existingSecret containing the token.
+  apiKeySecretKey: token
   # @schema
   # type: integer
   # minimum: 1
   # @schema
-  # -- Timeout for one Lightspeed query in seconds. Must be lower than proxyTimeoutSeconds
-  # on the hub and on every spoke.
+  # -- Maximum number of completion tokens per analysis.
+  maxTokens: 16384
+  # @schema
+  # type: integer
+  # minimum: 1
+  # @schema
+  # -- Model timeout in seconds. Must be less than proxyTimeoutSeconds.
   timeoutSeconds: 90
-  # @schema
-  # type: string
-  # @schema
-  # -- Existing ConfigMap in the release namespace with the PEM CA bundle that signed the
-  # Lightspeed TLS certificate. Empty (default) makes the chart create
-  # rhacs-manager-lightspeed-cabundle with the OpenShift service CA (service-ca.crt).
-  # Set it when another issuer signed the Lightspeed certificate.
+  # -- Optional existing ConfigMap for a private CA. Empty uses system trust.
   caBundleConfigMap: ""
-  # @schema
-  # type: string
-  # @schema
-  # -- Key of the CA bundle inside caBundleConfigMap. Ignored while caBundleConfigMap is
-  # empty (the chart-managed bundle always uses service-ca.crt).
-  caBundleKey: ca-bundle.crt
-  # @schema
-  # type: string
-  # @schema
-  # -- Dedicated ServiceAccount of the hub backend deployment while the integration is
-  # enabled. The worker keeps backend.serviceAccountName.
-  serviceAccountName: rhacs-manager-lightspeed-client
-  # @schema
-  # type: string
-  # @schema
-  # -- Installed ClusterRole that allows Lightspeed queries (verify the name on your
-  # cluster, for example ols-user or lightspeed-operator-query-access). When set, the
-  # chart binds it to serviceAccountName. Empty means the binding is managed outside the chart.
-  queryClusterRole: ""
+  # -- PEM bundle key in caBundleConfigMap.
+  caBundleKey: ca.crt

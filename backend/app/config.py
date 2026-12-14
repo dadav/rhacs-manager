@@ -117,15 +117,13 @@ class Settings(BaseSettings):
     # Namespace header safety limit
     max_namespace_count: int = Field(default=500)
 
-    # OpenShift Lightspeed CVE impact analysis (hub backend only, ADR 0014). Off by default.
-    lightspeed_enabled: bool = Field(default=False)
-    # HTTPS base URL of the Lightspeed service, e.g. https://lightspeed-app-server.openshift-lightspeed.svc:8443
-    lightspeed_base_url: str = Field(default="")
-    lightspeed_timeout_seconds: int = Field(default=90, ge=1)
-    # Projected, kubelet-rotated service account token; read on every request.
-    lightspeed_token_path: str = Field(default="/var/run/secrets/lightspeed/token")
-    # PEM bundle trusted for the Lightspeed TLS certificate; empty = system trust store.
-    lightspeed_ca_bundle: str = Field(default="")
+    llm_enabled: bool = Field(default=False)
+    llm_base_url: str = Field(default="")
+    llm_model: str = Field(default="")
+    llm_max_tokens: int = Field(default=16384, ge=1)
+    llm_timeout_seconds: int = Field(default=90, ge=1)
+    llm_api_key_path: str = Field(default="/var/run/secrets/llm/api-key")
+    llm_ca_bundle: str = Field(default="")
 
 
 settings = Settings()

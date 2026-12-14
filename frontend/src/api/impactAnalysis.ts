@@ -20,7 +20,7 @@ function basePath(cveId: string): string {
   return `/cves/${encodeURIComponent(cveId)}/impact-analysis`
 }
 
-/** Exactly the data a confirmed analysis would send. Never calls Lightspeed. */
+/** Exactly the data a confirmed analysis would send. Never calls the model. */
 export function useImpactAnalysisPreview(cveId: string, deploymentId: string, scope: ImpactScope) {
   return useQuery({
     queryKey: ['cves', 'impact-analysis-preview', cveId, deploymentId, scope.cluster ?? '', scope.namespace ?? ''],
@@ -36,7 +36,7 @@ export function useImpactAnalysisPreview(cveId: string, deploymentId: string, sc
   })
 }
 
-/** One Lightspeed analysis. Results are never cached or persisted. */
+/** One AI analysis. Results are never cached or persisted. */
 export function runImpactAnalysis(
   cveId: string,
   deploymentId: string,

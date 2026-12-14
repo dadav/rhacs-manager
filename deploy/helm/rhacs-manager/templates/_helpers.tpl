@@ -258,18 +258,17 @@ spec:
   {{- end }}
 {{- end -}}
 
-{{/*
-Fail the render on an unusable Lightspeed configuration instead of deploying a broken
-integration. Only called when lightspeed.enabled is true in hub mode.
-*/}}
-{{- define "rhacs-manager.lightspeedValidate" -}}
-{{- if not (hasPrefix "https://" .Values.lightspeed.baseUrl) }}
-{{- fail "lightspeed.baseUrl must be an https:// URL when lightspeed.enabled is true" }}
+{{- define "rhacs-manager.llmValidate" -}}
+{{- if not (regexMatch "^https://[^/@?#[:space:]]+(/[^?#[:space:]]*)?$" .Values.llm.baseUrl) }}
+{{- fail "llm.baseUrl must be an HTTPS API root without credentials, query or fragment" }}
 {{- end }}
-{{- if ge (int .Values.lightspeed.timeoutSeconds) (int .Values.proxyTimeoutSeconds) }}
-{{- fail "lightspeed.timeoutSeconds must be lower than proxyTimeoutSeconds" }}
+{{- $_ := required "llm.model is required" (trim .Values.llm.model) }}
+{{- $_ := required "llm.existingSecret is required" (trim .Values.llm.existingSecret) }}
+{{- $_ := required "llm.apiKeySecretKey is required" (trim .Values.llm.apiKeySecretKey) }}
+{{- if .Values.llm.caBundleConfigMap }}
+{{- $_ := required "llm.caBundleKey is required with llm.caBundleConfigMap" (trim .Values.llm.caBundleKey) }}
 {{- end }}
-{{- if eq .Values.lightspeed.serviceAccountName .Values.backend.serviceAccountName }}
-{{- fail "lightspeed.serviceAccountName must differ from backend.serviceAccountName so the worker gets no Lightspeed access" }}
+{{- if ge (int .Values.llm.timeoutSeconds) (int .Values.proxyTimeoutSeconds) }}
+{{- fail "llm.timeoutSeconds must be lower than proxyTimeoutSeconds" }}
 {{- end }}
 {{- end -}}

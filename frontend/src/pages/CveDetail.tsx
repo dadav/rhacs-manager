@@ -823,7 +823,7 @@ export function CveDetail() {
 
           {cve.affected_deployments_list.length > 0 && (
             <GridItem span={12} style={{ minWidth: 0 }}>
-              <CveAffectedDeployments key={listContextKey} deployments={cve.affected_deployments_list} cveId={cve.cve_id} lightspeedEnabled={cve.lightspeed_enabled === true} />
+              <CveAffectedDeployments key={listContextKey} deployments={cve.affected_deployments_list} cveId={cve.cve_id} impactAnalysisEnabled={cve.impact_analysis_enabled === true} />
             </GridItem>
           )}
           <GridItem span={12}>

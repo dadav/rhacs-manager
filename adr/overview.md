@@ -53,5 +53,6 @@ Status values: `Accepted` (in force) or `Superseded` (replaced or retired by the
 | 0011 | [Use threat signals as labels only](records/0011-use-threat-signals-as-labels-only.md) | 2026-12-04 | Accepted | |
 | 0012 | [Expose business metrics on a network-restricted worker port](records/0012-expose-business-metrics-on-a-network-restricted-worker-port.md) | 2026-12-09 | Accepted | |
 | 0013 | [Separate platform responsibility by confirmed deployment images](records/0013-separate-platform-responsibility-by-confirmed-deployment-images.md) | 2026-12-12 | Accepted | |
-| 0014 | [Analyze CVE impact with OpenShift Lightspeed from the hub backend](records/0014-analyze-cve-impact-with-openshift-lightspeed-from-the-hub-backend.md) | 2026-12-13 | Accepted | |
+| 0014 | [Analyze CVE impact with OpenShift Lightspeed from the hub backend](records/0014-analyze-cve-impact-with-openshift-lightspeed-from-the-hub-backend.md) | 2026-12-13 | Superseded | [0016](records/0016-request-structured-impact-analysis-directly-from-the-model.md) |
 | 0015 | [Cache organization-wide UI finding aggregates](records/0015-cache-organization-wide-ui-finding-aggregates.md) | 2026-12-13 | Accepted | |
+| 0016 | [Request structured impact analysis directly from the model](records/0016-request-structured-impact-analysis-directly-from-the-model.md) | 2026-12-14 | Accepted | |

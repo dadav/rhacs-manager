@@ -1,6 +1,6 @@
-"""Deployment-specific RHACS findings for the Lightspeed impact analysis (ADR 0014).
+"""Deployment-specific RHACS findings for the LLM impact analysis (ADR 0016).
 
-Builds the data object sent to Lightspeed from the StackRox rows of exactly one
+Builds the data object sent to the LLM from the StackRox rows of exactly one
 visible deployment. Data minimization: the payload carries CVE facts, neutral
 image labels and component data only, never deployment, cluster, namespace,
 registry or image names, manifests, environment variables, contacts or comments.
@@ -54,7 +54,7 @@ def build_impact_context(
     description: str | None,
     is_kev: bool | None,
 ) -> ImpactContext:
-    """Turn the findings of one deployment into the preview and the Lightspeed payload.
+    """Turn the findings of one deployment into the preview and the LLM payload.
 
     ``rows`` come from ``get_deployment_cve_findings`` and must be non-empty and
     belong to a single deployment. Images get labels ``image-1..n`` in a stable
@@ -105,7 +105,7 @@ def build_impact_context(
     }
     context_chars = len(json.dumps(payload, ensure_ascii=False))
     if context_chars > MAX_CONTEXT_CHARS:
-        raise ApiError(422, "lightspeed_context_too_large", size=context_chars, limit=MAX_CONTEXT_CHARS)
+        raise ApiError(422, "llm_context_too_large", size=context_chars, limit=MAX_CONTEXT_CHARS)
 
     first = rows[0]
     preview = ImpactAnalysisPreview(

@@ -84,11 +84,11 @@ The normal workflow starts in **Vulnerabilities**.
 
 ### Check the impact on one deployment
 
-If the administrator has enabled the integration, select **Analyze with Lightspeed** on an affected deployment. Review the findings before you confirm. Opening the preview does not contact Lightspeed. The hub checks your access and the current findings again when you submit. The analysis covers all affected images of this deployment, not just the image in the selected row.
+When AI analysis is enabled, select **Analyze with AI** on an affected deployment in the CVE detail page. The preview shows the CVE description, ratings, exploit indicator and package findings for that deployment, including package paths. Review them before continuing. Package paths can contain internal names.
 
-The hub sends CVE details, scores, package and fix versions and neutral image labels. The mapping to actual image names stays in the manager. Compare the RHACS findings with the separate AI assessment and verify its recommendations. A scan does not prove that the application uses a vulnerable code path or that it is reachable. No remediation or risk acceptance changes automatically.
+Only after you confirm does the hub send these findings directly to the configured model endpoint. It uses neutral image labels and does not send deployment, namespace, cluster or image names as identifiers. The manager does not store the result. The model provider may retain the request and response under its own policy.
 
-Copy the result before closing if you need it later. Closing the dialog or changing scope discards the result and stops waiting for pending requests. This cannot recall data already sent. Retrying starts a new query. See [Lightspeed configuration and data handling](configuration.md#openshift-lightspeed-impact-analysis).
+Copy the result before closing if you need it later. Closing the dialog or changing scope discards the result and stops waiting for pending requests. This cannot recall data already sent. Retrying starts a new query. See [Model configuration and data handling](configuration.md#direct-llm-impact-analysis).
 
 ### Workflow status
 

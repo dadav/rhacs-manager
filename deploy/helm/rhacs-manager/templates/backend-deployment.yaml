@@ -1,8 +1,7 @@
 {{- if and (eq (default "hub" .Values.mode) "hub") .Values.backend.enabled }}
-{{- $lightspeed := .Values.lightspeed.enabled }}
-{{- /* Empty caBundleConfigMap uses the chart-managed service CA bundle (lightspeed-cabundle-configmap.yaml). */}}
-{{- $lightspeedCaConfigMap := .Values.lightspeed.caBundleConfigMap | default "rhacs-manager-lightspeed-cabundle" }}
-{{- $lightspeedCaKey := ternary "service-ca.crt" .Values.lightspeed.caBundleKey (empty .Values.lightspeed.caBundleConfigMap) }}
+{{- if .Values.llm.enabled }}
+{{- include "rhacs-manager.llmValidate" . }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -29,12 +28,7 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
     spec:
-      {{- if $lightspeed }}
-      serviceAccountName: {{ .Values.lightspeed.serviceAccountName }}
-      automountServiceAccountToken: false
-      {{- else }}
       serviceAccountName: {{ .Values.backend.serviceAccountName }}
-      {{- end }}
       {{- with .Values.global.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
@@ -89,28 +83,30 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.backend.env.stackroxDbPasswordSecretName }}
                   key: {{ .Values.backend.env.stackroxDbPasswordKey }}
-            # OpenShift Lightspeed impact analysis (ADR 0014). Set explicitly so the shared
-            # backend Secret can never enable it without the matching identity and volumes.
-            - name: LIGHTSPEED_ENABLED
-              value: {{ $lightspeed | quote }}
-            {{- if $lightspeed }}
-            - name: LIGHTSPEED_BASE_URL
-              value: {{ .Values.lightspeed.baseUrl | quote }}
-            - name: LIGHTSPEED_TIMEOUT_SECONDS
-              value: {{ .Values.lightspeed.timeoutSeconds | quote }}
-            - name: LIGHTSPEED_TOKEN_PATH
-              value: /var/run/secrets/lightspeed/token
-            - name: LIGHTSPEED_CA_BUNDLE
-              value: /etc/pki/lightspeed/ca.crt
-            {{- end }}
-          {{- if $lightspeed }}
+            - name: LLM_ENABLED
+              value: {{ .Values.llm.enabled | quote }}
+            {{- if .Values.llm.enabled }}
+            - name: LLM_BASE_URL
+              value: {{ .Values.llm.baseUrl | quote }}
+            - name: LLM_MODEL
+              value: {{ .Values.llm.model | quote }}
+            - name: LLM_MAX_TOKENS
+              value: {{ .Values.llm.maxTokens | quote }}
+            - name: LLM_TIMEOUT_SECONDS
+              value: {{ .Values.llm.timeoutSeconds | quote }}
+            - name: LLM_API_KEY_PATH
+              value: /var/run/secrets/llm/api-key
+            - name: LLM_CA_BUNDLE
+              value: {{ ternary "/etc/pki/llm/ca.crt" "" (not (empty .Values.llm.caBundleConfigMap)) | quote }}
           volumeMounts:
-            - name: lightspeed-token
-              mountPath: /var/run/secrets/lightspeed
+            - name: llm-key
+              mountPath: /var/run/secrets/llm
               readOnly: true
-            - name: lightspeed-ca
-              mountPath: /etc/pki/lightspeed
+            {{- if .Values.llm.caBundleConfigMap }}
+            - name: llm-ca
+              mountPath: /etc/pki/llm
               readOnly: true
+            {{- end }}
           {{- end }}
           {{- with .Values.backend.securityContext }}
           securityContext:
@@ -145,22 +141,22 @@ spec:
             timeoutSeconds: {{ .Values.backend.livenessProbe.timeoutSeconds }}
             failureThreshold: {{ .Values.backend.livenessProbe.failureThreshold }}
             successThreshold: {{ .Values.backend.livenessProbe.successThreshold }}
-      {{- if $lightspeed }}
+      {{- if .Values.llm.enabled }}
       volumes:
-        # Kubelet-rotated token of the dedicated Lightspeed ServiceAccount.
-        - name: lightspeed-token
-          projected:
-            sources:
-              - serviceAccountToken:
-                  path: token
-                  expirationSeconds: 3600
-        # A missing key keeps the pod pending instead of bypassing TLS verification.
-        - name: lightspeed-ca
-          configMap:
-            name: {{ $lightspeedCaConfigMap }}
+        - name: llm-key
+          secret:
+            secretName: {{ .Values.llm.existingSecret | quote }}
             items:
-              - key: {{ $lightspeedCaKey }}
+              - key: {{ .Values.llm.apiKeySecretKey | quote }}
+                path: api-key
+        {{- if .Values.llm.caBundleConfigMap }}
+        - name: llm-ca
+          configMap:
+            name: {{ .Values.llm.caBundleConfigMap | quote }}
+            items:
+              - key: {{ .Values.llm.caBundleKey | quote }}
                 path: ca.crt
+        {{- end }}
       {{- end }}
       {{- with .Values.backend.nodeSelector }}
       nodeSelector:

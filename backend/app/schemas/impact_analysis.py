@@ -1,6 +1,6 @@
-"""CVE impact analysis with OpenShift Lightspeed (ADR 0014).
+"""CVE impact analysis with a chat model (ADR 0016).
 
-``transmitted`` is the exact data object embedded in the Lightspeed prompt. The
+``transmitted`` is the exact data object sent as the user message. The
 local ``image_name``/deployment/cluster/namespace fields are shown to the caller
 only and are never sent.
 """
@@ -8,7 +8,7 @@ only and are never sent.
 from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from .cve import SeverityLevel
 
@@ -18,7 +18,7 @@ class ImpactAnalysisRequest(BaseModel):
 
 
 class ImpactAnalysisImage(BaseModel):
-    label: str  # neutral label sent to Lightspeed, e.g. "image-1"
+    label: str
     image_id: str
     image_name: str  # local only
 
@@ -49,11 +49,13 @@ class ImpactAnalysisPreview(BaseModel):
 
 
 class ImpactAnalysisSections(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
     summary: str = Field(min_length=1, max_length=4000)
-    impacts: list[str] = Field(default_factory=list, max_length=20)
-    prerequisites: list[str] = Field(default_factory=list, max_length=20)
-    recommendations: list[str] = Field(default_factory=list, max_length=20)
-    open_questions: list[str] = Field(default_factory=list, max_length=20)
+    impacts: list[str] = Field(max_length=20)
+    prerequisites: list[str] = Field(max_length=20)
+    recommendations: list[str] = Field(max_length=20)
+    open_questions: list[str] = Field(max_length=20)
 
 
 class ImpactAnalysisResult(ImpactAnalysisPreview):

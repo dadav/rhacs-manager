@@ -1397,11 +1397,11 @@
     }
   },
   "impactAnalysis": {
-    "action": "Analyze with Lightspeed",
-    "actionLabel": "Analyze the impact on {{deployment}} with Lightspeed",
+    "action": "Analyze with AI",
+    "actionLabel": "Analyze the impact on {{deployment}} with AI",
     "actionColumn": "AI analysis",
-    "title": "Analyze CVE impact with OpenShift Lightspeed",
-    "description": "Lightspeed assesses possible impacts, prerequisites and next steps from the RHACS findings of this one deployment. Lightspeed does not access the cluster. The data is sent only after you confirm.",
+    "title": "Analyze CVE impact with AI",
+    "description": "The model assesses possible impacts, prerequisites and next steps from the RHACS findings of this one deployment. The model does not access the cluster. The data is sent only after you confirm.",
     "context": {
       "cve": "CVE",
       "deployment": "Deployment",
@@ -1412,7 +1412,7 @@
       "label": "Analysis steps",
       "selected": "Deployment selected",
       "findings": "Determine images and components",
-      "analysis": "Lightspeed analysis",
+      "analysis": "AI analysis",
       "result": "Result"
     },
     "stepState": {
@@ -1427,7 +1427,7 @@
       "loadingFindings": "Determining the images and components of this deployment.",
       "previewFailed": "The RHACS findings for this deployment could not be determined.",
       "ready": "Preview ready. Review the transmitted data and start the analysis.",
-      "running": "Lightspeed is analyzing the findings. This can take a few minutes.",
+      "running": "The model is analyzing the findings. This can take a few minutes.",
       "done": "Analysis completed.",
       "failed": "The analysis failed.",
       "cancelled": "The analysis was cancelled."
@@ -1442,7 +1442,7 @@
         "measures": "Which measures can reduce the risk?",
         "nextSteps": "Which next steps make sense?",
         "slow": "The analysis is taking a little longer.",
-        "stillWaiting": "We are still waiting for the response from OpenShift Lightspeed."
+        "stillWaiting": "We are still waiting for the response from the model."
       }
     },
     "previewErrorTitle": "Findings unavailable",
@@ -1464,13 +1464,13 @@
     },
     "transmitted": {
       "toggle": "Show transmitted data",
-      "hint": "Exactly this data is sent to Lightspeed. Deployment, cluster, namespace, registry and image names are not transmitted. Images appear only as neutral labels.",
-      "json": "Data transmitted to Lightspeed (JSON)",
+      "hint": "Exactly this data is sent to the model. Deployment, cluster, namespace, registry and image names are not transmitted. Images appear only as neutral labels.",
+      "json": "Data transmitted to the model (JSON)",
       "size": "Size: {{size}} of at most {{limit}} characters"
     },
-    "retention": "Lightspeed and the connected model provider process and retain the request under their own rules. RHACS Manager stores neither the request nor the result.",
+    "retention": "The model provider processes and retains the request under its own rules. RHACS Manager stores neither the request nor the result.",
     "ai": {
-      "title": "AI assessment by Lightspeed",
+      "title": "AI assessment",
       "disclaimerTitle": "AI-generated assessment",
       "disclaimer": "This text is an automatically generated assessment and can be wrong or incomplete. Verify every statement before you act. Risk rating, remediations and risk acceptances stay unchanged.",
       "summary": "Summary",

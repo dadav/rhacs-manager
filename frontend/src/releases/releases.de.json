@@ -7,7 +7,7 @@
         {
           "id": "impact-analysis-progress",
           "kind": "improvement",
-          "text": "Während die Auswirkungsanalyse mit OpenShift Lightspeed läuft, zeigt der Dialog jetzt statt eines leeren Platzhalters an, welcher Aspekt gerade geprüft wird und wie lange die Analyse schon dauert. Dauert die Antwort länger, weist der Dialog darauf hin."
+          "text": "Während die Auswirkungsanalyse mit KI läuft, zeigt der Dialog jetzt statt eines leeren Platzhalters an, welcher Aspekt gerade geprüft wird und wie lange die Analyse schon dauert. Dauert die Antwort länger, weist der Dialog darauf hin."
         },
         {
           "id": "impact-analysis-narrow-layout",

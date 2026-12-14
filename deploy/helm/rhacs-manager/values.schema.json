@@ -1907,57 +1907,77 @@
       "title": "global",
       "type": "object"
     },
-    "lightspeed": {
+    "llm": {
       "additionalProperties": false,
-      "description": "CVE impact analysis with OpenShift Lightspeed (hub mode only, ADR 0014). Only the hub\nbackend deployment calls Lightspeed; worker and spokes get no Lightspeed access.",
+      "description": "Direct CVE impact analysis via an OpenAI-compatible Chat Completions endpoint (hub only).",
       "properties": {
+        "apiKeySecretKey": {
+          "default": "token",
+          "description": "Key in existingSecret containing the token.",
+          "title": "apiKeySecretKey",
+          "type": "string"
+        },
         "baseUrl": {
           "default": "",
-          "description": "HTTPS base URL of the Lightspeed service, for example\nhttps://lightspeed-app-server.openshift-lightspeed.svc:8443. Required when enabled.",
-          "pattern": "^(https://[^/?#\\s]+(/[^?#\\s]*)?)?$",
+          "description": "HTTPS API root including any gateway path and version, e.g. https://gateway.example/v1.",
           "title": "baseUrl",
           "type": "string"
         },
         "caBundleConfigMap": {
           "default": "",
-          "description": "Existing ConfigMap in the release namespace with the PEM CA bundle that signed the\nLightspeed TLS certificate. Empty (default) makes the chart create\nrhacs-manager-lightspeed-cabundle with the OpenShift service CA (service-ca.crt).\nSet it when another issuer signed the Lightspeed certificate.",
+          "description": "Optional existing ConfigMap for a private CA. Empty uses system trust.",
           "title": "caBundleConfigMap",
           "type": "string"
         },
         "caBundleKey": {
-          "default": "ca-bundle.crt",
-          "description": "Key of the CA bundle inside caBundleConfigMap. Ignored while caBundleConfigMap is\nempty (the chart-managed bundle always uses service-ca.crt).",
+          "default": "ca.crt",
+          "description": "PEM bundle key in caBundleConfigMap.",
           "title": "caBundleKey",
           "type": "string"
         },
         "enabled": {
           "default": false,
-          "description": "Enable the \"Analyze with Lightspeed\" action. Off by default; when off, no extra\nServiceAccount, RBAC, volume or setting is rendered.",
+          "description": "Only the hub backend receives the API key. Worker and spokes never call the model.",
           "title": "enabled",
           "type": "boolean"
         },
-        "queryClusterRole": {
+        "existingSecret": {
           "default": "",
-          "description": "Installed ClusterRole that allows Lightspeed queries (verify the name on your\ncluster, for example ols-user or lightspeed-operator-query-access). When set, the\nchart binds it to serviceAccountName. Empty means the binding is managed outside the chart.",
-          "title": "queryClusterRole",
+          "description": "Existing Secret in the hub namespace containing a bearer token without the Bearer prefix.",
+          "title": "existingSecret",
           "type": "string"
         },
-        "serviceAccountName": {
-          "default": "rhacs-manager-lightspeed-client",
-          "description": "Dedicated ServiceAccount of the hub backend deployment while the integration is\nenabled. The worker keeps backend.serviceAccountName.",
-          "title": "serviceAccountName",
+        "maxTokens": {
+          "default": 16384,
+          "description": "Maximum number of completion tokens per analysis.",
+          "minimum": 1,
+          "title": "maxTokens",
+          "type": "integer"
+        },
+        "model": {
+          "default": "",
+          "description": "Served model name. Required when enabled.",
+          "title": "model",
           "type": "string"
         },
         "timeoutSeconds": {
           "default": 90,
-          "description": "Timeout for one Lightspeed query in seconds. Must be lower than proxyTimeoutSeconds\non the hub and on every spoke.",
+          "description": "Model timeout in seconds. Must be less than proxyTimeoutSeconds.",
           "minimum": 1,
           "title": "timeoutSeconds",
           "type": "integer"
         }
       },
-      "required": [],
-      "title": "lightspeed",
+      "required": [
+        "enabled",
+        "baseUrl",
+        "model",
+        "existingSecret",
+        "apiKeySecretKey",
+        "caBundleConfigMap",
+        "caBundleKey"
+      ],
+      "title": "llm",
       "type": "object"
     },
     "mcp": {

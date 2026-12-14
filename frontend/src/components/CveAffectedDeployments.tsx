@@ -78,11 +78,11 @@ function deploymentFixesUrl(d: { deployment_id: string; deployment_name: string;
   return `/vulnerabilities?${q.toString()}`;
 }
 
-export function CveAffectedDeployments({ deployments, cveId, lightspeedEnabled = false }: {
+export function CveAffectedDeployments({ deployments, cveId, impactAnalysisEnabled = false }: {
   deployments: AffectedDeployment[]
   cveId: string
-  /** Offer the OpenShift Lightspeed impact analysis per deployment (ADR 0014). */
-  lightspeedEnabled?: boolean
+  /** Offer the AI impact analysis per deployment (ADR 0016). */
+  impactAnalysisEnabled?: boolean
 }) {
   const { t, i18n } = useTranslation()
   const { scopeSearchString, scopeParams } = useScope()
@@ -107,9 +107,9 @@ export function CveAffectedDeployments({ deployments, cveId, lightspeedEnabled =
               <Th width={20}>{t('cves.deploymentName')}</Th>
               <Th width={15}>{t('cves.namespace')}</Th>
               <Th width={10}>{t('cves.cluster')}</Th>
-              <Th width={lightspeedEnabled ? 25 : 40}>{t('cves.imageName')}</Th>
+              <Th width={impactAnalysisEnabled ? 25 : 40}>{t('cves.imageName')}</Th>
               <Th width={15}>{t('cves.firstSeen')}</Th>
-              {lightspeedEnabled && <Th width={15} screenReaderText={t('impactAnalysis.actionColumn')} />}
+              {impactAnalysisEnabled && <Th width={15} screenReaderText={t('impactAnalysis.actionColumn')} />}
             </Tr>
           </Thead>
           <Tbody>
@@ -185,7 +185,7 @@ export function CveAffectedDeployments({ deployments, cveId, lightspeedEnabled =
                 >
                   {formatDate(d.first_seen, i18n.language)}
                 </Td>
-                {lightspeedEnabled && (
+                {impactAnalysisEnabled && (
                   <Td dataLabel={t('impactAnalysis.actionColumn')} style={{ fontSize: 11 }}>
                     <Button
                       variant="link"
@@ -200,12 +200,12 @@ export function CveAffectedDeployments({ deployments, cveId, lightspeedEnabled =
                 )}
               </Tr>
             ))}
-            {!list.filteredCount && <FilteredListEmptyState colSpan={lightspeedEnabled ? 6 : 5} onClear={() => list.setSearch('')} />}
+            {!list.filteredCount && <FilteredListEmptyState colSpan={impactAnalysisEnabled ? 6 : 5} onClear={() => list.setSearch('')} />}
           </Tbody>
         </Table>
       </CardBody>
       {list.filteredCount > list.perPage && <CardBody><FilteredListPagination list={list} id="cve-deployments" label={title} position="bottom" /></CardBody>}
-      {lightspeedEnabled && analysisTarget && analysisTarget.scopeKey === scopeKey && (
+      {impactAnalysisEnabled && analysisTarget && analysisTarget.scopeKey === scopeKey && (
         <ImpactAnalysisModal
           cveId={cveId}
           deployment={analysisTarget.deployment}

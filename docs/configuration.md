@@ -157,39 +157,30 @@ The Helm chart runs the backend image as two deployments split by this flag:
 
 If escalation, digest, expiry, or auto-resolution behavior is missing in a cluster, confirm the **worker** deployment is running, not just the backend. The config default of `true` exists only for the single-process local dev workflow (`just dev`).
 
-## OpenShift Lightspeed impact analysis
+## Direct LLM impact analysis
 
-This optional hub feature is separate from the MCP server. The hub backend sends one request to `POST /v1/query` after a user confirms an analysis. Spokes use the hub API and need no Lightspeed credentials. The feature is off by default.
+Remove the old `lightspeed` values before upgrading. The optional hub feature is off by default and independent of the MCP server. Enable it only for an endpoint approved to process vulnerability and package data. Review retention and logging with your gateway and model operators. The manager does not persist results.
 
-Before enabling it, verify that the selected Lightspeed service and its model provider are approved for vulnerability and package data. Disable cluster introspection and all additional tools, including MCP, for this integration on the Lightspeed side. Do not enable analysis if you cannot enforce this restriction. Review prompt and response retention with both operators. The manager does not persist results, but this does not control upstream logs or retention.
+The endpoint must accept OpenAI-compatible Chat Completions with strict `response_format.type: json_schema`. The backend appends `/chat/completions` to `baseUrl`, preserving the gateway path and API version. It sends a single non-streaming request after confirmation, without tools, cluster credentials or conversation history. There is no fallback to free text or JSON repair. Incomplete answers are rejected.
 
-Example hub values (replace the endpoint with that of your installation):
+Example hub values for a vLLM gateway (replace the hostname and verify the Secret key):
 
 ```yaml
-lightspeed:
+llm:
   enabled: true
-  baseUrl: https://lightspeed-app-server.openshift-lightspeed.svc:8443
+  baseUrl: https://gateway.example/rate-m/qwen3-8-27b-fp8/v1
+  model: qwen3-8-27b-fp8
+  existingSecret: vllm-credentials-qwen
+  apiKeySecretKey: token
+  maxTokens: 16384
   timeoutSeconds: 90
-  serviceAccountName: rhacs-manager-lightspeed-client
-  queryClusterRole: ""
 ```
 
-- Use an HTTPS base URL without `/v1/query`. Keep the query timeout below `proxyTimeoutSeconds` on the hub and every spoke, and check route and ingress timeouts too.
-- TLS trust: with `caBundleConfigMap` empty (default) the chart creates the ConfigMap `rhacs-manager-lightspeed-cabundle` with the annotation `service.beta.openshift.io/inject-cabundle: "true"`. The OpenShift service CA operator injects `service-ca.crt`, which the backend mounts as `/etc/pki/lightspeed/ca.crt` (`LIGHTSPEED_CA_BUNDLE`). This fits the in-cluster Lightspeed service, whose certificate is signed by the service CA. `caBundleKey` is ignored in this mode.
-- If the injection does not happen (for example outside OpenShift), the key is missing and the backend pod stays in `ContainerCreating` instead of skipping TLS verification. Check the ConfigMap and the service CA operator.
-- Before upgrading: earlier chart versions trusted the system CAs of the backend image when `caBundleConfigMap` was empty. The default now trusts only the OpenShift service CA. If another issuer signed the Lightspeed certificate (for example a route with a public or enterprise CA), provide an explicit PEM bundle before the upgrade:
+- Provision the Secret **in the hub namespace**. Its selected key must contain the raw API key without `Bearer`. Only the backend mounts it (`LLM_API_KEY_PATH`); the file is read on each request. The worker and spokes need no credentials.
+- Use HTTPS. System trust is the default. For a private CA, set `llm.caBundleConfigMap` to an existing ConfigMap in the same namespace and `llm.caBundleKey` to its PEM key (default `ca.crt`). There is no automatic service CA injection.
+- Keep `timeoutSeconds` below `proxyTimeoutSeconds` on the hub and every spoke. Check gateway and ingress timeouts too. `maxTokens` limits the completion, not the context window. The model server enforces its context window. No tool budget is needed. The manager independently rejects findings over its input safety limit rather than truncating them.
+- For a backend outside Helm use `LLM_ENABLED`, `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY_PATH`, `LLM_MAX_TOKENS`, `LLM_TIMEOUT_SECONDS` and optionally `LLM_CA_BUNDLE` (PEM file path).
 
-    ```yaml
-    lightspeed:
-      caBundleConfigMap: lightspeed-ca   # existing ConfigMap in the release namespace
-      caBundleKey: ca-bundle.crt         # key holding the PEM bundle (default)
-    ```
-
-    The chart then creates no CA ConfigMap and mounts the given key. A missing ConfigMap or key keeps the backend pod waiting as well. The backend reads the bundle for every request, so CA rotations apply after the kubelet syncs the volume.
-
-- The chart assigns a dedicated service account and a rotating projected token to the hub backend only. The worker keeps its existing identity. Check the installed Lightspeed query role and grant only query access. Set `queryClusterRole` to the verified role name for a chart-managed binding or leave it empty and bind the account separately. Do not grant cluster read access.
-- Test with synthetic findings from both hub and spoke. Check TLS, token renewal, access isolation, response format and the absence of tool calls. Each query starts a new conversation and may incur provider charges. Check duration and error class in backend logs, not prompt content.
-- To roll back, set `lightspeed.enabled: false` and upgrade the hub release. Remove any separately managed role binding. No database migration is needed.
 
 ## Observability
 

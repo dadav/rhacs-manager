@@ -1,4 +1,4 @@
-"""Deployment-specific findings for the Lightspeed impact analysis, against real PostgreSQL.
+"""Deployment-specific findings for the impact analysis, against real PostgreSQL.
 
 Proves ``get_deployment_cve_findings`` reads exactly one deployment: only its own
 images, never a foreign deployment that shares an image or a namespace name on

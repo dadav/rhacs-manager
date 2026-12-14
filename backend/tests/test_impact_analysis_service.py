@@ -1,4 +1,4 @@
-"""Deployment-specific findings and data minimization for the Lightspeed payload (ADR 0014)."""
+"""Deployment-specific findings and data minimization for the LLM payload (ADR 0016)."""
 
 import json
 

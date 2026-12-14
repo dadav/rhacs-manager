@@ -1397,11 +1397,11 @@
     }
   },
   "impactAnalysis": {
-    "action": "Mit Lightspeed analysieren",
-    "actionLabel": "Auswirkungen auf {{deployment}} mit Lightspeed analysieren",
+    "action": "Mit KI analysieren",
+    "actionLabel": "Auswirkungen auf {{deployment}} mit KI analysieren",
     "actionColumn": "KI-Analyse",
-    "title": "CVE-Auswirkungen mit OpenShift Lightspeed analysieren",
-    "description": "Lightspeed schätzt anhand der RHACS-Befunde dieses einen Deployments mögliche Auswirkungen, Voraussetzungen und nächste Schritte ein. Lightspeed greift dabei nicht auf den Cluster zu. Die Daten werden erst nach Ihrer Bestätigung gesendet.",
+    "title": "CVE-Auswirkungen mit KI analysieren",
+    "description": "Die KI schätzt anhand der RHACS-Befunde dieses einen Deployments mögliche Auswirkungen, Voraussetzungen und nächste Schritte ein. Das Sprachmodell greift dabei nicht auf den Cluster zu. Die Daten werden erst nach Ihrer Bestätigung gesendet.",
     "context": {
       "cve": "CVE",
       "deployment": "Deployment",
@@ -1412,7 +1412,7 @@
       "label": "Ablauf der Analyse",
       "selected": "Deployment ausgewählt",
       "findings": "Images und Komponenten ermitteln",
-      "analysis": "Lightspeed-Analyse",
+      "analysis": "KI-Analyse",
       "result": "Ergebnis"
     },
     "stepState": {
@@ -1427,7 +1427,7 @@
       "loadingFindings": "Images und Komponenten dieses Deployments werden ermittelt.",
       "previewFailed": "Die RHACS-Befunde für dieses Deployment konnten nicht ermittelt werden.",
       "ready": "Vorschau bereit. Prüfen Sie die übertragenen Daten und starten Sie die Analyse.",
-      "running": "Lightspeed analysiert die Befunde. Das kann einige Minuten dauern.",
+      "running": "Die KI analysiert die Befunde. Das kann einige Minuten dauern.",
       "done": "Analyse abgeschlossen.",
       "failed": "Die Analyse ist fehlgeschlagen.",
       "cancelled": "Die Analyse wurde abgebrochen."
@@ -1442,7 +1442,7 @@
         "measures": "Welche Maßnahmen können das Risiko reduzieren?",
         "nextSteps": "Welche nächsten Schritte sind sinnvoll?",
         "slow": "Die Analyse benötigt etwas mehr Zeit.",
-        "stillWaiting": "Wir warten weiterhin auf die Antwort von OpenShift Lightspeed."
+        "stillWaiting": "Wir warten weiterhin auf die Antwort des Sprachmodells."
       }
     },
     "previewErrorTitle": "Befunde nicht verfügbar",
@@ -1464,13 +1464,13 @@
     },
     "transmitted": {
       "toggle": "Übertragene Daten anzeigen",
-      "hint": "Genau diese Daten gehen an Lightspeed. Namen von Deployment, Cluster, Namespace, Registry und Images werden nicht übertragen. Images erscheinen nur als neutrale Kürzel.",
-      "json": "An Lightspeed übertragene Daten (JSON)",
+      "hint": "Genau diese Daten gehen an das Sprachmodell. Namen von Deployment, Cluster, Namespace, Registry und Images werden nicht übertragen. Images erscheinen nur als neutrale Kürzel.",
+      "json": "An das Sprachmodell übertragene Daten (JSON)",
       "size": "Umfang: {{size}} von maximal {{limit}} Zeichen"
     },
-    "retention": "Lightspeed und der angebundene Modellanbieter verarbeiten und speichern die Anfrage nach ihren eigenen Regeln. RHACS Manager speichert weder Anfrage noch Ergebnis.",
+    "retention": "Der Modellanbieter verarbeitet und speichert die Anfrage nach seinen eigenen Regeln. RHACS Manager speichert weder Anfrage noch Ergebnis.",
     "ai": {
-      "title": "KI-Einschätzung von Lightspeed",
+      "title": "KI-Einschätzung",
       "disclaimerTitle": "KI-generierte Einschätzung",
       "disclaimer": "Dieser Text ist eine automatisch erzeugte Einschätzung und kann falsch oder unvollständig sein. Prüfen Sie jede Aussage, bevor Sie handeln. Risikobewertung, Remediations und Risikoakzeptanzen bleiben unverändert.",
       "summary": "Zusammenfassung",

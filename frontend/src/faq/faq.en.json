@@ -104,11 +104,11 @@
       "title": "CVE data and ratings",
       "entries": [
         {
-          "id": "lightspeed-impact",
-          "question": "What can Lightspeed tell me about the impact of a CVE?",
+          "id": "ai-impact",
+          "question": "What can AI tell me about the impact of a CVE?",
           "answer": [
-            "If enabled, select Analyze with Lightspeed for an affected deployment on the CVE detail page. Review the preview. Only after you confirm does the hub send CVE data and package findings with neutral image labels to Lightspeed.",
-            "The AI suggests possible consequences and checks. A scan does not prove that vulnerable code runs or is reachable. Analysis does not change remediations or risk acceptances. The manager does not store the result. Lightspeed and the model provider have separate retention policies."
+            "If enabled, select Analyze with AI for an affected deployment on the CVE detail page. Review the preview. Only after you confirm does the hub send CVE data and package findings with neutral image labels to the model.",
+            "The AI suggests possible consequences and checks. A scan does not prove that vulnerable code runs or is reachable. Analysis does not change remediations or risk acceptances. The manager does not store the result. The model provider has its own retention policy."
           ]
         },
         {

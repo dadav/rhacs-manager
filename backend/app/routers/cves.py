@@ -40,7 +40,7 @@ from ..schemas.cve import (
 from ..schemas.cve_alias import CveAliasesResponse, CveAliasesUpdate
 from ..schemas.fix_rollup import FixRollupResponse
 from ..schemas.impact_analysis import ImpactAnalysisPreview, ImpactAnalysisRequest, ImpactAnalysisResult
-from ..services import comment_service, lightspeed_service
+from ..services import comment_service, llm_service
 from ..services import responsibility_service as rsp
 from ..services.audit_service import log_action
 from ..services.comment_content import enrich_segments
@@ -748,7 +748,7 @@ async def get_cve(
         published_on=cve_data.get("published_on"),
         fix_available_since=cve_data.get("fix_available_since"),
         first_system_occurrence=first_system_occurrence,
-        lightspeed_enabled=app_settings.lightspeed_enabled,
+        impact_analysis_enabled=app_settings.llm_enabled,
         operating_system=cve_data.get("operating_system"),
         origins=[VulnOrigin(name) for name in origin_names(cve_data.get("origin_codes"))],
         component_placements=[ComponentPlacement(**p) for p in component_placements],
@@ -1013,12 +1013,12 @@ async def _impact_context(
 ) -> ImpactContext:
     """Findings of one deployment, rechecked against current access, scope and StackRox state.
 
-    Every rejection happens here, before Lightspeed is called. An empty result
+    Every rejection happens here, before the LLM is called. An empty result
     covers missing access, a deployment outside the selected scope, a foreign
     deployment id and a CVE the deployment no longer carries.
     """
-    if not app_settings.lightspeed_enabled:
-        raise ApiError(404, "lightspeed_disabled")
+    if not app_settings.llm_enabled:
+        raise ApiError(404, "llm_disabled")
     ns = await _visible_detail_pairs(current_user, sx_db, cluster, namespace)
     rows = await sx.get_deployment_cve_findings(sx_db, cve_id, str(deployment_id), ns) if ns else []
     if not rows:
@@ -1041,7 +1041,7 @@ async def preview_impact_analysis(
     current_user: CurrentUser = Depends(get_current_user),
     sx_db: AsyncSession = Depends(get_stackrox_db),
 ) -> ImpactAnalysisPreview:
-    """Exactly the data a confirmed analysis would send, without calling Lightspeed."""
+    """Exactly the data a confirmed analysis would send, without calling the LLM."""
     context = await _impact_context(cve_id, deployment_id, cluster, namespace, current_user, sx_db)
     return context.preview
 
@@ -1055,11 +1055,11 @@ async def run_impact_analysis(
     current_user: CurrentUser = Depends(get_current_user),
     sx_db: AsyncSession = Depends(get_stackrox_db),
 ) -> ImpactAnalysisResult:
-    """Run one Lightspeed analysis for one deployment; nothing is persisted (ADR 0014)."""
+    """Run one LLM analysis for one deployment; nothing is persisted (ADR 0016)."""
     context = await _impact_context(cve_id, body.deployment_id, cluster, namespace, current_user, sx_db)
     await sx_db.close()
     logger.info(
-        "Lightspeed impact analysis requested",
+        "LLM impact analysis requested",
         extra={
             "event": "impact_analysis",
             "cve_id": cve_id,
@@ -1069,7 +1069,7 @@ async def run_impact_analysis(
             "context_chars": context.preview.context_chars,
         },
     )
-    analysis, duration_ms = await lightspeed_service.analyze(context.payload, language=get_language())
+    analysis, duration_ms = await llm_service.analyze(context.payload, language=get_language())
     return ImpactAnalysisResult(**context.preview.model_dump(), analysis=analysis, duration_ms=duration_ms)
 
 

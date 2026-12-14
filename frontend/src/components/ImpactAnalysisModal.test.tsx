@@ -81,9 +81,9 @@ describe('ImpactAnalysisModal', () => {
     expect(within(dialog).getByText('openssl')).toBeInTheDocument()
     expect(within(dialog).getByText('3.0.2')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Show transmitted data' }))
-    expect(screen.getByRole('region', { name: 'Data transmitted to Lightspeed (JSON)' }).textContent).toContain('"cve_id": "CVE-2024-0001"')
+    expect(screen.getByRole('region', { name: 'Data transmitted to the model (JSON)' }).textContent).toContain('"cve_id": "CVE-2024-0001"')
     expect(screen.getByRole('status')).toHaveTextContent('Preview ready')
-    expect(screen.getByLabelText('Lightspeed analysis: waiting for your confirmation')).toBeInTheDocument()
+    expect(screen.getByLabelText('AI analysis: waiting for your confirmation')).toBeInTheDocument()
     expect(runMock).not.toHaveBeenCalled()
   })
 
@@ -106,14 +106,14 @@ describe('ImpactAnalysisModal', () => {
     renderModal()
     fireEvent.click(button('Send data and analyze'))
     expect(runMock).toHaveBeenCalledWith('CVE-2024-0001', DEPLOYMENT.deployment_id, { cluster: 'cluster-a' }, expect.any(AbortSignal))
-    expect(screen.getByRole('status')).toHaveTextContent('Lightspeed is analyzing')
+    expect(screen.getByRole('status')).toHaveTextContent('The model is analyzing')
     await act(async () => { runs[0].resolve(result('<img src=x onerror="alert(1)">Summary text')) })
     expect(screen.getByText('<img src=x onerror="alert(1)">Summary text')).toBeInTheDocument()
     expect(document.querySelector('img')).toBeNull()
     expect(screen.getByText('Update openssl to 3.0.2')).toBeInTheDocument()
     expect(screen.getByText('AI-generated assessment')).toBeInTheDocument()
     expect(screen.getByText('RHACS findings (evidence)')).toBeInTheDocument()
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'AI assessment by Lightspeed' })).toHaveFocus())
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'AI assessment' })).toHaveFocus())
     expect(button('Analyze again')).toBeEnabled()
     expect(button('Copy result')).toBeEnabled()
   })
@@ -122,8 +122,8 @@ describe('ImpactAnalysisModal', () => {
     const runs = deferRuns()
     renderModal()
     fireEvent.click(button('Send data and analyze'))
-    await act(async () => { runs[0].reject(new ApiRequestError(504, 'Lightspeed did not answer in time')) })
-    expect(screen.getByText('Lightspeed did not answer in time')).toBeInTheDocument()
+    await act(async () => { runs[0].reject(new ApiRequestError(504, 'The model did not answer in time')) })
+    expect(screen.getByText('The model did not answer in time')).toBeInTheDocument()
     fireEvent.click(button('Analyze again'))
     expect(runMock).toHaveBeenCalledTimes(2)
     await act(async () => { runs[1].resolve(result('Second try')) })
@@ -181,7 +181,7 @@ describe('ImpactAnalysisModal', () => {
   it('is localized in German', async () => {
     await i18n.changeLanguage('de')
     renderModal()
-    expect(screen.getByText('CVE-Auswirkungen mit OpenShift Lightspeed analysieren')).toBeInTheDocument()
+    expect(screen.getByText('CVE-Auswirkungen mit KI analysieren')).toBeInTheDocument()
     expect(button('Daten senden und analysieren')).toBeEnabled()
   })
 })
@@ -216,7 +216,7 @@ describe('ImpactAnalysisModal waiting animation', () => {
     act(() => { vi.advanceTimersByTime(20000) })
     expect(loadingElapsed()).toBe('Elapsed time 00:20')
     expect(loadingMessage()).toBe('What impact could this have on payments-api?')
-    await act(async () => { runs[0].reject(new ApiRequestError(504, 'Lightspeed did not answer in time')) })
+    await act(async () => { runs[0].reject(new ApiRequestError(504, 'The model did not answer in time')) })
     expect(loading()).toBeNull()
     fireEvent.click(button('Analyze again'))
     expect(loadingMessage()).toBe('How relevant is CVE-2024-0001 for payments-api?')
@@ -237,13 +237,13 @@ describe('ImpactAnalysisModal waiting animation', () => {
   })
 })
 
-describe('CveAffectedDeployments Lightspeed action', () => {
-  function renderList(lightspeedEnabled: boolean) {
+describe('CveAffectedDeployments AI action', () => {
+  function renderList(impactAnalysisEnabled: boolean) {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(
       <QueryClientProvider client={client}>
         <MemoryRouter initialEntries={['/?cluster=cluster-a']}>
-          <CveAffectedDeployments deployments={[DEPLOYMENT]} cveId="CVE-2024-0001" lightspeedEnabled={lightspeedEnabled} />
+          <CveAffectedDeployments deployments={[DEPLOYMENT]} cveId="CVE-2024-0001" impactAnalysisEnabled={impactAnalysisEnabled} />
         </MemoryRouter>
       </QueryClientProvider>,
     )
@@ -251,12 +251,12 @@ describe('CveAffectedDeployments Lightspeed action', () => {
 
   it('offers no action when the integration is disabled', () => {
     renderList(false)
-    expect(screen.queryByRole('button', { name: /Lightspeed/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /with AI/ })).not.toBeInTheDocument()
   })
 
   it('opens the confirmation modal for the selected deployment', () => {
     renderList(true)
-    fireEvent.click(button('Analyze the impact on payments-api with Lightspeed'))
+    fireEvent.click(button('Analyze the impact on payments-api with AI'))
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     expect(runMock).not.toHaveBeenCalled()
   })
@@ -274,11 +274,11 @@ describe('CveAffectedDeployments Lightspeed action', () => {
       <QueryClientProvider client={client}>
         <MemoryRouter initialEntries={['/?cluster=cluster-a']}>
           <Navigator />
-          <CveAffectedDeployments deployments={[DEPLOYMENT]} cveId="CVE-2024-0001" lightspeedEnabled />
+          <CveAffectedDeployments deployments={[DEPLOYMENT]} cveId="CVE-2024-0001" impactAnalysisEnabled />
         </MemoryRouter>
       </QueryClientProvider>,
     )
-    fireEvent.click(button('Analyze the impact on payments-api with Lightspeed'))
+    fireEvent.click(button('Analyze the impact on payments-api with AI'))
     fireEvent.click(button('Send data and analyze'))
     act(() => { goTo('/?cluster=cluster-b') })
     expect(runs[0].signal.aborted).toBe(true)

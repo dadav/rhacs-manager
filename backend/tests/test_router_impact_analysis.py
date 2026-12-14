@@ -1,8 +1,8 @@
-"""Route tests for the Lightspeed impact analysis (ADR 0014).
+"""Route tests for the LLM impact analysis (ADR 0016).
 
 Every rejection (disabled integration, missing access, foreign or unaffected
-deployment, scope outside the user's pairs) must happen before Lightspeed is
-called. ``lightspeed_service.analyze`` is mocked; its own tests cover the REST API.
+deployment, scope outside the user's pairs) must happen before the LLM is
+called. ``llm_service.analyze`` is mocked; its own tests cover the REST API.
 """
 
 from unittest.mock import AsyncMock, patch
@@ -19,7 +19,9 @@ from tests.conftest import make_current_user
 CVE = "CVE-2024-0001"
 DEPLOYMENT_ID = "11111111-1111-1111-1111-111111111111"
 URL = f"/api/cves/{CVE}/impact-analysis"
-SECTIONS = ImpactAnalysisSections(summary="Summary", recommendations=["Update libfoo to 1.1"])
+SECTIONS = ImpactAnalysisSections(
+    summary="Summary", impacts=[], prerequisites=[], recommendations=["Update libfoo to 1.1"], open_questions=[]
+)
 
 
 def _row(namespace: str = "payments", cluster: str = "cluster-a", **overrides) -> dict:
@@ -43,7 +45,7 @@ def _row(namespace: str = "payments", cluster: str = "cluster-a", **overrides) -
 
 @pytest.fixture
 def enabled(monkeypatch):
-    monkeypatch.setattr(settings, "lightspeed_enabled", True)
+    monkeypatch.setattr(settings, "llm_enabled", True)
 
 
 @pytest.fixture
@@ -63,7 +65,7 @@ def sx_mock():
 
 @pytest.fixture
 def analyze():
-    with patch("app.routers.cves.lightspeed_service.analyze", new=AsyncMock(return_value=(SECTIONS, 1234))) as mock:
+    with patch("app.routers.cves.llm_service.analyze", new=AsyncMock(return_value=(SECTIONS, 1234))) as mock:
         yield mock
 
 
@@ -113,7 +115,7 @@ async def test_success_returns_findings_and_analysis(enabled, team_member_client
     assert sx_mock.get_cve_protobuf_data.await_args.args[2] == [("payments", "cluster-a")]
 
 
-async def test_preview_never_calls_lightspeed(enabled, team_member_client, sx_mock, analyze):
+async def test_preview_never_calls_llm(enabled, team_member_client, sx_mock, analyze):
     resp = await team_member_client.get(f"{URL}/preview", params={"deployment_id": DEPLOYMENT_ID})
     assert resp.status_code == 200
     assert resp.json()["transmitted"]["images"][0]["image"] == "image-1"
@@ -193,11 +195,11 @@ async def test_invalid_deployment_id_is_rejected(enabled, team_member_client, sx
     sx_mock.get_deployment_cve_findings.assert_not_awaited()
 
 
-async def test_lightspeed_error_is_passed_through_localized(enabled, team_member_client, sx_mock, analyze):
-    analyze.side_effect = ApiError(504, "lightspeed_timeout")
+async def test_llm_error_is_passed_through_localized(enabled, team_member_client, sx_mock, analyze):
+    analyze.side_effect = ApiError(504, "llm_timeout")
     resp = await team_member_client.post(URL, json={"deployment_id": DEPLOYMENT_ID}, headers={"Accept-Language": "en"})
     assert resp.status_code == 504
-    assert "Lightspeed" in resp.json()["detail"]
+    assert "Das Sprachmodell hat nicht rechtzeitig geantwortet" in resp.json()["detail"]
 
 
 async def test_nothing_is_persisted(enabled, team_member_client, sx_mock, analyze, mock_app_db):

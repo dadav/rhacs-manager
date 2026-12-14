@@ -65,9 +65,9 @@ describe('ImpactAnalysisLoading', () => {
     advance(12000)
     expect(message()?.textContent).toBe('What impact could this have on payments-api?')
     advance(42000)
-    expect(message()?.textContent).toBe('We are still waiting for the response from OpenShift Lightspeed.')
+    expect(message()?.textContent).toBe('We are still waiting for the response from the model.')
     advance(60000)
-    expect(message()?.textContent).toBe('We are still waiting for the response from OpenShift Lightspeed.')
+    expect(message()?.textContent).toBe('We are still waiting for the response from the model.')
     expect(elapsed()).toBe('Elapsed time 02:00')
   })
 

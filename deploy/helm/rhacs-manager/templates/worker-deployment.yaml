@@ -55,8 +55,7 @@ spec:
               value: /tmp/uv-cache
             - name: SCHEDULER_ENABLED
               value: "true"
-            # The worker never calls OpenShift Lightspeed and has no identity for it (ADR 0014).
-            - name: LIGHTSPEED_ENABLED
+            - name: LLM_ENABLED
               value: "false"
             - name: BUSINESS_METRICS_ENABLED
               value: {{ .Values.worker.metrics.enabled | quote }}

@@ -7,7 +7,7 @@
         {
           "id": "impact-analysis-progress",
           "kind": "improvement",
-          "text": "While the OpenShift Lightspeed impact assessment is running, the dialog now shows which aspect is currently being examined and how long the analysis has been running, instead of an empty placeholder. If the answer takes longer, the dialog says so."
+          "text": "While the AI impact assessment is running, the dialog now shows which aspect is currently being examined and how long the analysis has been running, instead of an empty placeholder. If the answer takes longer, the dialog says so."
         },
         {
           "id": "impact-analysis-narrow-layout",
