@@ -1,6 +1,17 @@
 {
   "releases": [
     {
+      "version": "0.54.2",
+      "date": "2026-12-14",
+      "items": [
+        {
+          "id": "lightspeed-missing-closers",
+          "kind": "fix",
+          "text": "Die Auswirkungsanalyse mit OpenShift Lightspeed gelingt jetzt auch, wenn in der Antwort die schließende Klammer der gesamten Antwort fehlt, nicht nur die der letzten Liste. Abgeschnittene oder mehrdeutige Antworten werden weiterhin abgelehnt, statt unvollständig angezeigt zu werden."
+        }
+      ]
+    },
+    {
       "version": "0.54.1",
       "date": "2026-12-14",
       "items": [

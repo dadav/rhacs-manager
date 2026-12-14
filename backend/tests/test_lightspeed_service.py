@@ -266,12 +266,34 @@ async def test_logs_carry_outcome_but_no_content_or_token(caplog):
         assert secret not in dumped
 
 
-def test_parse_analysis_recovers_missing_final_list_bracket():
-    text = '\n\n{"summary":"Test","impacts":["Ausfall"],"open_questions":["Erreichbar?","Geladen?"}'
-    sections = ls.parse_analysis(text)
+@pytest.mark.parametrize("ending", ["]}", "}", "]", ""])
+@pytest.mark.parametrize("field", ls.LIST_KEYS)
+def test_parse_analysis_preserves_complete_values_with_missing_closers(field, ending):
+    values = ['Ist "foo[0]" geladen?', "Pfad C:\\test mit } und { erreichbar?"]
+    text = json.dumps({"summary": "Test", field: values})
+    sections = ls.parse_analysis("\n\n" + text[:-2] + ending)
     assert sections.summary == "Test"
-    assert sections.impacts == ["Ausfall"]
-    assert sections.open_questions == ["Erreichbar?", "Geladen?"]
+    assert getattr(sections, field) == values
+
+
+@pytest.mark.parametrize("text", ['{"summary":"Test"', '```json\n{"summary":"Test","impacts":[]\n```'])
+def test_parse_analysis_recovers_missing_object_closer(text):
+    assert ls.parse_analysis(text).summary == "Test"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '{"summary":"Test","impacts":["abgeschnitten',
+        '{"summary":"Test","impacts":["A",',
+        '{"summary":"Test","impacts":["A" "B"]',
+        '{"summary":"Test"} {"summary":"zweite Antwort"}',
+    ],
+)
+def test_parse_analysis_rejects_incomplete_values_and_ambiguous_documents(text):
+    with pytest.raises(ls.LightspeedFailure) as error:
+        ls.parse_analysis(text)
+    assert error.value.error_class == "invalid_response"
 
 
 def test_parse_analysis_drops_blank_items_and_requires_summary():

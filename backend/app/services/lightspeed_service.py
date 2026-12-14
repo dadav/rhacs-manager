@@ -99,25 +99,33 @@ def _clean_list(key: str, value: Any) -> list[str]:
     return [item.strip() for item in value if item.strip()]
 
 
+def _decode_analysis(text: str) -> dict[str, Any]:
+    """Only complete missing closing delimiters after a complete value."""
+    start = text.find("{")
+    if start < 0:
+        raise LightspeedFailure("invalid_response", "no_json_object")
+    candidate = text[start:].rstrip().removesuffix("```").rstrip()
+    try:
+        data, end = json.JSONDecoder().raw_decode(candidate)
+    except json.JSONDecodeError:
+        body = candidate.removesuffix("}").rstrip()
+        if body.endswith(('"', "]")):
+            for closing in ("}", "]}"):
+                try:
+                    data = json.loads(body + closing)
+                except json.JSONDecodeError:
+                    continue
+                if next(reversed(data)) in ("summary", *LIST_KEYS):
+                    return data
+        raise LightspeedFailure("invalid_response", "invalid_analysis_json") from None
+    if "{" in candidate[end:] or "}" in candidate[end:]:
+        raise LightspeedFailure("invalid_response", "invalid_analysis_json")
+    return data
+
+
 def parse_analysis(text: str) -> ImpactAnalysisSections:
     """Accept only one JSON object with a non-empty summary and string lists."""
-    start, end = text.find("{"), text.rfind("}")
-    if start < 0 or end <= start:
-        raise LightspeedFailure("invalid_response", "no_json_object")
-    candidate = text[start : end + 1]
-    try:
-        data = json.loads(candidate)
-    except json.JSONDecodeError as exc:
-        if exc.pos != len(candidate) - 1 or not candidate[:-1].rstrip().endswith('"'):
-            raise LightspeedFailure("invalid_response", "invalid_analysis_json") from exc
-        try:
-            data = json.loads(candidate[:-1] + "]}")
-        except json.JSONDecodeError as repair_error:
-            raise LightspeedFailure("invalid_response", "invalid_analysis_json") from repair_error
-        if next(reversed(data)) not in LIST_KEYS:
-            raise LightspeedFailure("invalid_response", "invalid_analysis_json") from exc
-    if not isinstance(data, dict):
-        raise LightspeedFailure("invalid_response", "invalid_analysis_json")
+    data = _decode_analysis(text)
     summary = data.get("summary")
     if not isinstance(summary, str) or not summary.strip():
         raise LightspeedFailure("invalid_response", "invalid_summary")

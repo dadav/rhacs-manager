@@ -1,6 +1,17 @@
 {
   "releases": [
     {
+      "version": "0.54.2",
+      "date": "2026-12-14",
+      "items": [
+        {
+          "id": "lightspeed-missing-closers",
+          "kind": "fix",
+          "text": "The OpenShift Lightspeed impact assessment now also succeeds when the answer is missing the closing brace of the whole answer, not only of its last list. Truncated or ambiguous answers are still rejected instead of being shown incomplete."
+        }
+      ]
+    },
+    {
       "version": "0.54.1",
       "date": "2026-12-14",
       "items": [
