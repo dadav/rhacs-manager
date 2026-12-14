@@ -163,6 +163,9 @@ def _query_records(caplog):
         ({"json": {"response": "  "}}, "empty_response", None),
         ({"json": {"response": "no json object here"}}, "no_json_object", None),
         ({"json": {"response": '{"summary": string}'}}, "invalid_analysis_json", None),
+        ({"json": {"response": '{"summary":"ok","open_questions":["Q",}'}}, "invalid_analysis_json", None),
+        ({"json": {"response": '{"summary":"ok","unknown":["Q"}'}}, "invalid_analysis_json", None),
+        ({"json": {"response": '{"summary":"ok","open_questions":[1,"Q"}'}}, "invalid_list", "open_questions"),
         ({"json": {"response": "{}"}}, "invalid_summary", None),
         ({"json": {"response": '{"summary": 1}'}}, "invalid_summary", None),
         ({"json": {"response": '{"summary": "  "}'}}, "invalid_summary", None),
@@ -261,6 +264,14 @@ async def test_logs_carry_outcome_but_no_content_or_token(caplog):
     dumped = " ".join(f"{r.getMessage()} {r.__dict__}" for r in caplog.records)
     for secret in (TOKEN, "libfoo", "CVE-2024-0001", ANALYSIS["summary"]):
         assert secret not in dumped
+
+
+def test_parse_analysis_recovers_missing_final_list_bracket():
+    text = '\n\n{"summary":"Test","impacts":["Ausfall"],"open_questions":["Erreichbar?","Geladen?"}'
+    sections = ls.parse_analysis(text)
+    assert sections.summary == "Test"
+    assert sections.impacts == ["Ausfall"]
+    assert sections.open_questions == ["Erreichbar?", "Geladen?"]
 
 
 def test_parse_analysis_drops_blank_items_and_requires_summary():

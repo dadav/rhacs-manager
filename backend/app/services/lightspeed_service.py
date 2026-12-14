@@ -104,10 +104,18 @@ def parse_analysis(text: str) -> ImpactAnalysisSections:
     start, end = text.find("{"), text.rfind("}")
     if start < 0 or end <= start:
         raise LightspeedFailure("invalid_response", "no_json_object")
+    candidate = text[start : end + 1]
     try:
-        data = json.loads(text[start : end + 1])
+        data = json.loads(candidate)
     except json.JSONDecodeError as exc:
-        raise LightspeedFailure("invalid_response", "invalid_analysis_json") from exc
+        if exc.pos != len(candidate) - 1 or not candidate[:-1].rstrip().endswith('"'):
+            raise LightspeedFailure("invalid_response", "invalid_analysis_json") from exc
+        try:
+            data = json.loads(candidate[:-1] + "]}")
+        except json.JSONDecodeError as repair_error:
+            raise LightspeedFailure("invalid_response", "invalid_analysis_json") from repair_error
+        if next(reversed(data)) not in LIST_KEYS:
+            raise LightspeedFailure("invalid_response", "invalid_analysis_json") from exc
     if not isinstance(data, dict):
         raise LightspeedFailure("invalid_response", "invalid_analysis_json")
     summary = data.get("summary")

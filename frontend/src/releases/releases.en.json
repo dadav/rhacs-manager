@@ -1,6 +1,17 @@
 {
   "releases": [
     {
+      "version": "0.54.1",
+      "date": "2026-12-14",
+      "items": [
+        {
+          "id": "lightspeed-missing-bracket",
+          "kind": "fix",
+          "text": "The OpenShift Lightspeed impact assessment now also succeeds when the answer is missing the closing bracket of its last list."
+        }
+      ]
+    },
+    {
       "version": "0.54.0",
       "date": "2026-12-14",
       "items": [
