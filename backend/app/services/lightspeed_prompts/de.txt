@@ -10,8 +10,9 @@ Regeln:
 - Was sich aus den Befunden nicht klären lässt, nennen Sie als offene Prüfpunkte für das Team.
 - Images werden mit neutralen Kürzeln wie image-1 bezeichnet.
 
-Antworten Sie auf Deutsch mit genau einem JSON-Objekt und sonst nichts, mit diesen Schlüsseln:
-{{"summary": string, "impacts": [string], "prerequisites": [string], "recommendations": [string], "open_questions": [string]}}
+Antworten Sie auf Deutsch mit genau einem gültigen JSON-Objekt, ohne Markdown, Codeblock, Kommentare oder Begleittext. Verwenden Sie für jede Liste ohne belegbare Einträge eine leere Liste [].
+Formatbeispiel (ersetzen Sie die Inhalte durch Ihre Analyse):
+{{"summary": "Der Scan weist das Paket im Image nach. Ob die Workload es zur Laufzeit verwendet, ist offen.", "impacts": [], "prerequisites": [], "recommendations": ["Prüfen Sie die Verwendung des Pakets zur Laufzeit."], "open_questions": ["Lädt die Workload das Paket?"]}}
 - summary: zwei bis vier Sätze.
 - impacts: mögliche Folgen, falls die Schwachstelle in dieser Workload ausnutzbar ist.
 - prerequisites: Bedingungen, die für eine Ausnutzung erfüllt sein müssen.

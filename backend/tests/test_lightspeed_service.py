@@ -107,6 +107,14 @@ async def test_prompt_delimits_findings_as_untrusted_data():
     assert ls.build_prompt(PAYLOAD, "en") != ls.build_prompt(PAYLOAD, "en")
 
 
+@pytest.mark.parametrize("language", ["de", "en"])
+def test_prompt_example_is_valid_analysis_json(language):
+    prompt = ls.build_prompt(PAYLOAD, language, "example")
+    example = next(line for line in prompt.splitlines() if line.startswith('{"summary"'))
+    assert set(json.loads(example)) == {"summary", *ls.LIST_KEYS}
+    assert ls.parse_analysis(example).summary
+
+
 async def test_token_is_reread_for_every_query(lightspeed_settings):
     calls: list[httpx.Request] = []
     await ls.analyze(PAYLOAD, language="en", transport=_transport(_ok, calls))
@@ -127,16 +135,6 @@ async def test_token_is_reread_for_every_query(lightspeed_settings):
         ),
         (lambda r: httpx.Response(413, json={"detail": "too big"}), 422, "lightspeed_context_too_large"),
         (lambda r: httpx.Response(500, json={"detail": "boom"}), 502, "lightspeed_upstream_error"),
-        (lambda r: httpx.Response(200, text="not json"), 502, "lightspeed_invalid_response"),
-        (lambda r: httpx.Response(200, json=["list"]), 502, "lightspeed_invalid_response"),
-        (lambda r: httpx.Response(200, json={"response": "  "}), 502, "lightspeed_invalid_response"),
-        (lambda r: httpx.Response(200, json={"response": "no json object here"}), 502, "lightspeed_invalid_response"),
-        (lambda r: httpx.Response(200, json={"response": '{"summary": ""}'}), 502, "lightspeed_invalid_response"),
-        (
-            lambda r: httpx.Response(200, json={"response": '{"summary": "x", "impacts": "not a list"}'}),
-            502,
-            "lightspeed_invalid_response",
-        ),
         (
             lambda r: httpx.Response(200, json={"response": json.dumps(ANALYSIS), "truncated": True}),
             422,
@@ -149,6 +147,43 @@ async def test_error_classes(handler, status, code):
         await ls.analyze(PAYLOAD, language="en", transport=_transport(handler))
     assert excinfo.value.status_code == status
     assert excinfo.value.detail == ApiError(status, code).detail
+
+
+def _query_records(caplog):
+    return [record for record in caplog.records if getattr(record, "event", None) == "lightspeed_query"]
+
+
+@pytest.mark.parametrize(
+    ("response_kwargs", "reason", "field"),
+    [
+        ({"text": "not json"}, "invalid_envelope_json", None),
+        ({"json": ["list"]}, "invalid_envelope_type", None),
+        ({"json": {}}, "missing_response", None),
+        ({"json": {"response": None}}, "invalid_response_type", None),
+        ({"json": {"response": "  "}}, "empty_response", None),
+        ({"json": {"response": "no json object here"}}, "no_json_object", None),
+        ({"json": {"response": '{"summary": string}'}}, "invalid_analysis_json", None),
+        ({"json": {"response": "{}"}}, "invalid_summary", None),
+        ({"json": {"response": '{"summary": 1}'}}, "invalid_summary", None),
+        ({"json": {"response": '{"summary": "  "}'}}, "invalid_summary", None),
+        ({"json": {"response": '{"summary": "x", "impacts": "not a list"}'}}, "invalid_list", "impacts"),
+        ({"json": {"response": '{"summary": "x", "open_questions": ["ok", 1]}'}}, "invalid_list", "open_questions"),
+        ({"json": {"response": json.dumps({"summary": "x" * 4001})}}, "schema_validation_failed", None),
+    ],
+)
+async def test_invalid_response_logs_fixed_reason(caplog, response_kwargs, reason, field):
+    with pytest.raises(ApiError) as excinfo:
+        await ls.analyze(PAYLOAD, language="en", transport=_transport(lambda r: httpx.Response(200, **response_kwargs)))
+    assert excinfo.value.status_code == 502
+    assert excinfo.value.code == "lightspeed_invalid_response"
+    assert excinfo.value.detail == ApiError(502, "lightspeed_invalid_response").detail
+    [record] = _query_records(caplog)
+    assert (record.outcome, record.status_code) == ("invalid_response", 200)
+    assert record.reason == reason
+    if field is None:
+        assert not hasattr(record, "field")
+    else:
+        assert record.field == field
 
 
 async def test_redirect_is_never_followed():
@@ -204,13 +239,24 @@ async def test_unreadable_ca_bundle_is_a_configuration_error(monkeypatch, tmp_pa
 
 
 async def test_logs_carry_outcome_but_no_content_or_token(caplog):
-    caplog.set_level(logging.INFO, logger="app.services.lightspeed_service")
+    caplog.set_level(logging.DEBUG, logger="app.services.lightspeed_service")
     await ls.analyze(PAYLOAD, language="en", transport=_transport(_ok))
     with pytest.raises(ApiError):
         await ls.analyze(PAYLOAD, language="en", transport=_transport(lambda r: httpx.Response(500)))
 
-    records = [r for r in caplog.records if getattr(r, "event", None) == "lightspeed_query"]
-    assert [(r.outcome, r.status_code) for r in records] == [("ok", 200), ("upstream_error", 500)]
+    leaky = {"response": json.dumps({"summary": ANALYSIS["summary"], "impacts": [TOKEN, 1]})}
+    with pytest.raises(ApiError):
+        await ls.analyze(PAYLOAD, language="en", transport=_transport(lambda r: httpx.Response(200, json=leaky)))
+
+    records = _query_records(caplog)
+    assert [(r.outcome, r.status_code) for r in records] == [
+        ("ok", 200),
+        ("upstream_error", 500),
+        ("invalid_response", 200),
+    ]
+    for record in records[:2]:
+        assert not hasattr(record, "reason") and not hasattr(record, "field")
+    assert (records[2].reason, records[2].field) == ("invalid_list", "impacts")
     assert all(isinstance(r.duration_ms, int) for r in records)
     dumped = " ".join(f"{r.getMessage()} {r.__dict__}" for r in caplog.records)
     for secret in (TOKEN, "libfoo", "CVE-2024-0001", ANALYSIS["summary"]):
@@ -222,3 +268,4 @@ def test_parse_analysis_drops_blank_items_and_requires_summary():
     assert sections.summary == "ok"
     assert sections.impacts == ["a"]
     assert sections.open_questions == []
+    assert ls.parse_analysis('{"summary": "ok", "prerequisites": null}').prerequisites == []

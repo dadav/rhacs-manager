@@ -10,8 +10,9 @@ Rules:
 - Name everything the findings cannot settle as open questions for the team.
 - Images are referenced by neutral labels such as image-1.
 
-Answer in English with exactly one JSON object and nothing else, using these keys:
-{{"summary": string, "impacts": [string], "prerequisites": [string], "recommendations": [string], "open_questions": [string]}}
+Answer in English with exactly one valid JSON object, without Markdown, code fences, comments or surrounding text. Use an empty array [] for any list with no supported entries.
+Example format (replace the contents with your analysis):
+{{"summary": "The scan found the package in the image. Whether the workload uses it at runtime is unknown.", "impacts": [], "prerequisites": [], "recommendations": ["Check whether the package is used at runtime."], "open_questions": ["Does the workload load the package?"]}}
 - summary: two to four sentences.
 - impacts: possible consequences if the vulnerability is exploitable in this workload.
 - prerequisites: conditions that must hold for exploitation.

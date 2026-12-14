@@ -5,8 +5,10 @@ id and without automatic retries. Only the hub backend calls Lightspeed, with th
 projected service account token of its own service account (read on every call,
 so kubelet rotation is picked up). HTTPS is mandatory and redirects are refused.
 
-Logs carry duration, HTTP status and error class only, never prompt or answer
-text and never the token.
+Logs carry duration, HTTP status and error class. An ``invalid_response`` also
+carries the fixed name of the failed check (``reason``) and, for a bad list, the
+fixed list key (``field``). Logs never carry prompt or answer text, raw
+validation errors or the token.
 """
 
 import asyncio
@@ -44,9 +46,21 @@ ERRORS: dict[str, tuple[int, str]] = {
 
 
 class LightspeedFailure(Exception):
-    def __init__(self, error_class: str) -> None:
+    """``reason`` and ``field`` are fixed identifiers, never response content."""
+
+    def __init__(self, error_class: str, reason: str | None = None, field: str | None = None) -> None:
         super().__init__(error_class)
         self.error_class = error_class
+        self.reason = reason
+        self.field = field
+
+    @property
+    def diagnostics(self) -> dict[str, str]:
+        if self.error_class != "invalid_response" or self.reason is None:
+            return {}
+        if self.reason == "invalid_list" and self.field in LIST_KEYS:
+            return {"reason": self.reason, "field": self.field}
+        return {"reason": self.reason}
 
 
 @dataclass(frozen=True)
@@ -77,11 +91,11 @@ def build_prompt(payload: dict[str, Any], language: str, nonce: str | None = Non
     )
 
 
-def _clean_list(value: Any) -> list[str]:
+def _clean_list(key: str, value: Any) -> list[str]:
     if value is None:
         return []
     if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
-        raise LightspeedFailure("invalid_response")
+        raise LightspeedFailure("invalid_response", "invalid_list", key)
     return [item.strip() for item in value if item.strip()]
 
 
@@ -89,18 +103,21 @@ def parse_analysis(text: str) -> ImpactAnalysisSections:
     """Accept only one JSON object with a non-empty summary and string lists."""
     start, end = text.find("{"), text.rfind("}")
     if start < 0 or end <= start:
-        raise LightspeedFailure("invalid_response")
+        raise LightspeedFailure("invalid_response", "no_json_object")
     try:
         data = json.loads(text[start : end + 1])
     except json.JSONDecodeError as exc:
-        raise LightspeedFailure("invalid_response") from exc
-    if not isinstance(data, dict) or not isinstance(data.get("summary"), str):
-        raise LightspeedFailure("invalid_response")
-    cleaned = {"summary": data["summary"].strip(), **{key: _clean_list(data.get(key)) for key in LIST_KEYS}}
+        raise LightspeedFailure("invalid_response", "invalid_analysis_json") from exc
+    if not isinstance(data, dict):
+        raise LightspeedFailure("invalid_response", "invalid_analysis_json")
+    summary = data.get("summary")
+    if not isinstance(summary, str) or not summary.strip():
+        raise LightspeedFailure("invalid_response", "invalid_summary")
+    cleaned = {"summary": summary.strip(), **{key: _clean_list(key, data.get(key)) for key in LIST_KEYS}}
     try:
         return ImpactAnalysisSections.model_validate(cleaned)
     except ValidationError as exc:
-        raise LightspeedFailure("invalid_response") from exc
+        raise LightspeedFailure("invalid_response", "schema_validation_failed") from exc
 
 
 def load_config() -> LightspeedConfig:
@@ -160,14 +177,18 @@ def _answer_text(response: httpx.Response) -> str:
     try:
         body = response.json()
     except ValueError as exc:
-        raise LightspeedFailure("invalid_response") from exc
+        raise LightspeedFailure("invalid_response", "invalid_envelope_json") from exc
     if not isinstance(body, dict):
-        raise LightspeedFailure("invalid_response")
+        raise LightspeedFailure("invalid_response", "invalid_envelope_type")
     if body.get("truncated") is True:
         raise LightspeedFailure("context_too_large")
-    answer = body.get("response")
-    if not isinstance(answer, str) or not answer.strip():
-        raise LightspeedFailure("invalid_response")
+    if "response" not in body:
+        raise LightspeedFailure("invalid_response", "missing_response")
+    answer = body["response"]
+    if not isinstance(answer, str):
+        raise LightspeedFailure("invalid_response", "invalid_response_type")
+    if not answer.strip():
+        raise LightspeedFailure("invalid_response", "empty_response")
     return answer
 
 
@@ -208,6 +229,7 @@ async def analyze(
     started = time.monotonic()
     outcome = "ok"
     status_code: int | None = None
+    diagnostics: dict[str, str] = {}
     try:
         config = load_config()
         prompt = build_prompt(payload, language)
@@ -219,6 +241,7 @@ async def analyze(
         return parse_analysis(_answer_text(response)), int((time.monotonic() - started) * 1000)
     except LightspeedFailure as exc:
         outcome = exc.error_class
+        diagnostics = exc.diagnostics
         status, code = ERRORS[exc.error_class]
         raise ApiError(status, code) from exc
     except asyncio.CancelledError:
@@ -234,5 +257,6 @@ async def analyze(
                 "outcome": outcome,
                 "status_code": status_code,
                 "duration_ms": duration_ms,
+                **diagnostics,
             },
         )
