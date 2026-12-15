@@ -9,6 +9,17 @@
     "missing": "Nicht mehr vorhanden", "removed": "Beim Speichern entfallen diese nicht mehr vorhandenen Repositories:",
     "deletePrompt": "Zuordnung entfernen? Bestehende Behebungen bleiben erhalten. Neue Funde fallen an das Namespace-Team.",
     "noResults": "Keine passenden Deployments.", "limit": "Die ersten 50 Treffer werden angezeigt. Grenzen Sie die Suche ein.",
+    "rules": {
+      "search": "Cluster, Namespace, Deployment, ID oder Repository",
+      "cluster": "Cluster der Zuordnungen",
+      "namespace": "Namespace der Zuordnungen",
+      "allClusters": "Alle Cluster",
+      "allNamespaces": "Alle Namespaces",
+      "searchClusters": "Cluster suchen…",
+      "searchNamespaces": "Namespaces suchen…",
+      "noMatches": "Keine Zuordnung passt zu Suche und Filtern.",
+      "reset": "Suche und Filter zurücksetzen"
+    },
     "bulk": {
       "open": "Mehrere Deployments zuordnen",
       "title": "Mehrere Deployments zuordnen",

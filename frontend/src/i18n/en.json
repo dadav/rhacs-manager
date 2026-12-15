@@ -9,6 +9,17 @@
     "missing": "No longer present", "removed": "Saving removes these repositories that are no longer present:",
     "deletePrompt": "Remove assignment? Existing remediations will be preserved. New findings will go to the namespace team.",
     "noResults": "No matching deployments.", "limit": "Showing the first 50 results. Refine your search.",
+    "rules": {
+      "search": "Cluster, namespace, deployment, ID or repository",
+      "cluster": "Assignment cluster",
+      "namespace": "Assignment namespace",
+      "allClusters": "All clusters",
+      "allNamespaces": "All namespaces",
+      "searchClusters": "Search clusters…",
+      "searchNamespaces": "Search namespaces…",
+      "noMatches": "No assignment matches the search and filters.",
+      "reset": "Reset search and filters"
+    },
     "bulk": {
       "open": "Assign multiple deployments",
       "title": "Assign multiple deployments",

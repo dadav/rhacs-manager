@@ -1,6 +1,17 @@
 {
   "releases": [
     {
+      "version": "0.56.0",
+      "date": "2026-12-15",
+      "items": [
+        {
+          "id": "responsibility-rules-search",
+          "kind": "improvement",
+          "text": "Die bestätigten Zuordnungen unter Zuständigkeiten lassen sich jetzt durchsuchen und nach Cluster und Namespace filtern. Die Liste ist in Seiten aufgeteilt, die Seitengröße ist wählbar."
+        }
+      ]
+    },
+    {
       "version": "0.55.1",
       "date": "2026-12-14",
       "items": [

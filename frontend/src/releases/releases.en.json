@@ -1,6 +1,17 @@
 {
   "releases": [
     {
+      "version": "0.56.0",
+      "date": "2026-12-15",
+      "items": [
+        {
+          "id": "responsibility-rules-search",
+          "kind": "improvement",
+          "text": "Confirmed assignments under Responsibilities can now be searched and filtered by cluster and namespace. The list is paginated with a selectable page size."
+        }
+      ]
+    },
+    {
       "version": "0.55.1",
       "date": "2026-12-14",
       "items": [
