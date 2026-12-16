@@ -32,6 +32,7 @@ from ..schemas.cve import (
     CveDetail,
     CveListItem,
     CveOriginRating,
+    CveRiskAcceptanceSummary,
     ImageCveDetail,
     ImageCveGroup,
     SeverityLevel,
@@ -58,7 +59,7 @@ from ..services.escalation_rules import escalation_locations, level_deadlines, p
 from ..services.fix_rollup_service import build_fix_rollup
 from ..services.image_groups import get_cached_image_groups
 from ..services.impact_analysis_service import ImpactContext, build_impact_context
-from ..services.risk_acceptance_service import deployment_covered_by_scope, user_can_access_ra
+from ..services.risk_acceptance_service import deployment_covered_by_scope, normalize_scope, user_can_access_ra
 from ..services.ui_requests import is_ui_request
 from ..stackrox import queries as sx
 from ..stackrox.decoder import decode_cve_protobuf
@@ -567,6 +568,7 @@ async def get_cve(
 
     ra_query = (
         select(RiskAcceptance)
+        .options(selectinload(RiskAcceptance.creator))
         .where(
             RiskAcceptance.cve_id == cve_id,
             RiskAcceptance.status.in_([RiskStatus.requested, RiskStatus.approved]),
@@ -793,6 +795,16 @@ async def get_cve(
         priority_created_at=priority.created_at if priority else None,
         risk_acceptance_requested_at=acceptance.created_at if acceptance else None,
         risk_acceptance_reviewed_at=acceptance.reviewed_at if acceptance else None,
+        active_risk_acceptances=[
+            CveRiskAcceptanceSummary(
+                id=str(a.id),
+                status=a.status.value,
+                created_by=a.created_by,
+                created_by_name=a.creator.display_name if a.creator else a.created_by,
+                scope=normalize_scope(a.scope),
+            )
+            for a in active_acceptances
+        ],
         escalation_level1_at=esc_dates[1],
         escalation_level2_at=esc_dates[2],
         escalation_level3_at=esc_dates[3],

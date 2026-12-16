@@ -8,6 +8,11 @@
           "id": "responsibility-rules-search",
           "kind": "improvement",
           "text": "Die bestätigten Zuordnungen unter Zuständigkeiten lassen sich jetzt durchsuchen und nach Cluster und Namespace filtern. Die Liste ist in Seiten aufgeteilt, die Seitengröße ist wählbar."
+        },
+        {
+          "id": "multiple-risk-acceptances-per-cve",
+          "kind": "improvement",
+          "text": "Auf der CVE-Detailseite können Sie jetzt weitere Risikoakzeptanzen beantragen, auch wenn bereits ein genehmigter oder offener Antrag besteht, etwa für andere Deployments. Alle sichtbaren aktiven Risikoakzeptanzen werden mit Status, Ersteller und Geltungsbereich aufgelistet. Eigene genehmigte Anträge lassen sich direkt ändern."
         }
       ]
     },

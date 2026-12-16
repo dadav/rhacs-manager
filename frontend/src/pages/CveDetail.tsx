@@ -39,6 +39,7 @@ import { usePresence } from "../api/presence";
 import { ViewerIndicator } from "../components/ViewerIndicator";
 import { CveSubscribeButton } from "../components/CveSubscribeButton";
 import { CveContactEmails } from "../components/CveContactEmails";
+import { CveRiskAcceptanceList } from "../components/CveRiskAcceptanceList";
 import { useCreateSuppressionRule } from "../api/suppressionRules";
 import { useRemediationsByCve } from "../api/remediations";
 import {
@@ -269,6 +270,12 @@ export function CveDetail() {
   if (!cve) return null;
 
   const hasAvailableRemediationNs = availableTargets(cve.affected_deployments_list, workflowRemediations).length > 0;
+  const activeRiskAcceptances = cve.active_risk_acceptances ?? [];
+  // Blanket "risk accepted" only when approved scopes cover every affected deployment.
+  const riskFullyAccepted =
+    cve.affected_deployments_list.length > 0
+      ? cve.affected_deployments_list.every((d) => d.risk_acceptance_status === RiskStatus.approved)
+      : activeRiskAcceptances.some((ra) => ra.status === RiskStatus.approved && ra.scope.mode === "all");
 
   return (
     <>
@@ -622,7 +629,7 @@ export function CveDetail() {
                 <div
                   style={{ display: "flex", flexDirection: "column", gap: 12 }}
                 >
-                  {cve.risk_acceptance_status === RiskStatus.approved ? (
+                  {riskFullyAccepted && (
                     <div
                       style={{ display: "flex", alignItems: "center", gap: 10 }}
                     >
@@ -643,65 +650,24 @@ export function CveDetail() {
                         {t('cveDetail.riskAccepted')}
                       </span>
                     </div>
-                  ) : !isSecTeam && !cve.no_longer_affected ? (
+                  )}
+                  {!isSecTeam && !cve.no_longer_affected && (
                     <Button
                       variant="primary"
-                      isDisabled={
-                        cve.risk_acceptance_status === RiskStatus.requested
-                      }
                       onClick={() =>
                         navigate(scopedLink(`/risk-acceptances/neu?cve=${cve.cve_id}`))
                       }
                     >
                       {t('cveDetail.requestRiskAcceptance')}
                     </Button>
-                  ) : null}
-                  {cve.has_risk_acceptance && (
-                    <div>
-                      <p
-                        style={{
-                          fontSize: 13,
-                          color: "#6a6e73",
-                          marginBottom: 8,
-                        }}
-                      >
-                        {t('cveDetail.existingRiskAcceptance')}{" "}
-                        {cve.risk_acceptance_status &&
-                          STATUS_LABELS[cve.risk_acceptance_status]}
-                        )
-                      </p>
-                      <div
-                        style={{ display: "flex", flexDirection: "column", gap: 8 }}
-                      >
-                        {cve.risk_acceptance_id && (
-                          <Button
-                            variant="secondary"
-                            onClick={() =>
-                              navigate(
-                                scopedLink(`/risk-acceptances/${cve.risk_acceptance_id}`),
-                              )
-                            }
-                          >
-                            {t('cveDetail.viewRiskAcceptance')}
-                          </Button>
-                        )}
-                        {cve.risk_acceptance_id &&
-                          (cve.risk_acceptance_status === RiskStatus.approved ||
-                            cve.risk_acceptance_status ===
-                              RiskStatus.rejected) && (
-                            <Button
-                              variant="secondary"
-                              onClick={() =>
-                                navigate(
-                                  scopedLink(`/risk-acceptances/${cve.risk_acceptance_id}?edit=1`),
-                                )
-                              }
-                            >
-                              {t('cveDetail.editRiskAcceptance')}
-                            </Button>
-                          )}
-                      </div>
-                    </div>
+                  )}
+                  {activeRiskAcceptances.length > 0 && (
+                    <CveRiskAcceptanceList
+                      acceptances={activeRiskAcceptances}
+                      deployments={cve.affected_deployments_list}
+                      currentUserId={user?.id}
+                      scopedLink={scopedLink}
+                    />
                   )}
                   {cve.is_suppressed ? (
                     <div

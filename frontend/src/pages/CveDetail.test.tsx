@@ -3,8 +3,10 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router'
 import { CveDetail } from './CveDetail'
+import { RiskAcceptanceDetail } from './RiskAcceptanceDetail'
+import { ToastProvider } from '../components/ToastContext'
 import type { CveDetail as CveDetailType } from '../types'
-import { Severity } from '../types'
+import { RiskStatus, Severity } from '../types'
 
 // --- Mocks ---
 
@@ -152,6 +154,7 @@ function createWrapper(cveId: string) {
         <MemoryRouter initialEntries={[`/vulnerabilities/${cveId}`]}>
           <Routes>
             <Route path="/vulnerabilities/:cveId" element={children} />
+            <Route path="/risk-acceptances/:id" element={<ToastProvider><RiskAcceptanceDetail /></ToastProvider>} />
           </Routes>
         </MemoryRouter>
       </QueryClientProvider>
@@ -173,6 +176,55 @@ beforeEach(() => {
 // --- Tests ---
 
 describe('CveDetail', () => {
+  it.each([RiskStatus.approved, RiskStatus.requested] as const)('allows another request when a different user has status %s', status => {
+    const deployment = makeCveDetail().affected_deployments_list[0]
+    const cve = makeCveDetail({
+      has_risk_acceptance: true,
+      risk_acceptance_status: status,
+      risk_acceptance_id: 'other',
+      active_risk_acceptances: [{
+        id: 'other', status, created_by: '2', created_by_name: 'Alex',
+        scope: { mode: 'deployment', targets: [{ cluster_name: 'cluster-a', namespace: 'prod', deployment_id: 'd1' }] },
+      }],
+      affected_deployments_list: [
+        { ...deployment, risk_acceptance_status: status },
+        { ...deployment, deployment_id: 'd2', deployment_name: 'worker' },
+      ],
+    })
+    mockUseCveDetail.mockReturnValue({ data: cve, isLoading: false, error: null })
+    render(<CveDetail />, { wrapper: createWrapper(cve.cve_id) })
+
+    expect(screen.queryByText('cveDetail.riskAccepted')).not.toBeInTheDocument()
+    expect(screen.queryByText('cveDetail.editRiskAcceptance')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'cveDetail.requestRiskAcceptance' }))
+    expect(screen.getByRole('radio', { name: 'riskAcceptance.scopeDeployment' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: /api-server/ })).not.toBeChecked()
+    expect(screen.getByRole('checkbox', { name: /worker/ })).not.toBeChecked()
+    fireEvent.click(screen.getByRole('radio', { name: 'riskAcceptance.scopeNamespace' }))
+    expect(screen.getByRole('radio', { name: 'riskAcceptance.scopeNamespace' })).toBeChecked()
+  })
+
+  it('only offers edits for own approved acceptances and hides creation for security', () => {
+    const scope = { mode: 'namespace' as const, targets: [{ cluster_name: 'cluster-a', namespace: 'prod' }] }
+    const cve = makeCveDetail({
+      has_risk_acceptance: true,
+      risk_acceptance_status: RiskStatus.approved,
+      risk_acceptance_id: 'other',
+      active_risk_acceptances: [
+        { id: 'other', status: RiskStatus.approved, created_by: '2', created_by_name: 'Alex', scope },
+        { id: 'own', status: RiskStatus.approved, created_by: '1', created_by_name: 'Sam', scope: { mode: 'deployment', targets: [{ ...scope.targets[0], deployment_id: 'd1' }] } },
+        { id: 'pending', status: RiskStatus.requested, created_by: '1', created_by_name: 'Sam', scope: { mode: 'all', targets: [] } },
+      ],
+    })
+    mockUseCveDetail.mockReturnValue({ data: cve, isLoading: false, error: null })
+    const { rerender } = render(<CveDetail />, { wrapper: createWrapper(cve.cve_id) })
+    expect(screen.getAllByText('cveDetail.viewRiskAcceptance')).toHaveLength(3)
+    expect(screen.getByRole('link', { name: 'cveDetail.editRiskAcceptance' })).toHaveAttribute('href', '/risk-acceptances/own?edit=1')
+    mockIsSecTeam = true
+    rerender(<CveDetail />)
+    expect(screen.queryByText('cveDetail.requestRiskAcceptance')).not.toBeInTheDocument()
+  })
+
   it.each(['scope', 'CVE'] as const)('resets all list searches, pages and page sizes when the %s changes', context => {
     function NextCve() {
       const navigate = useNavigate()

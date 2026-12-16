@@ -8,6 +8,11 @@
           "id": "responsibility-rules-search",
           "kind": "improvement",
           "text": "Confirmed assignments under Responsibilities can now be searched and filtered by cluster and namespace. The list is paginated with a selectable page size."
+        },
+        {
+          "id": "multiple-risk-acceptances-per-cve",
+          "kind": "improvement",
+          "text": "On the CVE detail page you can now request further risk acceptances even when an approved or pending request already exists, for example for other deployments. All visible active risk acceptances are listed with status, creator and scope. Your own approved requests can be edited directly."
         }
       ]
     },

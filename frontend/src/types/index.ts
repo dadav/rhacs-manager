@@ -230,6 +230,8 @@ export interface CveDetail extends CveListItem {
   priority_created_at: string | null
   risk_acceptance_requested_at: string | null
   risk_acceptance_reviewed_at: string | null
+  // Optional: older backends omit it. Visible requested/approved acceptances, approved first.
+  active_risk_acceptances?: CveRiskAcceptanceSummary[]
   escalation_level1_at: string | null
   escalation_level2_at: string | null
   escalation_level3_at: string | null
@@ -351,6 +353,14 @@ export interface RiskScopeTarget {
 export interface RiskScope {
   mode: RiskScopeMode
   targets: RiskScopeTarget[]
+}
+
+export interface CveRiskAcceptanceSummary {
+  id: string
+  status: RiskStatus
+  created_by: string
+  created_by_name: string
+  scope: RiskScope
 }
 
 export type MyCommentKind = 'cve' | 'risk_acceptance' | 'escalation'

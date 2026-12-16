@@ -62,16 +62,18 @@ function NewRiskAcceptanceForm({ cveId }: { cveId: string }) {
   const [error, setError] = useState('')
 
   const deployments = useMemo(() => cve?.affected_deployments_list ?? [], [cve])
+  const hasActiveAcceptances = (cve?.active_risk_acceptances?.length ?? 0) > 0
 
   // Preselect the single affected namespace once CVE data is loaded (auto-approval path).
+  // With existing active acceptances, start with an empty deployment selection instead.
   useEffect(() => {
     if (cve && !scopeInitialized) {
-      const initial = defaultScopeSelection(cve.affected_deployments_list)
+      const initial = defaultScopeSelection(cve.affected_deployments_list, hasActiveAcceptances)
       setScopeMode(initial.mode)
       setSelectedTargets(initial.targets)
       setScopeInitialized(true)
     }
-  }, [cve, scopeInitialized])
+  }, [cve, hasActiveAcceptances, scopeInitialized])
 
   function buildScope(): RiskScope {
     return buildRiskScope(scopeMode, selectedTargets, deployments)
@@ -131,6 +133,9 @@ function NewRiskAcceptanceForm({ cveId }: { cveId: string }) {
                   placeholder={t('riskAcceptance.whyAcceptable')}
                 />
               </div>
+              {hasActiveAcceptances && (
+                <Alert variant="info" isInline title={t('riskAcceptance.existingAcceptancesHint')} style={{ marginBottom: 12 }} />
+              )}
               <RiskScopeFields
                 deployments={deployments}
                 mode={scopeMode}

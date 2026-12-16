@@ -157,6 +157,35 @@ async def resubmit_store(app, team_member_client, team_member_user, monkeypatch)
         await engine.dispose()
 
 
+async def test_separate_deployment_acceptances_on_one_cve(resubmit_store):
+    client, _ = resubmit_store
+    deployments = risk_acceptances.sx.get_affected_deployments.return_value
+    deployments.append({**deployments[0], "deployment_id": "dep-b"})
+    for deployment_id in ("dep-a", "dep-b"):
+        payload = {
+            "cve_id": "CVE-2024-0001",
+            "justification": "Deployment has compensating controls",
+            "scope": {
+                "mode": "deployment",
+                "targets": [{"cluster_name": "cluster-a", "namespace": "payments", "deployment_id": deployment_id}],
+            },
+        }
+        response = await client.post("/api/risk-acceptances", json=payload)
+        assert response.status_code == 201, response.text
+        assert response.json()["scope"]["targets"][0]["deployment_id"] == deployment_id
+    duplicate = await client.post("/api/risk-acceptances", json=payload)
+    assert duplicate.status_code == 409
+
+
+async def test_cannot_modify_another_creators_visible_acceptance(store):
+    client, ids = store
+    response = await client.put(
+        f"/api/risk-acceptances/{ids['matching']}",
+        json={"justification": "Different justification", "scope": {"mode": "all", "targets": []}},
+    )
+    assert response.status_code == 403
+
+
 @pytest.mark.parametrize("conflict", [False, True])
 @pytest.mark.parametrize(
     "scope",

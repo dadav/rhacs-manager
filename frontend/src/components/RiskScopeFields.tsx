@@ -51,8 +51,16 @@ function uniqueImages(deployments: AffectedDeployment[]): ImageOption[] {
 /**
  * Initial selection for a new risk acceptance. When the CVE affects exactly one
  * namespace, preselect it so the request qualifies for auto-approval.
+ * When active acceptances already exist, start with an empty deployment
+ * selection so the new request does not silently repeat an existing scope.
  */
-export function defaultScopeSelection(deployments: AffectedDeployment[]): { mode: RiskScopeMode; targets: string[] } {
+export function defaultScopeSelection(
+  deployments: AffectedDeployment[],
+  hasActiveAcceptances = false,
+): { mode: RiskScopeMode; targets: string[] } {
+  if (hasActiveAcceptances) {
+    return { mode: 'deployment', targets: [] }
+  }
   const namespaces = uniqueNamespaces(deployments)
   if (namespaces.length === 1) {
     return { mode: 'namespace', targets: [namespaceKey(namespaces[0])] }

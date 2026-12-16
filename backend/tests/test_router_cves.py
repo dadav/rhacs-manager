@@ -672,6 +672,7 @@ def _acceptance(ra_id: str, status, scope: dict) -> SimpleNamespace:
         status=status,
         scope=scope,
         created_by="someone-else",
+        creator=SimpleNamespace(display_name="Alex"),
         created_at=datetime(2024, 2, 1),
         reviewed_at=None,
     )
@@ -730,7 +731,16 @@ async def test_get_cve_detail_unions_acceptance_scopes_per_deployment_row(team_m
     )
     _route_detail_records(
         mock_app_db,
-        acceptances=[deployment_ra, image_ra, requested_ra],
+        acceptances=[
+            deployment_ra,
+            image_ra,
+            requested_ra,
+            _acceptance(
+                "hidden",
+                RiskStatus.requested,
+                {"mode": "namespace", "targets": [{"cluster_name": "cluster-c", "namespace": "private"}]},
+            ),
+        ],
         remediations=[
             _remediation("payments", "cluster-a", RemediationStatus.in_progress),
             # Not an affected pair in scope: never attached to a row.
@@ -750,6 +760,16 @@ async def test_get_cve_detail_unions_acceptance_scopes_per_deployment_row(team_m
     assert resp.status_code == 200
     data = resp.json()
     assert data["risk_acceptance_status"] == "approved"
+    assert data["risk_acceptance_id"] == "ra-dep"
+    visible = data["active_risk_acceptances"]
+    assert [(row["id"], row["status"]) for row in visible] == [
+        ("ra-dep", "approved"),
+        ("ra-img", "approved"),
+        ("ra-req", "requested"),
+    ]
+    assert visible[0]["created_by"] == "someone-else"
+    assert visible[0]["created_by_name"] == "Alex"
+    assert visible[0]["scope"]["targets"][0]["deployment_id"] == "dep-api"
     assert _annotations(data) == [
         ("dep-api", "sha256:api", "approved", "in_progress"),
         ("dep-api", "sha256:sidecar", "approved", "in_progress"),
@@ -953,6 +973,7 @@ async def test_escalation_locations_stop_for_approved_risk_outside_visible_scope
     assert response.status_code == 200
     data = response.json()
     assert data["has_risk_acceptance"] is False
+    assert data["active_risk_acceptances"] == []
     assert data["escalation_locations"] == [
         {
             "cluster_name": "cluster-a",

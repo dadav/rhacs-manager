@@ -6,6 +6,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from .comment import CommentInput, ContentSegment
+from .risk_acceptance import RiskScope
 
 
 class SeverityLevel(int, enum.Enum):
@@ -147,6 +148,16 @@ class ContactLocation(BaseModel):
     namespace: str
 
 
+class CveRiskAcceptanceSummary(BaseModel):
+    """Active (requested or approved) risk acceptance the caller may see, as listed on CVE detail."""
+
+    id: str
+    status: str
+    created_by: str
+    created_by_name: str
+    scope: RiskScope
+
+
 class CveDetail(CveListItem):
     # True when the LLM impact analysis is configured (ADR 0016).
     impact_analysis_enabled: bool = False
@@ -170,6 +181,9 @@ class CveDetail(CveListItem):
     priority_created_at: datetime | None = None
     risk_acceptance_requested_at: datetime | None = None
     risk_acceptance_reviewed_at: datetime | None = None
+    # All visible active acceptances, approved first then newest. The legacy
+    # risk_acceptance_* fields keep describing only the first entry.
+    active_risk_acceptances: list[CveRiskAcceptanceSummary] = Field(default_factory=list)
     escalation_level1_at: datetime | None = None
     escalation_level2_at: datetime | None = None
     escalation_level3_at: datetime | None = None
